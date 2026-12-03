@@ -40,6 +40,11 @@ For remote MCP clients over Streamable HTTP:
 
 1. Set `MCP_API_KEY` in your `.env` / hosting environment variables.
 2. Point your MCP client to `https://your-domain.com/api/mcp` with header `Authorization: Bearer <MCP_API_KEY>`.
+3. Open `/admin#mcp` to check the endpoint, test your key, and inspect the live tools, resources, and prompts.
+
+Browser clients on additional origins require `MCP_ALLOWED_ORIGINS`, a comma-separated list of exact origins such as `https://tools.example.com`. Local loopback, the configured site URL, and the current Vercel deployment URLs are recognized automatically. Native MCP clients can connect without an Origin header.
+
+Remote media uploads accept base64-encoded PNG, JPEG, GIF, or WebP images up to 3 MiB. Local stdio also accepts a file path or a direct HTTPS image URL.
 
 ## Database Migrations
 

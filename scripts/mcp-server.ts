@@ -1,8 +1,9 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import "dotenv/config";
+import { config } from "dotenv";
 import { createPortfolioMcpServer } from "../app/lib/mcp/portfolioServer";
 
 async function main() {
+  config({ quiet: true });
   const server = createPortfolioMcpServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);

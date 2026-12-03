@@ -7,7 +7,8 @@ export type TabKey =
   | "dev-journey"
   | "certifications"
   | "stats"
-  | "users";
+  | "users"
+  | "mcp";
 
 export type VisitorEvent = {
   id: string;
