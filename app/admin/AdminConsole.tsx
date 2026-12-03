@@ -20,6 +20,7 @@ import type {
 } from "./lib/types";
 import AdminLoginScreen from "./components/AdminLoginScreen";
 import AdminSidebar from "./components/AdminSidebar";
+import StudioOverview from "./components/StudioOverview";
 import WorkspaceHeader from "./components/WorkspaceHeader";
 import GraphicsPanel from "./components/GraphicsPanel";
 import MarketplacePanel from "./components/MarketplacePanel";
@@ -30,25 +31,30 @@ import DevJourneyPanel from "./components/DevJourneyPanel";
 import CertificationsPanel from "./components/CertificationsPanel";
 import StatsPanel from "./components/StatsPanel";
 import UsersPanel from "./components/UsersPanel";
+import McpPanel from "./components/McpPanel";
 
 export default function AdminConsole() {
   const auth = useAdminAuth();
-  const [activeTab, setActiveTab] = useState<TabKey>("graphics");
+  const [activeTab, setActiveTab] = useState<TabKey | "overview">("overview");
+  const [initialDraft, setInitialDraft] = useState<BlogRecord>();
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const syncTab = () => {
       const tab = window.location.hash.slice(1) as TabKey;
-      if (adminNavItems.some((item) => item.tab === tab) && isTabAllowedForRole(tab, auth.adminRole as AdminRole)) setActiveTab(tab);
+      setInitialDraft(undefined);
+      setActiveTab(adminNavItems.some((item) => item.tab === tab) && isTabAllowedForRole(tab, auth.adminRole as AdminRole) ? tab : "overview");
     };
     syncTab();
     window.addEventListener("hashchange", syncTab);
     return () => window.removeEventListener("hashchange", syncTab);
   }, [auth.adminRole]);
 
-  const handleTabChange = (tab: TabKey) => {
-    if (isTabAllowedForRole(tab, auth.adminRole as AdminRole)) {
+  const handleTabChange = (tab: TabKey | "overview") => {
+    if (tab === "overview" || isTabAllowedForRole(tab, auth.adminRole as AdminRole)) {
+      setInitialDraft(undefined);
       setActiveTab(tab);
-      window.history.replaceState(null, "", `/admin#${tab}`);
+      window.history.replaceState(null, "", tab === "overview" ? "/admin" : `/admin#${tab}`);
     }
   };
   const [busy, setBusy] = useState(false);
@@ -77,8 +83,10 @@ export default function AdminConsole() {
       setDevJourney(result.devJourney);
       setCertifications(result.certifications);
       setStats(result.stats);
+      setLoaded(result.overviewAvailable);
       setMessage(result.message);
     } catch (error) {
+      setLoaded(false);
       setMessage(
         error instanceof Error
           ? error.message
@@ -95,12 +103,6 @@ export default function AdminConsole() {
     }
     // reload is a stable-enough closure over setState setters; only re-run on sign-in.
   }, [auth.signedIn]);
-
-  useEffect(() => {
-    if (!isTabAllowedForRole(activeTab, auth.adminRole as AdminRole)) {
-      setActiveTab("graphics");
-    }
-  }, [activeTab, auth.adminRole]);
 
   if (auth.loadingSession || auth.loadingProfile) {
     const loadingLabel = auth.loadingSession
@@ -155,6 +157,23 @@ export default function AdminConsole() {
       <div className="min-w-0 space-y-5">
         <WorkspaceHeader activeTab={activeTab} message={message} busy={busy} />
 
+        {activeTab === "overview" && (
+          <StudioOverview
+            posts={blog}
+            products={marketplace.length}
+            graphics={graphics.length}
+            testimonials={testimonials.length}
+            loaded={loaded}
+            busy={busy}
+            isAdmin={auth.adminRole === "admin"}
+            onOpen={handleTabChange}
+            onEditDraft={(draft) => {
+              handleTabChange("blog");
+              setInitialDraft(draft);
+            }}
+          />
+        )}
+
         {activeTab === "graphics" && (
           <GraphicsPanel
             records={graphics}
@@ -179,6 +198,8 @@ export default function AdminConsole() {
 
         {activeTab === "blog" && (
           <BlogPanel
+            key={initialDraft?.id ?? "blog"}
+            initialDraft={initialDraft}
             records={blog}
             reload={reload}
             busy={busy}
@@ -250,7 +271,9 @@ export default function AdminConsole() {
           />
         )}
 
-        {!isTabAllowedForRole(activeTab, auth.adminRole as AdminRole) && (
+        {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
+
+        {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole as AdminRole) && (
           <div className={sectionClass}>
             <p className="text-sm text-[var(--color-on-surface-variant)]">
               You do not have access to this section.

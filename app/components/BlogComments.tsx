@@ -101,7 +101,7 @@ export default function BlogComments({ postId }: BlogCommentsProps) {
   };
 
   return (
-    <section className="mt-14 border-t-2 border-[var(--color-on-surface)] pt-8" aria-labelledby="comments-title">
+    <section className="blog-comments-section mt-14 border-t-2 border-[var(--color-on-surface)] pt-8" aria-labelledby="comments-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-label text-[10px] uppercase tracking-[0.2em] text-[var(--color-on-surface-variant)]">
@@ -145,7 +145,7 @@ export default function BlogComments({ postId }: BlogCommentsProps) {
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-[var(--color-on-surface-variant)]" aria-live="polite">{message}</p>
-          <button type="submit" disabled={submitting} className="rounded-md bg-[var(--color-on-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-white disabled:opacity-60">
+          <button type="submit" disabled={submitting} className="rounded-md bg-[var(--color-on-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-background)] disabled:opacity-60">
             {submitting ? "Posting..." : "Post comment"}
           </button>
         </div>

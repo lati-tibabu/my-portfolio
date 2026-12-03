@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Icon from "../components/Icon";
+import CopyEmailButton from "../components/CopyEmailButton";
 import {
   certifications as defaultCertifications,
 } from "../data/cms";
@@ -69,11 +70,11 @@ export default async function About() {
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
-      <section className="editorial-intro about-intro">
+      <section className="editorial-intro about-intro portfolio-intro">
         <div className="mx-auto grid max-w-[1280px] gap-10 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
           <div>
-            <p className="section-kicker text-[var(--color-on-surface-variant)]">About / Behind the work</p>
-            <h1 className="editorial-title">Lati Tibabu<br /><span className="text-[var(--color-on-surface-variant)]">Gamachu.</span></h1>
+            <p className="portfolio-eyebrow section-kicker text-[var(--color-on-surface-variant)]">About / Behind the work</p>
+            <h1 className="editorial-title portfolio-title">Lati Tibabu<br /><span className="text-[var(--color-on-surface-variant)]">Gamachu.</span></h1>
             <p className="mt-6 text-lg leading-relaxed">Full Stack &amp; Odoo ERP Developer</p>
             <p className="mt-4 max-w-xl text-sm leading-7 text-[var(--color-on-surface-variant)]">I build practical software that connects people, simplifies everyday workflows, and helps businesses grow.</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -86,6 +87,9 @@ export default async function About() {
             <p className="section-kicker text-[var(--color-on-surface-variant)]">Based in Ethiopia · Building for the web</p>
             <div className="mt-6 flex items-center gap-3 text-sm"><Icon name="location" size={18} /> Addis Ababa, Ethiopia</div>
             <a href="mailto:latitibabu2018@gmail.com" className="mt-5 flex items-center gap-3 text-sm hover:underline"><Icon name="mail" size={18} /><span className="min-w-0 break-all">latitibabu2018@gmail.com</span></a>
+            <div className="mt-3">
+              <CopyEmailButton email="latitibabu2018@gmail.com" />
+            </div>
             <a href="tel:+251979586697" className="mt-5 flex items-center gap-3 text-sm hover:underline"><Icon name="phone" size={18} /> +251 979 586 697</a>
           </div>
         </div>
@@ -94,7 +98,7 @@ export default async function About() {
       <section className="about-content px-6 py-12 md:py-20">
         <div className="max-w-[1280px] mx-auto grid gap-8 lg:grid-cols-[0.65fr_1.35fr]">
           <aside className="space-y-6 order-2 lg:order-1">
-            <div id="skills" className="scroll-mt-24 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div id="skills" className="portfolio-card scroll-mt-24 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h2 className="font-heading text-lg">Technical skills</h2>
               <div className="mt-5 space-y-6">
                 {skills.map((group) => (
@@ -106,14 +110,14 @@ export default async function About() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div className="portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h3 className="font-heading text-[18px] text-[var(--color-on-surface)]">Education</h3>
               <p className="mt-3 text-[14px] text-[var(--color-on-surface)]">B.Sc. in Computer Science and Engineering</p>
               <p className="text-[13px] text-[var(--color-on-surface-variant)]">Adama Science and Technology University</p>
               <p className="mt-2 text-[12px] font-semibold text-[var(--color-electric-blue)]">2021 – 2025 · CGPA 3.72 / 4.0</p>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div className="portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h3 className="font-heading text-[18px] text-[var(--color-on-surface)]">Languages</h3>
               <ul className="mt-3 space-y-2 text-[13px] text-[var(--color-on-surface-variant)]">
                 <li><span className="font-semibold text-[var(--color-on-surface)]">Afan Oromo:</span> Native</li>
@@ -124,14 +128,14 @@ export default async function About() {
           </aside>
 
           <div className="space-y-6 order-1 lg:order-2">
-            <div className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div className="portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h3 className="font-heading text-[18px] text-[var(--color-on-surface)]">Profile</h3>
               <p className="mt-3 text-[14px] leading-[1.7] text-[var(--color-on-surface-variant)]">
                 Full Stack Developer and Odoo ERP Developer with practical experience in Odoo customization, module development, and ERP implementation. Expert in Python, PostgreSQL, Odoo ORM, XML views, and workflow automation. Focused on delivering maintainable systems across the software development lifecycle.
               </p>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div className="portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h3 className="font-heading text-[18px] text-[var(--color-on-surface)]">Experience</h3>
               <div className="experience-timeline mt-6">
                 <div>
@@ -175,7 +179,7 @@ export default async function About() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
+            <div className="portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6">
               <h3 className="font-heading text-[18px] text-[var(--color-on-surface)]">Certifications</h3>
               <div className="mt-4 grid gap-3 text-[13px] text-[var(--color-on-surface-variant)] sm:grid-cols-2">
                 {certifications.map((cert) => (

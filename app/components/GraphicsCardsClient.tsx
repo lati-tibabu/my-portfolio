@@ -18,15 +18,15 @@ export default function GraphicsCardsClient({ items }: GraphicsCardsClientProps)
 
   return (
     <>
-      <div className="max-w-[1100px] mx-auto grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="portfolio-frame max-w-[1100px] mx-auto grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <article
             key={item.slug}
-            className="overflow-hidden rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05)]"
+            className="portfolio-card overflow-hidden rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05)]"
           >
             <button
               type="button"
-              className="group relative block aspect-[4/3] w-full"
+              className="group relative block aspect-[4/3] w-full bg-[var(--color-surface-container-low)]"
               onClick={() => setSelected(item)}
               onContextMenu={blockDownloadActions}
               aria-label={`Preview ${item.title}`}
@@ -35,6 +35,8 @@ export default function GraphicsCardsClient({ items }: GraphicsCardsClientProps)
                 src={item.image?.trim() || "https://placehold.co/600x400@2x.png"}
                 alt={item.title}
                 fill
+                loading="eager"
+                unoptimized
                 sizes="(min-width: 1024px) 360px, (min-width: 640px) 45vw, 90vw"
                 className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03]"
                 draggable={false}

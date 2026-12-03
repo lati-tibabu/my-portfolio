@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "portfolio-cms": {
+      "command": "npx",
+      "args": ["tsx", "scripts/mcp-server.ts"]
+    }
+  }
+}
+

@@ -1,0 +1,1906 @@
+import fs from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
+const STORAGE_BUCKET = "portfolio-media";
+
+const getSiteUrl = () =>
+  (process.env.NEXT_PUBLIC_SITE_URL || "https://latitibabu.com").replace(/\/+$/, "");
+
+const getServiceClient = (): SupabaseClient => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) {
+    throw new Error(
+      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment.",
+    );
+  }
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+};
+
+const slugify = (value: string) =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const ensureUniqueSlug = async (
+  client: SupabaseClient,
+  table: string,
+  initialSlug: string,
+  excludeId?: string,
+): Promise<string> => {
+  const cleanBase = slugify(initialSlug) || "item";
+  let counter = 1;
+  let candidate = cleanBase;
+  while (true) {
+    let query = client.from(table).select("id").eq("slug", candidate).limit(1);
+    if (excludeId) {
+      query = query.neq("id", excludeId);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length === 0) return candidate;
+    counter += 1;
+    candidate = `${cleanBase}-${counter}`;
+  }
+};
+
+const deriveExcerpt = (content: string, maxLength = 180) => {
+  const plain = content
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/^[#>*\-\d.\s]+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!plain) return "Read the full article on the blog.";
+  if (plain.length <= maxLength) return plain;
+  return `${plain.slice(0, maxLength - 1).trimEnd()}…`;
+};
+
+const jsonResult = (data: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+});
+
+const errorResult = (error: unknown) => {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error && "message" in error
+        ? String((error as { message: unknown }).message)
+        : String(error);
+  return {
+    content: [{ type: "text" as const, text: `Error: ${message}` }],
+    isError: true as const,
+  };
+};
+
+const resolveBlogTarget = async (
+  client: SupabaseClient,
+  id?: string,
+  slug?: string,
+) => {
+  if (!id && !slug) {
+    throw new Error("Provide either id or slug.");
+  }
+  let query = client.from("blog_posts").select("*").limit(1);
+  if (id) query = query.eq("id", id);
+  else if (slug) query = query.eq("slug", slug);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  if (!data?.length) {
+    throw new Error(`Blog post not found (${id ?? slug}).`);
+  }
+  return data[0] as Record<string, unknown>;
+};
+
+const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
+
+function getImageType(buffer: Buffer) {
+  if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return ["png", "image/png"] as const;
+  }
+  if (buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return ["jpg", "image/jpeg"] as const;
+  if (buffer.toString("ascii", 0, 6) === "GIF87a" || buffer.toString("ascii", 0, 6) === "GIF89a") {
+    return ["gif", "image/gif"] as const;
+  }
+  if (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") {
+    return ["webp", "image/webp"] as const;
+  }
+  throw new Error("Upload a PNG, JPEG, GIF, or WebP image.");
+}
+
+async function readImageUrl(sourceUrl: string) {
+  const url = new URL(sourceUrl);
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("Provide an HTTPS image URL.");
+  }
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok || !response.body) throw new Error(`Image download failed (HTTP ${response.status}).`);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(chunks, bytes);
+      bytes += value.byteLength;
+      if (bytes > MAX_MEDIA_BYTES) throw new Error("Images must be 3 MiB or smaller.");
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+export function createPortfolioMcpServer({
+  transport = "stdio",
+}: { transport?: "http" | "stdio" } = {}) {
+  const local = transport === "stdio";
+  const server = new McpServer({
+    name: "my-portfolio-cms",
+    version: "1.1.0",
+  });
+
+  // ---------------------------------------------------------------------------
+  // Blog Tools
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_blog_posts",
+    {
+      title: "List blog posts",
+      description:
+        "List blog posts from the portfolio CMS (published, drafts, or all) with view counts and URLs.",
+      inputSchema: {
+        status: z
+          .enum(["all", "published", "draft"])
+          .optional()
+          .default("all"),
+        tag: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional().default(25),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ status, tag, limit }) => {
+      try {
+        const client = getServiceClient();
+        let query = client
+          .from("blog_posts")
+          .select(
+            "id,slug,title,excerpt,cover_image_url,published_at,tags,content_format,is_draft,view_count,author_name,created_at,updated_at",
+          )
+          .order("published_at", { ascending: false })
+          .limit(limit);
+
+        if (status === "published") query = query.eq("is_draft", false);
+        if (status === "draft") query = query.eq("is_draft", true);
+        if (tag) query = query.contains("tags", [tag]);
+
+        let { data, error } = await query;
+        if (error) {
+          let fallbackQuery = client
+            .from("blog_posts")
+            .select(
+              "id,slug,title,excerpt,cover_image_url,published_at,tags,content_format,is_draft,author_name,created_at,updated_at",
+            )
+            .order("published_at", { ascending: false })
+            .limit(limit);
+          if (status === "published")
+            fallbackQuery = fallbackQuery.eq("is_draft", false);
+          if (status === "draft")
+            fallbackQuery = fallbackQuery.eq("is_draft", true);
+          if (tag) fallbackQuery = fallbackQuery.contains("tags", [tag]);
+          const fallback = await fallbackQuery;
+          data = fallback.data as typeof data;
+          error = fallback.error;
+        }
+        if (error) throw error;
+
+        const siteUrl = getSiteUrl();
+        const items = (data ?? []).map((row) => ({
+          ...row,
+          url: `${siteUrl}/blog/${row.slug}`,
+        }));
+        return jsonResult({ count: items.length, posts: items });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_blog_post",
+    {
+      title: "Get blog post",
+      description:
+        "Fetch a single blog post by slug or id, including its full markdown/HTML content.",
+      inputSchema: {
+        slug: z.string().optional(),
+        id: z.string().uuid().optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, id }) => {
+      try {
+        const client = getServiceClient();
+        const post = await resolveBlogTarget(client, id, slug);
+        return jsonResult({
+          ...post,
+          url: `${getSiteUrl()}/blog/${post.slug}`,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_blog_post",
+    {
+      title: "Create blog post",
+      description:
+        "Create and optionally publish a new blog post (defaults to Markdown format and published immediately unless isDraft is true).",
+      inputSchema: {
+        title: z.string().min(1),
+        content: z.string().min(1).describe("Markdown or HTML body"),
+        excerpt: z.string().optional(),
+        contentFormat: z.enum(["md", "html"]).optional().default("md"),
+        slug: z.string().optional(),
+        tags: z.array(z.string()).optional().default([]),
+        coverImageUrl: z.string().optional(),
+        publishedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
+          .optional(),
+        isDraft: z.boolean().optional().default(false),
+        authorName: z.string().optional().default("latitibabu"),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const uniqueSlug = await ensureUniqueSlug(
+          client,
+          "blog_posts",
+          args.slug || args.title,
+        );
+        const excerpt = args.excerpt?.trim() || deriveExcerpt(args.content);
+        const cover = args.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE;
+        const publishedAt =
+          args.publishedAt || new Date().toISOString().slice(0, 10);
+
+        const { data, error } = await client
+          .from("blog_posts")
+          .insert({
+            slug: uniqueSlug,
+            title: args.title.trim(),
+            excerpt,
+            cover_image_url: cover,
+            published_at: publishedAt,
+            tags: args.tags,
+            details_html: args.content,
+            content_format: args.contentFormat,
+            is_draft: args.isDraft,
+            author_name: args.authorName.trim() || "latitibabu",
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        return jsonResult({
+          message: args.isDraft ? "Blog draft created." : "Blog post published.",
+          url: `${getSiteUrl()}/blog/${data.slug}`,
+          post: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_blog_post",
+    {
+      title: "Update blog post",
+      description:
+        "Update an existing blog post identified by id or slug. Only provided fields are updated.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+        title: z.string().min(1).optional(),
+        newSlug: z.string().min(1).optional(),
+        excerpt: z.string().optional(),
+        content: z.string().optional(),
+        contentFormat: z.enum(["md", "html"]).optional(),
+        tags: z.array(z.string()).optional(),
+        coverImageUrl: z.string().optional(),
+        publishedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        isDraft: z.boolean().optional(),
+        authorName: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveBlogTarget(client, args.id, args.slug);
+        const existingId = String(existing.id);
+
+        const updates: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.title !== undefined) updates.title = args.title.trim();
+        if (args.newSlug !== undefined) {
+          updates.slug = await ensureUniqueSlug(
+            client,
+            "blog_posts",
+            args.newSlug,
+            existingId,
+          );
+        }
+        if (args.excerpt !== undefined) updates.excerpt = args.excerpt.trim();
+        if (args.content !== undefined) updates.details_html = args.content;
+        if (args.contentFormat !== undefined)
+          updates.content_format = args.contentFormat;
+        if (args.tags !== undefined) updates.tags = args.tags;
+        if (args.coverImageUrl !== undefined) {
+          updates.cover_image_url =
+            args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
+        }
+        if (args.publishedAt !== undefined)
+          updates.published_at = args.publishedAt;
+        if (args.isDraft !== undefined) updates.is_draft = args.isDraft;
+        if (args.authorName !== undefined)
+          updates.author_name = args.authorName.trim() || "latitibabu";
+
+        const { data, error } = await client
+          .from("blog_posts")
+          .update(updates)
+          .eq("id", existingId)
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        return jsonResult({
+          message: "Blog post updated.",
+          url: `${getSiteUrl()}/blog/${data.slug}`,
+          post: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_blog_publish_state",
+    {
+      title: "Publish or unpublish blog post",
+      description: "Toggle whether a blog post is a draft or published.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+        isDraft: z.boolean(),
+      },
+    },
+    async ({ id, slug, isDraft }) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveBlogTarget(client, id, slug);
+        const { data, error } = await client
+          .from("blog_posts")
+          .update({ is_draft: isDraft, updated_at: new Date().toISOString() })
+          .eq("id", String(existing.id))
+          .select("id,slug,title,is_draft,published_at")
+          .single();
+
+        if (error) throw error;
+        return jsonResult({
+          message: isDraft ? "Moved blog post to drafts." : "Blog post published.",
+          url: `${getSiteUrl()}/blog/${data.slug}`,
+          post: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_blog_post",
+    {
+      title: "Delete blog post",
+      description: "Permanently delete a blog post by id or slug.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id, slug }) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveBlogTarget(client, id, slug);
+        const { error } = await client
+          .from("blog_posts")
+          .delete()
+          .eq("id", String(existing.id));
+        if (error) throw error;
+        return jsonResult({
+          deleted: true,
+          id: existing.id,
+          slug: existing.slug,
+          title: existing.title,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_most_viewed_blogs",
+    {
+      title: "Get most viewed blog posts",
+      description: "Return top published blog posts ranked by view_count.",
+      inputSchema: {
+        limit: z.number().int().min(1).max(20).optional().default(5),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ limit }) => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("blog_posts")
+          .select("id,slug,title,excerpt,published_at,tags,view_count")
+          .eq("is_draft", false)
+          .order("view_count", { ascending: false })
+          .order("published_at", { ascending: false })
+          .limit(limit);
+
+        if (error) throw error;
+        const siteUrl = getSiteUrl();
+        return jsonResult({
+          posts: (data ?? []).map((row) => ({
+            ...row,
+            url: `${siteUrl}/blog/${row.slug}`,
+          })),
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Blog Comments Moderation
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_blog_comments",
+    {
+      title: "List blog comments",
+      description: "List comments for a blog post (or latest comments across all posts).",
+      inputSchema: {
+        blogPostId: z.string().uuid().optional(),
+        limit: z.number().int().min(1).max(100).optional().default(30),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ blogPostId, limit }) => {
+      try {
+        const client = getServiceClient();
+        let query = client
+          .from("blog_comments")
+          .select("id,blog_post_id,name,body,is_approved,created_at")
+          .order("created_at", { ascending: false })
+          .limit(limit);
+        if (blogPostId) query = query.eq("blog_post_id", blogPostId);
+        const { data, error } = await query;
+        if (error) throw error;
+        return jsonResult({ count: data?.length ?? 0, comments: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "moderate_blog_comment",
+    {
+      title: "Moderate or delete blog comment",
+      description: "Approve, hide, or permanently delete a blog comment by id.",
+      inputSchema: {
+        id: z.string().uuid(),
+        action: z.enum(["approve", "hide", "delete"]),
+      },
+    },
+    async ({ id, action }) => {
+      try {
+        const client = getServiceClient();
+        if (action === "delete") {
+          const { error } = await client
+            .from("blog_comments")
+            .delete()
+            .eq("id", id);
+          if (error) throw error;
+          return jsonResult({ deleted: true, id });
+        }
+        const { data, error } = await client
+          .from("blog_comments")
+          .update({ is_approved: action === "approve" })
+          .eq("id", id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ comment: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Graphics Tools
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_graphics",
+    {
+      title: "List graphics items",
+      description: "List graphics portfolio items.",
+      inputSchema: {
+        category: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional().default(30),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ category, limit }) => {
+      try {
+        const client = getServiceClient();
+        let query = client
+          .from("graphics_items")
+          .select("*")
+          .order("published_at", { ascending: false })
+          .limit(limit);
+        if (category) query = query.eq("category", category);
+        const { data, error } = await query;
+        if (error) throw error;
+        return jsonResult({ count: data?.length ?? 0, items: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_graphic",
+    {
+      title: "Create graphics item",
+      description: "Create a new graphics portfolio entry.",
+      inputSchema: {
+        title: z.string().min(1),
+        description: z.string().min(1),
+        category: z.string().min(1),
+        imageUrl: z.string().optional(),
+        detailsHtml: z.string().optional(),
+        slug: z.string().optional(),
+        publishedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        authorName: z.string().optional().default("latitibabu"),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const uniqueSlug = await ensureUniqueSlug(
+          client,
+          "graphics_items",
+          args.slug || args.title,
+        );
+        const { data, error } = await client
+          .from("graphics_items")
+          .insert({
+            slug: uniqueSlug,
+            title: args.title.trim(),
+            description: args.description.trim(),
+            category: args.category.trim(),
+            image_url: args.imageUrl?.trim() || DEFAULT_COVER_IMAGE,
+            published_at:
+              args.publishedAt || new Date().toISOString().slice(0, 10),
+            details_html:
+              args.detailsHtml?.trim() || `<p>${args.description.trim()}</p>`,
+            author_name: args.authorName.trim() || "latitibabu",
+          })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Graphic created.", item: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_graphic",
+    {
+      title: "Update graphics item",
+      description: "Update an existing graphic item by id or slug.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+        title: z.string().optional(),
+        description: z.string().optional(),
+        category: z.string().optional(),
+        imageUrl: z.string().optional(),
+        detailsHtml: z.string().optional(),
+        publishedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        if (!args.id && !args.slug) throw new Error("Provide id or slug.");
+        let find = client.from("graphics_items").select("id").limit(1);
+        find = args.id ? find.eq("id", args.id) : find.eq("slug", args.slug!);
+        const { data: found, error: findErr } = await find;
+        if (findErr) throw findErr;
+        if (!found?.length) throw new Error("Graphic item not found.");
+
+        const updates: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.title !== undefined) updates.title = args.title.trim();
+        if (args.description !== undefined)
+          updates.description = args.description.trim();
+        if (args.category !== undefined) updates.category = args.category.trim();
+        if (args.imageUrl !== undefined)
+          updates.image_url = args.imageUrl.trim() || DEFAULT_COVER_IMAGE;
+        if (args.detailsHtml !== undefined)
+          updates.details_html = args.detailsHtml;
+        if (args.publishedAt !== undefined)
+          updates.published_at = args.publishedAt;
+
+        const { data, error } = await client
+          .from("graphics_items")
+          .update(updates)
+          .eq("id", found[0].id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Graphic updated.", item: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_graphic",
+    {
+      title: "Delete graphics item",
+      description: "Delete a graphics item by id or slug.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id, slug }) => {
+      try {
+        const client = getServiceClient();
+        if (!id && !slug) throw new Error("Provide id or slug.");
+        let query = client.from("graphics_items").delete();
+        query = id ? query.eq("id", id) : query.eq("slug", slug!);
+        const { error } = await query;
+        if (error) throw error;
+        return jsonResult({ deleted: true, id: id ?? null, slug: slug ?? null });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Marketplace Tools
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_marketplace_items",
+    {
+      title: "List marketplace products",
+      description: "List digital products / Odoo apps in the marketplace.",
+      inputSchema: {
+        category: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional().default(30),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ category, limit }) => {
+      try {
+        const client = getServiceClient();
+        let query = client
+          .from("marketplace_items")
+          .select("*")
+          .order("published_at", { ascending: false })
+          .limit(limit);
+        if (category) query = query.eq("category", category);
+        const { data, error } = await query;
+        if (error) throw error;
+        const siteUrl = getSiteUrl();
+        return jsonResult({
+          count: data?.length ?? 0,
+          items: (data ?? []).map((row) => ({
+            ...row,
+            url: `${siteUrl}/marketplace/${row.slug}`,
+          })),
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_marketplace_item",
+    {
+      title: "Create marketplace product",
+      description: "Create a new Odoo app, theme, or digital product listing.",
+      inputSchema: {
+        name: z.string().min(1),
+        description: z.string().min(1),
+        price: z.string().min(1),
+        category: z.string().min(1),
+        version: z.string().min(1),
+        license: z.string().min(1),
+        technicalName: z.string().min(1),
+        website: z.string().min(1),
+        link: z.string().min(1),
+        detailsHtml: z.string().min(1),
+        coverImageUrl: z.string().optional(),
+        compatibility: z.string().optional(),
+        warning: z.string().optional(),
+        livePreview: z.string().optional(),
+        supportUrl: z.string().optional(),
+        contactEmail: z.string().optional(),
+        downloads: z.string().optional(),
+        upgradeUrl: z.string().optional(),
+        highlights: z.array(z.string()).optional().default([]),
+        screenshots: z.array(z.string()).optional().default([]),
+        slug: z.string().optional(),
+        publishedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        authorName: z.string().optional().default("latitibabu"),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const uniqueSlug = await ensureUniqueSlug(
+          client,
+          "marketplace_items",
+          args.slug || args.name,
+        );
+        const { data, error } = await client
+          .from("marketplace_items")
+          .insert({
+            slug: uniqueSlug,
+            name: args.name.trim(),
+            description: args.description.trim(),
+            price: args.price.trim(),
+            category: args.category.trim(),
+            cover_image_url: args.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE,
+            published_at:
+              args.publishedAt || new Date().toISOString().slice(0, 10),
+            details_html: args.detailsHtml,
+            version: args.version.trim(),
+            license: args.license.trim(),
+            technical_name: args.technicalName.trim(),
+            website: args.website.trim(),
+            compatibility: args.compatibility ?? null,
+            warning: args.warning ?? null,
+            live_preview: args.livePreview ?? null,
+            support_url: args.supportUrl ?? null,
+            contact_email: args.contactEmail ?? null,
+            link: args.link.trim(),
+            downloads: args.downloads ?? null,
+            upgrade_url: args.upgradeUrl ?? null,
+            highlights: args.highlights,
+            screenshots: args.screenshots,
+            author_name: args.authorName.trim() || "latitibabu",
+          })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({
+          message: "Marketplace item created.",
+          url: `${getSiteUrl()}/marketplace/${data.slug}`,
+          item: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_marketplace_item",
+    {
+      title: "Update marketplace product",
+      description: "Update an existing marketplace item by id or slug.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+        name: z.string().optional(),
+        description: z.string().optional(),
+        price: z.string().optional(),
+        category: z.string().optional(),
+        version: z.string().optional(),
+        license: z.string().optional(),
+        technicalName: z.string().optional(),
+        website: z.string().optional(),
+        link: z.string().optional(),
+        detailsHtml: z.string().optional(),
+        coverImageUrl: z.string().optional(),
+        compatibility: z.string().nullable().optional(),
+        warning: z.string().nullable().optional(),
+        livePreview: z.string().nullable().optional(),
+        supportUrl: z.string().nullable().optional(),
+        contactEmail: z.string().nullable().optional(),
+        downloads: z.string().nullable().optional(),
+        upgradeUrl: z.string().nullable().optional(),
+        highlights: z.array(z.string()).optional(),
+        screenshots: z.array(z.string()).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        if (!args.id && !args.slug) throw new Error("Provide id or slug.");
+        let find = client.from("marketplace_items").select("id").limit(1);
+        find = args.id ? find.eq("id", args.id) : find.eq("slug", args.slug!);
+        const { data: found, error: findErr } = await find;
+        if (findErr) throw findErr;
+        if (!found?.length) throw new Error("Marketplace item not found.");
+
+        const updates: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.name !== undefined) updates.name = args.name.trim();
+        if (args.description !== undefined)
+          updates.description = args.description.trim();
+        if (args.price !== undefined) updates.price = args.price.trim();
+        if (args.category !== undefined) updates.category = args.category.trim();
+        if (args.version !== undefined) updates.version = args.version.trim();
+        if (args.license !== undefined) updates.license = args.license.trim();
+        if (args.technicalName !== undefined)
+          updates.technical_name = args.technicalName.trim();
+        if (args.website !== undefined) updates.website = args.website.trim();
+        if (args.link !== undefined) updates.link = args.link.trim();
+        if (args.detailsHtml !== undefined)
+          updates.details_html = args.detailsHtml;
+        if (args.coverImageUrl !== undefined)
+          updates.cover_image_url =
+            args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
+        if (args.compatibility !== undefined)
+          updates.compatibility = args.compatibility;
+        if (args.warning !== undefined) updates.warning = args.warning;
+        if (args.livePreview !== undefined)
+          updates.live_preview = args.livePreview;
+        if (args.supportUrl !== undefined) updates.support_url = args.supportUrl;
+        if (args.contactEmail !== undefined)
+          updates.contact_email = args.contactEmail;
+        if (args.downloads !== undefined) updates.downloads = args.downloads;
+        if (args.upgradeUrl !== undefined) updates.upgrade_url = args.upgradeUrl;
+        if (args.highlights !== undefined) updates.highlights = args.highlights;
+        if (args.screenshots !== undefined)
+          updates.screenshots = args.screenshots;
+
+        const { data, error } = await client
+          .from("marketplace_items")
+          .update(updates)
+          .eq("id", found[0].id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({
+          message: "Marketplace item updated.",
+          url: `${getSiteUrl()}/marketplace/${data.slug}`,
+          item: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_marketplace_item",
+    {
+      title: "Delete marketplace product",
+      description: "Delete a marketplace item by id or slug.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        slug: z.string().optional(),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id, slug }) => {
+      try {
+        const client = getServiceClient();
+        if (!id && !slug) throw new Error("Provide id or slug.");
+        let query = client.from("marketplace_items").delete();
+        query = id ? query.eq("id", id) : query.eq("slug", slug!);
+        const { error } = await query;
+        if (error) throw error;
+        return jsonResult({ deleted: true, id: id ?? null, slug: slug ?? null });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Site Sections: Hero, Testimonials, Dev Journey, Stats, Certifications
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "get_hero_content",
+    {
+      title: "Get hero content",
+      description: "Read the homepage hero section configuration.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("hero_content")
+          .select("*")
+          .order("updated_at", { ascending: false })
+          .limit(1);
+        if (error) throw error;
+        return jsonResult({ hero: data?.[0] ?? null });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_hero_content",
+    {
+      title: "Update hero content",
+      description: "Update fields in the homepage hero section.",
+      inputSchema: {
+        eyebrow: z.string().optional(),
+        headline: z.string().optional(),
+        bodyMd: z.string().optional(),
+        cta1Label: z.string().nullable().optional(),
+        cta1Href: z.string().nullable().optional(),
+        cta2Label: z.string().nullable().optional(),
+        cta2Href: z.string().nullable().optional(),
+        cta3Label: z.string().nullable().optional(),
+        cta3Href: z.string().nullable().optional(),
+        imageEnabled: z.boolean().optional(),
+        imageUrl: z.string().nullable().optional(),
+        imageAlt: z.string().nullable().optional(),
+        layout: z
+          .enum(["text-left-image-right", "image-left-text-right", "centered"])
+          .optional(),
+        availabilityLabel: z.string().nullable().optional(),
+        availabilityValue: z.string().nullable().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const { data: rows, error: readErr } = await client
+          .from("hero_content")
+          .select("*")
+          .order("updated_at", { ascending: false })
+          .limit(1);
+        if (readErr) throw readErr;
+
+        const existing = rows?.[0];
+        const updates: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.eyebrow !== undefined) updates.eyebrow = args.eyebrow;
+        if (args.headline !== undefined) updates.headline = args.headline;
+        if (args.bodyMd !== undefined) updates.body_md = args.bodyMd;
+        if (args.cta1Label !== undefined) updates.cta1_label = args.cta1Label;
+        if (args.cta1Href !== undefined) updates.cta1_href = args.cta1Href;
+        if (args.cta2Label !== undefined) updates.cta2_label = args.cta2Label;
+        if (args.cta2Href !== undefined) updates.cta2_href = args.cta2Href;
+        if (args.cta3Label !== undefined) updates.cta3_label = args.cta3Label;
+        if (args.cta3Href !== undefined) updates.cta3_href = args.cta3Href;
+        if (args.imageEnabled !== undefined)
+          updates.image_enabled = args.imageEnabled;
+        if (args.imageUrl !== undefined) updates.image_url = args.imageUrl;
+        if (args.imageAlt !== undefined) updates.image_alt = args.imageAlt;
+        if (args.layout !== undefined) updates.layout = args.layout;
+        if (args.availabilityLabel !== undefined)
+          updates.availability_label = args.availabilityLabel;
+        if (args.availabilityValue !== undefined)
+          updates.availability_value = args.availabilityValue;
+
+        if (existing) {
+          const { data, error } = await client
+            .from("hero_content")
+            .update(updates)
+            .eq("id", existing.id)
+            .select("*")
+            .single();
+          if (error) throw error;
+          return jsonResult({ message: "Hero updated.", hero: data });
+        }
+
+        const { data, error } = await client
+          .from("hero_content")
+          .insert({
+            eyebrow: args.eyebrow ?? "Full Stack & Odoo ERP Developer",
+            headline: args.headline ?? "Building products people rely on.",
+            body_md: args.bodyMd ?? "",
+            ...updates,
+          })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Hero created.", hero: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_testimonials",
+    {
+      title: "List client testimonials",
+      description: "List testimonials from the CMS.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("client_testimonials")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        return jsonResult({ testimonials: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_testimonial",
+    {
+      title: "Create testimonial",
+      description: "Add a client testimonial (supports markdown in quoteMd).",
+      inputSchema: {
+        name: z.string().min(1),
+        role: z.string().optional(),
+        quoteMd: z.string().min(1),
+        photoUrl: z.string().optional(),
+        isPublished: z.boolean().optional().default(true),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("client_testimonials")
+          .insert({
+            name: args.name.trim(),
+            role: args.role?.trim() || null,
+            quote_md: args.quoteMd,
+            photo_url: args.photoUrl?.trim() || null,
+            is_published: args.isPublished,
+          })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Testimonial created.", testimonial: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_testimonial",
+    {
+      title: "Update testimonial",
+      description: "Update an existing testimonial by id.",
+      inputSchema: {
+        id: z.string().uuid(),
+        name: z.string().optional(),
+        role: z.string().nullable().optional(),
+        quoteMd: z.string().optional(),
+        photoUrl: z.string().nullable().optional(),
+        isPublished: z.boolean().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const updates: Record<string, unknown> = {
+          updated_at: new Date().toISOString(),
+        };
+        if (args.name !== undefined) updates.name = args.name.trim();
+        if (args.role !== undefined) updates.role = args.role;
+        if (args.quoteMd !== undefined) updates.quote_md = args.quoteMd;
+        if (args.photoUrl !== undefined) updates.photo_url = args.photoUrl;
+        if (args.isPublished !== undefined)
+          updates.is_published = args.isPublished;
+
+        const { data, error } = await client
+          .from("client_testimonials")
+          .update(updates)
+          .eq("id", args.id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Testimonial updated.", testimonial: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_testimonial",
+    {
+      title: "Delete testimonial",
+      description: "Delete a client testimonial by id.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      try {
+        const client = getServiceClient();
+        const { error } = await client
+          .from("client_testimonials")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        return jsonResult({ deleted: true, id });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_stats",
+    {
+      title: "List homepage stats",
+      description: "List the work-in-numbers stat cards.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("stats")
+          .select("*")
+          .order("sort_order", { ascending: true });
+        if (error) throw error;
+        return jsonResult({ stats: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upsert_stat",
+    {
+      title: "Create or update homepage stat",
+      description: "Create a stat card or update one if id is given.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        label: z.string().min(1),
+        value: z.string().min(1),
+        sortOrder: z.number().int().optional().default(0),
+      },
+    },
+    async ({ id, label, value, sortOrder }) => {
+      try {
+        const client = getServiceClient();
+        if (id) {
+          const { data, error } = await client
+            .from("stats")
+            .update({
+              label,
+              value,
+              sort_order: sortOrder,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", id)
+            .select("*")
+            .single();
+          if (error) throw error;
+          return jsonResult({ stat: data });
+        }
+        const { data, error } = await client
+          .from("stats")
+          .insert({ label, value, sort_order: sortOrder })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ stat: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_stat",
+    {
+      title: "Delete homepage stat",
+      description: "Delete a stat card by id.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      try {
+        const client = getServiceClient();
+        const { error } = await client.from("stats").delete().eq("id", id);
+        if (error) throw error;
+        return jsonResult({ deleted: true, id });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_dev_journey",
+    {
+      title: "List project journey items",
+      description: "List selected work / dev journey items.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("dev_journey_items")
+          .select("*")
+          .order("sort_order", { ascending: true });
+        if (error) throw error;
+        return jsonResult({ items: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upsert_dev_journey",
+    {
+      title: "Create or update project journey item",
+      description: "Create or update a project in the dev journey section.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        title: z.string().min(1),
+        description: z.string().min(1),
+        links: z
+          .array(
+            z.object({
+              label: z.string().optional(),
+              url: z.string().url(),
+            }),
+          )
+          .optional()
+          .default([]),
+        sortOrder: z.number().int().optional().default(0),
+      },
+    },
+    async ({ id, title, description, links, sortOrder }) => {
+      try {
+        const client = getServiceClient();
+        if (id) {
+          const { data, error } = await client
+            .from("dev_journey_items")
+            .update({
+              title,
+              description,
+              links,
+              sort_order: sortOrder,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", id)
+            .select("*")
+            .single();
+          if (error) throw error;
+          return jsonResult({ item: data });
+        }
+        const { data, error } = await client
+          .from("dev_journey_items")
+          .insert({ title, description, links, sort_order: sortOrder })
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ item: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_dev_journey",
+    {
+      title: "Delete project journey item",
+      description: "Delete a project journey item by id.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      try {
+        const client = getServiceClient();
+        const { error } = await client
+          .from("dev_journey_items")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        return jsonResult({ deleted: true, id });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_certifications",
+    {
+      title: "List certifications",
+      description: "List certifications shown on the About page.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        const client = getServiceClient();
+        const { data, error } = await client
+          .from("certifications")
+          .select("*")
+          .order("sort_order", { ascending: true });
+        if (error) throw error;
+        return jsonResult({ certifications: data ?? [] });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upsert_certification",
+    {
+      title: "Create or update certification",
+      description: "Create a certification or update one by id.",
+      inputSchema: {
+        id: z.string().uuid().optional(),
+        title: z.string().min(1),
+        issuer: z.string().nullable().optional(),
+        url: z.string().nullable().optional(),
+        issuedAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable()
+          .optional(),
+        sortOrder: z.number().int().optional().default(0),
+      },
+    },
+    async ({ id, title, issuer, url, issuedAt, sortOrder }) => {
+      try {
+        const client = getServiceClient();
+        const row = {
+          title: title.trim(),
+          issuer: issuer ?? null,
+          url: url ?? null,
+          issued_at: issuedAt ?? null,
+          sort_order: sortOrder,
+          updated_at: new Date().toISOString(),
+        };
+        if (id) {
+          const { data, error } = await client
+            .from("certifications")
+            .update(row)
+            .eq("id", id)
+            .select("*")
+            .single();
+          if (error) throw error;
+          return jsonResult({ certification: data });
+        }
+        const { data, error } = await client
+          .from("certifications")
+          .insert(row)
+          .select("*")
+          .single();
+        if (error) throw error;
+        return jsonResult({ certification: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_certification",
+    {
+      title: "Delete certification",
+      description: "Delete a certification by id.",
+      inputSchema: { id: z.string().uuid() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ id }) => {
+      try {
+        const client = getServiceClient();
+        const { error } = await client
+          .from("certifications")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        return jsonResult({ deleted: true, id });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Search & Analytics
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "search_portfolio_content",
+    {
+      title: "Search all portfolio content",
+      description:
+        "Search across blog posts, marketplace products, graphics, and dev journey projects.",
+      inputSchema: {
+        query: z.string().min(1),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query }) => {
+      try {
+        const client = getServiceClient();
+        const pattern = JSON.stringify(`%${query.trim().replace(/[\\%_]/g, "\\$&")}%`);
+        const [blogs, products, graphics, projects] = await Promise.all([
+          client
+            .from("blog_posts")
+            .select("id,slug,title,excerpt,is_draft,published_at")
+            .or(`title.ilike.${pattern},excerpt.ilike.${pattern}`)
+            .limit(10),
+          client
+            .from("marketplace_items")
+            .select("id,slug,name,description,category,price")
+            .or(`name.ilike.${pattern},description.ilike.${pattern}`)
+            .limit(10),
+          client
+            .from("graphics_items")
+            .select("id,slug,title,description,category")
+            .or(`title.ilike.${pattern},description.ilike.${pattern}`)
+            .limit(10),
+          client
+            .from("dev_journey_items")
+            .select("id,title,description")
+            .or(`title.ilike.${pattern},description.ilike.${pattern}`)
+            .limit(10),
+        ]);
+
+        const error = [blogs, products, graphics, projects].find((result) => result.error)?.error;
+        if (error) throw error;
+        return jsonResult({
+          query,
+          blogs: blogs.data ?? [],
+          products: products.data ?? [],
+          graphics: graphics.data ?? [],
+          projects: projects.data ?? [],
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_portfolio_analytics",
+    {
+      title: "Get visitor and blog analytics",
+      description:
+        "Summarize recent visitor traffic (page views, unique visitors, top pages, top countries, devices) and top blog posts.",
+      inputSchema: {
+        days: z.number().int().min(1).max(365).optional().default(30),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ days }) => {
+      try {
+        const client = getServiceClient();
+        const since = new Date();
+        since.setDate(since.getDate() - days);
+
+        const [eventsRes, blogsRes] = await Promise.all([
+          client
+            .from("visitor_events")
+            .select("visitor_id,session_id,page,country,browser,device,visited_at", { count: "exact" })
+            .gte("visited_at", since.toISOString())
+            .order("visited_at", { ascending: false })
+            .limit(1000),
+          client
+            .from("blog_posts")
+            .select("slug,title,view_count,published_at,is_draft")
+            .eq("is_draft", false)
+            .order("view_count", { ascending: false })
+            .limit(10),
+        ]);
+
+        if (eventsRes.error) throw eventsRes.error;
+        if (blogsRes.error) throw blogsRes.error;
+        const events = eventsRes.data ?? [];
+        const uniqueVisitors = new Set(
+          events.map((e) => e.visitor_id).filter(Boolean),
+        ).size;
+        const sessions = new Set(
+          events.map((e) => e.session_id).filter(Boolean),
+        ).size;
+
+        const tally = (key: "page" | "country" | "device" | "browser") => {
+          const map = new Map<string, number>();
+          for (const e of events) {
+            const val = String(e[key] || "Unknown");
+            map.set(val, (map.get(val) ?? 0) + 1);
+          }
+          return [...map.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(([name, count]) => ({ name, count }));
+        };
+
+        return jsonResult({
+          windowDays: days,
+          totalPageViews: eventsRes.count ?? events.length,
+          sampledPageViews: events.length,
+          uniqueVisitors,
+          sessions,
+          topPages: tally("page"),
+          topCountries: tally("country"),
+          devices: tally("device"),
+          browsers: tally("browser"),
+          topBlogs: blogsRes.data ?? [],
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Media upload
+  // ---------------------------------------------------------------------------
+
+  server.registerTool(
+    "upload_media",
+    {
+      title: "Upload media image",
+      description: local
+        ? "Upload an image from base64Data, an HTTPS sourceUrl, or a local filePath. Returns its public Storage URL."
+        : "Upload a raster image from base64Data. Returns its public Storage URL.",
+      inputSchema: z.object({
+        filename: z.string().optional(),
+        contentType: z.string().optional(),
+        base64Data: z.string().max(Math.ceil(MAX_MEDIA_BYTES / 3) * 4 + 128).optional(),
+        ...(local ? {
+          sourceUrl: z.string().url().optional(),
+          filePath: z.string().optional(),
+        } : {}),
+        folder: z.enum(["blog", "graphics", "testimonials", "hero"]).default("blog"),
+      }).strict(),
+    },
+    async ({ base64Data, sourceUrl, filePath, folder }) => {
+      try {
+        if ([base64Data, sourceUrl, filePath].filter(Boolean).length !== 1) {
+          throw new Error(local
+            ? "Provide exactly one of base64Data, sourceUrl, or filePath."
+            : "Provide base64Data.");
+        }
+
+        let buffer: Buffer;
+        if (local && typeof sourceUrl === "string" && sourceUrl) {
+          buffer = await readImageUrl(sourceUrl);
+        } else if (local && typeof filePath === "string" && filePath) {
+          const file = await fs.open(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+          try {
+            const stat = await file.stat();
+            if (!stat.isFile() || stat.size > MAX_MEDIA_BYTES) {
+              throw new Error("Select an image file 3 MiB or smaller.");
+            }
+            const { buffer: data, bytesRead } = await file.read({ buffer: Buffer.alloc(MAX_MEDIA_BYTES + 1) });
+            buffer = data.subarray(0, bytesRead);
+          } finally {
+            await file.close();
+          }
+        } else if (base64Data) {
+          const cleaned = base64Data.replace(/^data:[^;,]+;base64,/, "").replace(/\s/g, "");
+          if (!/^[a-z0-9+/]+={0,2}$/i.test(cleaned) || cleaned.length % 4 === 1) {
+            throw new Error("Provide a valid base64 image.");
+          }
+          buffer = Buffer.from(cleaned, "base64");
+        } else {
+          throw new Error("Provide base64Data.");
+        }
+
+        if (buffer.length > MAX_MEDIA_BYTES) throw new Error("Images must be 3 MiB or smaller.");
+        const [extension, contentType] = getImageType(buffer);
+        const storagePath = `${folder}/${randomUUID()}.${extension}`;
+        const storage = getServiceClient().storage.from(STORAGE_BUCKET);
+        const { error } = await storage.upload(storagePath, buffer, { contentType });
+        if (error) throw error;
+
+        const { data } = storage.getPublicUrl(storagePath);
+        return jsonResult({
+          imageUrl: data.publicUrl,
+          imagePath: storagePath,
+          bytes: buffer.length,
+          contentType,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // MCP Resources
+  // ---------------------------------------------------------------------------
+
+  server.registerResource(
+    "portfolio-overview",
+    "portfolio://overview",
+    {
+      title: "Portfolio Overview",
+      description: "Live summary of hero content and CMS collection counts.",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const client = getServiceClient();
+      const [hero, blogs, products, graphics, projects, stats] =
+        await Promise.all([
+          client
+            .from("hero_content")
+            .select("eyebrow,headline,availability_label,availability_value")
+            .limit(1),
+          client
+            .from("blog_posts")
+            .select("id,is_draft", { count: "exact" }),
+          client.from("marketplace_items").select("id", { count: "exact" }),
+          client.from("graphics_items").select("id", { count: "exact" }),
+          client.from("dev_journey_items").select("id", { count: "exact" }),
+          client.from("stats").select("label,value").order("sort_order"),
+        ]);
+
+      const error = [hero, blogs, products, graphics, projects, stats].find((result) => result.error)?.error;
+      if (error) throw new Error(error.message);
+      const blogRows = blogs.data ?? [];
+      const payload = {
+        siteUrl: getSiteUrl(),
+        hero: hero.data?.[0] ?? null,
+        stats: stats.data ?? [],
+        counts: {
+          blogPublished: blogRows.filter((b) => !b.is_draft).length,
+          blogDrafts: blogRows.filter((b) => b.is_draft).length,
+          marketplace: products.count ?? 0,
+          graphics: graphics.count ?? 0,
+          devJourney: projects.count ?? 0,
+        },
+      };
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(payload, null, 2),
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerResource(
+    "blog-index",
+    "portfolio://blog/index",
+    {
+      title: "Blog Post Index",
+      description: "Compact list of all blog posts (slugs, titles, tags, views, drafts).",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const client = getServiceClient();
+      const { data, error } = await client
+        .from("blog_posts")
+        .select("slug,title,tags,is_draft,published_at,view_count")
+        .order("published_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      const siteUrl = getSiteUrl();
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(
+              (data ?? []).map((p) => ({
+                ...p,
+                url: `${siteUrl}/blog/${p.slug}`,
+              })),
+              null,
+              2,
+            ),
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerResource(
+    "blog-markdown-guidelines",
+    "portfolio://guidelines/blog-markdown",
+    {
+      title: "Blog Markdown Authoring Guide",
+      description:
+        "Formatting features supported by the portfolio blog renderer and PDF exporter.",
+      mimeType: "text/markdown",
+    },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: "text/markdown",
+          text: `# Portfolio Blog Markdown Guide
+
+- **Do not duplicate the title H1 or cover image** at the top of the markdown body; the page header and PDF masthead render them automatically from \`title\`, \`excerpt\`, and \`coverImageUrl\`.
+- **Headings**: Use \`##\` and \`###\` sections so the auto-generated Table of Contents and PDF section bars work cleanly.
+- **Code Blocks**: Always specify a language tag (e.g. \`\`\`ts, \`\`\`python, \`\`\`bash) for syntax highlighting in both the web renderer and PDF export.
+- **Callouts**: Supported GitHub admonitions:
+  - \`> [!NOTE]\`
+  - \`> [!TIP]\`
+  - \`> [!IMPORTANT]\`
+  - \`> [!WARNING]\`
+  - \`> [!CAUTION]\`
+- **Images**: Prefer permanent URLs in \`portfolio-media\` (use \`upload_media\` with \`base64Data\`, or with \`sourceUrl\` or \`filePath\` over local stdio).
+- **Tags**: Keep to 2-5 concise topic tags for clean display on cards and PDF cover pills.
+`,
+        },
+      ],
+    }),
+  );
+
+  // ---------------------------------------------------------------------------
+  // MCP Prompts
+  // ---------------------------------------------------------------------------
+
+  server.registerPrompt(
+    "write_blog_post",
+    {
+      title: "Write a portfolio blog post",
+      description:
+        "Draft and publish a rich Markdown blog post using portfolio MCP tools.",
+      argsSchema: {
+        topic: z.string().describe("Topic or rough notes for the blog post"),
+        publishNow: z
+          .string()
+          .optional()
+          .describe("yes or no (default no = draft)"),
+      },
+    },
+    ({ topic, publishNow }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Draft a crisp, practical technical blog post for Lati Tibabu's portfolio about: "${topic}".
+Follow the formatting guidelines in portfolio://guidelines/blog-markdown:
+- Start directly with an intro paragraph or ## section (do NOT repeat the title as an H1).
+- Use ## and ### headings for the Table of Contents.
+- Always tag fenced code blocks (e.g. \`\`\`ts, \`\`\`python, \`\`\`bash).
+- Include helpful callouts (> [!TIP], > [!NOTE], > [!WARNING]) or tables where useful.
+- Provide 2-5 focused tags and a sharp 1-2 sentence excerpt.
+
+Then call create_blog_post with contentFormat: "md" and isDraft: ${publishNow === "yes" ? "false" : "true"}.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "project_to_case_study",
+    {
+      title: "Turn a project into a blog case study",
+      description:
+        "Fetch a project from dev_journey or marketplace and draft an engineering case study post.",
+      argsSchema: {
+        projectName: z.string().describe("Name or keyword of the project"),
+      },
+    },
+    ({ projectName }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Search for "${projectName}" using search_portfolio_content, inspect its details, and write an engineering case study blog post covering:
+1. Context & bottleneck
+2. Architecture & technical trade-offs
+3. Implementation highlights (with tagged code blocks)
+4. Measurable impact & takeaways
+
+Save it as a Markdown draft via create_blog_post (isDraft: true) and share the draft preview details.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "audit_blog_post",
+    {
+      title: "Audit and polish an existing blog post",
+      description:
+        "Inspect an existing post for duplicate headings, untagged code blocks, broken images, or tag clutter.",
+      argsSchema: {
+        slug: z.string().describe("Slug of the blog post to audit"),
+      },
+    },
+    ({ slug }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Fetch the blog post "${slug}" via get_blog_post, review it against portfolio://guidelines/blog-markdown (check for duplicate title H1, missing excerpt, untagged code blocks, excessive tags, or external image URLs that should be mirrored via upload_media), and propose or apply clean updates with update_blog_post.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  return server;
+}

@@ -304,7 +304,8 @@ export default function GraphicsPanel({
                         alt={item.title}
                         width={56}
                         height={56}
-                        className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] object-cover"
+                        unoptimized
+                        className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] object-cover"
                       />
                     ) : (
                       <div className="flex h-14 w-14 items-center justify-center rounded-md border border-[var(--color-surface-border)] text-[10px] uppercase tracking-[0.12em] text-[var(--color-on-surface-variant)]">

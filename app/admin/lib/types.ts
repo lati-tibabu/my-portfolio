@@ -7,7 +7,8 @@ export type TabKey =
   | "dev-journey"
   | "certifications"
   | "stats"
-  | "users";
+  | "users"
+  | "mcp";
 
 export type VisitorEvent = {
   id: string;
@@ -91,6 +92,7 @@ export type BlogRecord = {
   details_html: string;
   content_format: "html" | "md";
   is_draft: boolean;
+  view_count?: number;
   author_name: string;
   created_at: string;
 };
@@ -113,6 +115,7 @@ export type DevJourneyRecord = {
   title: string;
   description: string;
   links: DevJourneyLink[] | null;
+  is_featured?: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;

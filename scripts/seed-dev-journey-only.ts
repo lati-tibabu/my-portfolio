@@ -23,6 +23,7 @@ async function seedDevJourney() {
     title: item.title,
     description: item.description,
     links: item.links ?? [],
+    is_featured: item.isFeatured ?? false,
     sort_order: item.sortOrder ?? 0,
   }));
 

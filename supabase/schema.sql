@@ -84,6 +84,7 @@ create table if not exists public.blog_posts (
   content_format text not null default 'html'
     check (content_format in ('html', 'md')),
   is_draft boolean not null default false,
+  view_count bigint not null default 0,
   author_name text not null default 'latitibabu',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -122,6 +123,28 @@ add column if not exists content_format text not null default 'html';
 
 alter table public.blog_posts
 add column if not exists is_draft boolean not null default false;
+
+alter table public.blog_posts
+add column if not exists view_count bigint not null default 0;
+
+create index if not exists blog_posts_view_count_idx
+  on public.blog_posts (view_count desc, published_at desc)
+  where is_draft = false;
+
+create or replace function public.increment_blog_view(post_slug text)
+returns bigint as $$
+declare
+  next_count bigint;
+begin
+  update public.blog_posts
+  set view_count = view_count + 1
+  where slug = post_slug and is_draft = false
+  returning view_count into next_count;
+  return coalesce(next_count, 0);
+end;
+$$ language plpgsql security definer set search_path = public;
+
+grant execute on function public.increment_blog_view(text) to anon, authenticated;
 
 alter table public.blog_posts
 drop constraint if exists blog_posts_content_format_check;
@@ -178,6 +201,18 @@ create table if not exists public.dev_journey_items (
   constraint dev_journey_items_title_not_blank check (btrim(title) <> ''),
   constraint dev_journey_items_description_not_blank check (btrim(description) <> '')
 );
+
+alter table public.dev_journey_items
+  add column if not exists is_featured boolean;
+
+-- Carry forward the featured projects from the original homepage.
+update public.dev_journey_items
+set is_featured = btrim(title) ~* '^(student productivity hub|schoolstream)\y'
+where is_featured is null;
+
+alter table public.dev_journey_items
+  alter column is_featured set default false,
+  alter column is_featured set not null;
 
 create index if not exists dev_journey_items_sort_idx
   on public.dev_journey_items (sort_order asc, created_at asc);
@@ -621,3 +656,56 @@ on storage.objects
 for delete
 to authenticated
 using (bucket_id = 'portfolio-media');
+
+-- OAuth clients, short-lived authorization codes, and revocable MCP tokens.
+-- All access is through the service role from the MCP OAuth handlers.
+create table if not exists public.mcp_oauth_clients (
+  client_id text primary key,
+  client_name text not null,
+  redirect_uris text[] not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.mcp_oauth_codes (
+  code_hash text primary key,
+  client_id text not null references public.mcp_oauth_clients(client_id) on delete cascade,
+  redirect_uri text not null,
+  code_challenge text not null,
+  scope text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  resource text not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists mcp_oauth_codes_expiry_idx
+  on public.mcp_oauth_codes (expires_at);
+
+create table if not exists public.mcp_oauth_tokens (
+  access_token_hash text primary key,
+  refresh_token_hash text unique,
+  client_id text not null references public.mcp_oauth_clients(client_id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  scope text not null,
+  resource text not null,
+  access_expires_at timestamptz not null,
+  refresh_expires_at timestamptz not null,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists mcp_oauth_tokens_expiry_idx
+  on public.mcp_oauth_tokens (access_expires_at)
+  where revoked_at is null;
+
+alter table public.mcp_oauth_clients enable row level security;
+alter table public.mcp_oauth_codes enable row level security;
+alter table public.mcp_oauth_tokens enable row level security;
+
+revoke all on public.mcp_oauth_clients from anon, authenticated;
+revoke all on public.mcp_oauth_codes from anon, authenticated;
+revoke all on public.mcp_oauth_tokens from anon, authenticated;
+grant all on public.mcp_oauth_clients to service_role;
+grant all on public.mcp_oauth_codes to service_role;
+grant all on public.mcp_oauth_tokens to service_role;

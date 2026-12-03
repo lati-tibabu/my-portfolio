@@ -29,6 +29,26 @@ export async function trackVisit(pathname: string, search: string) {
   const visitorId = getId(localStorage, visitorStorageKey);
   const sessionId = getId(sessionStorage, sessionStorageKey);
 
+  let skipViewIncrement = false;
+  const blogMatch = /^\/blog\/([^/?#]+)$/.exec(pathname);
+  if (blogMatch?.[1]) {
+    try {
+      const viewedKey = "portfolio-viewed-blogs";
+      const raw = sessionStorage.getItem(viewedKey);
+      const viewed = raw ? (JSON.parse(raw) as string[]) : [];
+      if (viewed.includes(blogMatch[1])) {
+        skipViewIncrement = true;
+      } else {
+        sessionStorage.setItem(
+          viewedKey,
+          JSON.stringify([...viewed.slice(-49), blogMatch[1]]),
+        );
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }
+
   await fetch("/api/visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -37,6 +57,7 @@ export async function trackVisit(pathname: string, search: string) {
       sessionId,
       page: pathname,
       query: search,
+      skipViewIncrement,
       language: navigator.language,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       colorScheme: window.matchMedia("(prefers-color-scheme: dark)").matches

@@ -34,7 +34,25 @@ import {
 
 const PAGE_SIZE = 8;
 
+function toBlogForm(item: BlogRecord): BlogForm {
+  return {
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    excerpt: item.excerpt,
+    useCoverImage:
+      textValue(item.cover_image_url).trim() !== DEFAULT_PLACEHOLDER_IMAGE,
+    coverImageUrl: textValue(item.cover_image_url),
+    publishedAt: item.published_at,
+    tagsText: joinList(item.tags),
+    detailsHtml: item.details_html,
+    contentFormat: item.content_format ?? "html",
+    isDraft: item.is_draft ?? false,
+  };
+}
+
 export type BlogPanelProps = {
+  initialDraft?: BlogRecord;
   records: BlogRecord[];
   reload: () => Promise<void>;
   busy: boolean;
@@ -44,6 +62,7 @@ export type BlogPanelProps = {
 };
 
 export default function BlogPanel({
+  initialDraft,
   records,
   reload,
   busy,
@@ -51,11 +70,11 @@ export default function BlogPanel({
   setMessage,
   adminName,
 }: BlogPanelProps) {
-  const [form, setForm] = useState<BlogForm>(emptyBlogForm);
+  const [form, setForm] = useState<BlogForm>(() => initialDraft ? toBlogForm(initialDraft) : emptyBlogForm());
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [showPreview, setShowPreview] = useState(false);
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
-  const [view, setView] = useState<"list" | "edit">("list");
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(!!initialDraft);
+  const [view, setView] = useState<"list" | "edit">(initialDraft ? "edit" : "list");
   const { confirm, dialogProps } = useConfirmDialog();
 
   const list = useListState<BlogRecord>({
@@ -93,20 +112,7 @@ export default function BlogPanel({
   };
 
   const editRecord = (item: BlogRecord) => {
-    setForm({
-      id: item.id,
-      slug: item.slug,
-      title: item.title,
-      excerpt: item.excerpt,
-      useCoverImage:
-        textValue(item.cover_image_url).trim() !== DEFAULT_PLACEHOLDER_IMAGE,
-      coverImageUrl: textValue(item.cover_image_url),
-      publishedAt: item.published_at,
-      tagsText: joinList(item.tags),
-      detailsHtml: item.details_html,
-      contentFormat: item.content_format ?? "html",
-      isDraft: item.is_draft ?? false,
-    });
+    setForm(toBlogForm(item));
     setImageFile(null);
     setSlugManuallyEdited(true);
     setShowPreview(false);
@@ -323,6 +329,9 @@ export default function BlogPanel({
                       <StatusPill tone={item.is_draft ? "neutral" : "success"}>
                         {item.is_draft ? "Draft" : "Published"}
                       </StatusPill>
+                      <StatusPill tone="neutral">
+                        {(item.view_count ?? 0).toLocaleString()} views
+                      </StatusPill>
                     </>
                   }
                   selectable
@@ -392,7 +401,7 @@ export default function BlogPanel({
                       type="button"
                       className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
                         form.contentFormat === format
-                          ? "bg-[var(--color-electric-blue)] text-white"
+                          ? "bg-[var(--color-electric-blue)] text-[var(--color-on-primary)]"
                           : "border border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-container-low)]"
                       }`}
                       onClick={() =>

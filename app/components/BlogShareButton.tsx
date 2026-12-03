@@ -130,7 +130,7 @@ export default function BlogShareButton({
           }
           setOpen((value) => !value);
         }}
-        className="inline-flex items-center gap-2 rounded-md border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface)] transition hover:border-[var(--color-electric-blue)] hover:text-[var(--color-electric-blue)]"
+        className="inline-flex items-center gap-2 rounded-md border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface)] transition hover:border-[var(--color-electric-blue)] hover:text-[var(--color-electric-blue)] active:scale-95"
         aria-expanded={open}
       >
         <Icon name="share" size={14} />

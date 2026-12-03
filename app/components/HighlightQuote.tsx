@@ -110,20 +110,22 @@ export default function HighlightQuote({
       }
     };
     const onHide = () => hide();
-
-    document.addEventListener("mouseup", onMouseUp);
-    document.addEventListener("keyup", onKeyUp);
-    document.addEventListener("selectionchange", () => {
+    const onSelectionChange = () => {
       if (!window.getSelection()?.toString().trim()) {
         hide();
       }
-    });
+    };
+
+    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("keyup", onKeyUp);
+    document.addEventListener("selectionchange", onSelectionChange);
     window.addEventListener("scroll", onHide, { passive: true });
     window.addEventListener("resize", onHide);
 
     return () => {
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("keyup", onKeyUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
       window.removeEventListener("scroll", onHide);
       window.removeEventListener("resize", onHide);
     };

@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import CopyEmailButton from "./CopyEmailButton";
 
 export default function Footer() {
   const pathname = usePathname();
@@ -17,7 +18,10 @@ export default function Footer() {
             <p className="mt-6 max-w-xl text-sm leading-7 text-[var(--color-on-surface-variant)]">Open to freelance work, ERP modernization, and long-term product partnerships. Bring your idea. Let&apos;s make it happen.</p>
           </div>
           <div className="flex flex-col items-start gap-5">
-            <a href="mailto:hello@latitibabu.com" className="header-contact inline-flex items-center gap-10 rounded-full px-6 py-4">Start a conversation <span aria-hidden="true">↗</span></a>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="mailto:hello@latitibabu.com" className="header-contact inline-flex items-center gap-10 rounded-full px-6 py-4 transition active:scale-95">Start a conversation <span aria-hidden="true">↗</span></a>
+              <CopyEmailButton email="hello@latitibabu.com" className="py-2.5" />
+            </div>
             <a href="mailto:latitibabu2018@gmail.com" className="text-sm hover:underline">Email personal ↗</a>
             <a href="https://www.upwork.com/freelancers/~0162435256404567a3?mp_source=share" target="_blank" rel="noopener noreferrer" className="text-sm hover:underline">Hire me on Upwork ↗</a>
             <a href="tel:+251979586697" className="text-sm hover:underline">+251 979 586 697</a>
@@ -35,7 +39,20 @@ export default function Footer() {
             <nav aria-label="Connect" className="footer-column"><p className="section-kicker">Elsewhere</p><a href="https://github.com/lati-tibabu" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://linkedin.com/in/lati-tibabu" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="https://t.me/latitibabu" target="_blank" rel="noopener noreferrer">Telegram ↗</a><a href="mailto:hello@latitibabu.com">Email ↗</a></nav>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-surface-border)] pt-6 text-xs text-[var(--color-on-surface-variant)]"><p>© {new Date().getFullYear()} Lati Tibabu</p><Link href="/privacy" className="hover:underline">Privacy policy</Link><a href="#main-content" className="hover:underline">Back to top ↑</a></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-surface-border)] pt-6 text-xs text-[var(--color-on-surface-variant)]">
+          <p>© {new Date().getFullYear()} Lati Tibabu</p>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("portfolio:open-command-palette"))}
+            className="hidden items-center gap-1.5 font-mono text-[11px] hover:text-[var(--color-on-surface)] sm:inline-flex"
+          >
+            Press <kbd className="rounded border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-1.5 py-0.5 text-[10px]">⌘K</kbd> for commands
+          </button>
+          <div className="flex items-center gap-6">
+            <Link href="/privacy" className="hover:underline">Privacy policy</Link>
+            <a href="#main-content" className="hover:underline">Back to top ↑</a>
+          </div>
+        </div>
       </div>
     </footer>
   );

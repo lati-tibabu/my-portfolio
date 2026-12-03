@@ -8,9 +8,9 @@ export type PanelHeaderProps = {
   title: string;
   subtitle?: string;
   count?: number | null;
-  views: PanelHeaderView[];
-  view: string;
-  onViewChange: (view: string) => void;
+  views?: PanelHeaderView[];
+  view?: string;
+  onViewChange?: (view: string) => void;
   actions?: ReactNode;
 };
 
@@ -41,11 +41,11 @@ export default function PanelHeader({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {views.map((item) => (
+        {views?.map((item) => (
           <button
             key={item.key}
             type="button"
-            onClick={() => onViewChange(item.key)}
+            onClick={() => onViewChange?.(item.key)}
             aria-pressed={view === item.key}
             className={`rounded-lg px-4 py-2 text-xs font-medium ${
               view === item.key
