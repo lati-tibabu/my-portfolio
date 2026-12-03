@@ -84,6 +84,7 @@ create table if not exists public.blog_posts (
   content_format text not null default 'html'
     check (content_format in ('html', 'md')),
   is_draft boolean not null default false,
+  view_count bigint not null default 0,
   author_name text not null default 'latitibabu',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -122,6 +123,28 @@ add column if not exists content_format text not null default 'html';
 
 alter table public.blog_posts
 add column if not exists is_draft boolean not null default false;
+
+alter table public.blog_posts
+add column if not exists view_count bigint not null default 0;
+
+create index if not exists blog_posts_view_count_idx
+  on public.blog_posts (view_count desc, published_at desc)
+  where is_draft = false;
+
+create or replace function public.increment_blog_view(post_slug text)
+returns bigint as $$
+declare
+  next_count bigint;
+begin
+  update public.blog_posts
+  set view_count = view_count + 1
+  where slug = post_slug and is_draft = false
+  returning view_count into next_count;
+  return coalesce(next_count, 0);
+end;
+$$ language plpgsql security definer set search_path = public;
+
+grant execute on function public.increment_blog_view(text) to anon, authenticated;
 
 alter table public.blog_posts
 drop constraint if exists blog_posts_content_format_check;

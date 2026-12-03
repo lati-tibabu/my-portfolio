@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+This is Lati Tibabu's personal portfolio, blog, graphics gallery, and Odoo marketplace CMS built with [Next.js](https://nextjs.org) (App Router), React 19, Tailwind CSS v4, and Supabase.
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Portfolio MCP Server (Manage Blog & CMS from Any Agent)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+This project exposes an MCP (Model Context Protocol) server backed by Supabase so AI agents can create/publish blog posts, upload media, and manage marketplace items, graphics, testimonials, hero content, stats, and dev journey entries.
 
-## Learn More
+### 1. Local Stdio MCP (Recommended for IDE / CLI Agents)
 
-To learn more about Next.js, take a look at the following resources:
+The repository includes `.mcp.json`, which launches the stdio MCP server via:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run mcp
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Ensure `.env` has `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. For Antigravity, Claude Desktop, or Cursor, point your MCP config to:
 
-## Deploy on Vercel
+```json
+{
+  "mcpServers": {
+    "portfolio-cms": {
+      "command": "npx",
+      "args": ["tsx", "scripts/mcp-server.ts"],
+      "cwd": "/path/to/my-portfolio"
+    }
+  }
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. Remote HTTP MCP Endpoint (`/api/mcp`)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For remote MCP clients over Streamable HTTP:
+
+1. Set `MCP_API_KEY` in your `.env` / hosting environment variables.
+2. Point your MCP client to `https://your-domain.com/api/mcp` with header `Authorization: Bearer <MCP_API_KEY>`.
+
+## Database Migrations
+
+Run `supabase/schema.sql` for fresh setups, or apply incremental files in `supabase/migrations/` (including `supabase/migrations/20261203_blog_views.sql` for blog post `view_count` tracking and the `increment_blog_view` RPC).

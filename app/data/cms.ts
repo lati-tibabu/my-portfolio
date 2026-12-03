@@ -50,6 +50,7 @@ export type BlogPost = {
   detailsHtml: string;
   contentFormat?: "html" | "md";
   isDraft?: boolean;
+  viewCount?: number;
   authorName?: string;
   createdAt?: string;
 };

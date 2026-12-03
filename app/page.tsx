@@ -16,8 +16,10 @@ import type {
 } from "./data/cms";
 import {
   loadDevJourneyItems,
+  loadGraphicsItems,
   loadHeroContent,
   loadMarketplaceItems,
+  loadMostViewedBlogPosts,
   loadStats,
   loadTestimonials,
 } from "./lib/content";
@@ -92,18 +94,39 @@ const graphicsPreview = [
 ];
 
 export default async function Home() {
-  const marketplaceItems = await loadMarketplaceItems();
-  const [heroFromCms, testimonials, devJourneyFromCms, statsFromCms] =
-    await Promise.all([
-      loadHeroContent(),
-      loadTestimonials(),
-      loadDevJourneyItems(),
-      loadStats(),
-    ]);
+  const [
+    marketplaceItems,
+    heroFromCms,
+    testimonials,
+    devJourneyFromCms,
+    statsFromCms,
+    graphicsFromCms,
+    mostViewedPosts,
+  ] = await Promise.all([
+    loadMarketplaceItems(),
+    loadHeroContent(),
+    loadTestimonials(),
+    loadDevJourneyItems(),
+    loadStats(),
+    loadGraphicsItems(),
+    loadMostViewedBlogPosts(3),
+  ]);
   const hero: HeroContent = heroFromCms ?? defaultHeroContent;
   const devJourney: DevJourneyItem[] =
     devJourneyFromCms.length > 0 ? devJourneyFromCms : defaultDevJourneyItems;
   const stats = statsFromCms.length > 0 ? statsFromCms : defaultStats;
+  const graphicsGalleryPreview =
+    graphicsFromCms.length > 0
+      ? graphicsFromCms.slice(0, 4).map((item) => ({
+          src: item.image,
+          title: item.title,
+          category: item.category,
+        }))
+      : graphicsPreview.map((src, idx) => ({
+          src,
+          title: `Graphics preview ${idx + 1}`,
+          category: "Visual design",
+        }));
 
   const heroCtas = [
     { label: hero.cta1Label, href: hero.cta1Href, primary: true },
@@ -180,7 +203,13 @@ export default async function Home() {
             <span className="font-label text-[10px] uppercase tracking-[0.2em] text-[var(--color-electric-blue)]">
               {hero.availabilityLabel}
             </span>
-            <span>{hero.availabilityValue}</span>
+            <span className="inline-flex items-center gap-2 font-medium text-[var(--color-on-surface)]">
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              </span>
+              {hero.availabilityValue}
+            </span>
           </div>
         )}
       </div>
@@ -434,30 +463,164 @@ export default async function Home() {
               for community-driven initiatives.
             </p>
           </div>
-          <div className="grid gap-4 md:grid-cols-4">
-            {graphicsPreview.map((src) => (
-              <div
-                key={src}
-                className="group relative aspect-[4/5] overflow-hidden rounded-lg border border-[var(--color-surface-border)]"
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+            {graphicsGalleryPreview.map((item) => (
+              <Link
+                key={item.src + item.title}
+                href="/graphics"
+                className="group relative aspect-[4/5] overflow-hidden rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)]"
               >
                 <Image
-                  src={src}
-                  alt="Graphics preview"
+                  src={item.src}
+                  alt={item.title}
                   fill
                   sizes="(min-width: 1024px) 260px, 45vw"
-                  className="object-cover grayscale transition-[filter] duration-300 ease-out group-hover:grayscale-0"
+                  className="object-cover grayscale transition-[filter,transform] duration-300 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
                 />
-              </div>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/75">
+                    {item.category}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs font-medium text-white">
+                    {item.title}
+                  </p>
+                </div>
+              </Link>
             ))}
           </div>
           <Link
             href="/graphics"
-            className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--color-electric-blue)]"
+            className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--color-electric-blue)] hover:underline"
           >
             View full graphics gallery →
           </Link>
         </div>
       </section>
+
+      {mostViewedPosts.length > 0 && (
+        <section
+          id="most-viewed-blog"
+          className="border-t border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] px-6 py-20"
+        >
+          <div className="mx-auto max-w-[1280px] space-y-10">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="space-y-3">
+                <p className="font-label text-[11px] uppercase tracking-[0.24em] text-[var(--color-electric-blue)]">
+                  05 / Writing
+                </p>
+                <h2 className="font-heading text-[32px] text-[var(--color-on-surface)]">
+                  Most viewed from the journal
+                </h2>
+                <p className="max-w-[600px] text-[16px] text-[var(--color-on-surface-variant)]">
+                  Popular notes on Odoo engineering, full-stack architecture, and lessons from building in production.
+                </p>
+              </div>
+              <Link
+                href="/blog"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface)] transition hover:border-[var(--color-on-surface)]"
+              >
+                All articles →
+              </Link>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              {mostViewedPosts.map((post, index) => {
+                const isFeatured = index === 0;
+                const hasCoverImage =
+                  !!post.coverImage?.trim() &&
+                  post.coverImage.trim() !== "https://placehold.co/600x400@2x.png";
+                const wordCount = post.detailsHtml
+                  .replace(/<[^>]*>/g, " ")
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean).length;
+                const readingTime = Math.max(1, Math.ceil(wordCount / 220));
+                const formattedDate = new Intl.DateTimeFormat("en-US", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                }).format(new Date(`${post.publishedAt}T00:00:00`));
+
+                return (
+                  <article
+                    key={post.slug}
+                    className={`writing-card group ${
+                      isFeatured
+                        ? mostViewedPosts.length === 1
+                          ? "lg:col-span-12"
+                          : mostViewedPosts.length === 3
+                            ? "lg:col-span-7 lg:row-span-2"
+                            : "lg:col-span-7"
+                        : "lg:col-span-5"
+                    }`}
+                  >
+                    <Link
+                      href={`/blog/${post.slug}`}
+                      className="flex h-full flex-col"
+                    >
+                      {isFeatured && hasCoverImage && (
+                        <div className="relative aspect-[16/9] overflow-hidden border-b border-[var(--color-surface-border)]">
+                          <Image
+                            src={post.coverImage}
+                            alt={post.title}
+                            fill
+                            sizes="(min-width: 1024px) 680px, 92vw"
+                            className="object-cover transition duration-500 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                      )}
+                      <div className="flex flex-1 flex-col p-6 md:p-8">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-label text-[10px] uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">
+                            <time dateTime={post.publishedAt}>{formattedDate}</time>
+                            <span
+                              className="h-1 w-1 rounded-full bg-[var(--color-electric-blue)]"
+                              aria-hidden="true"
+                            />
+                            <span>{readingTime} min read</span>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface)]">
+                            <Icon name="visitor" size={11} />
+                            {isFeatured ? "Most viewed · " : ""}
+                            {(post.viewCount ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <h3
+                          className={`mt-4 font-heading leading-[1.2] tracking-[-0.025em] text-[var(--color-on-surface)] ${
+                            isFeatured ? "text-[26px] md:text-[32px]" : "text-[21px]"
+                          }`}
+                        >
+                          {post.title}
+                        </h3>
+                        <p className="mt-3 text-[14px] leading-[1.7] text-[var(--color-on-surface-variant)]">
+                          {post.excerpt}
+                        </p>
+                        {post.tags.length > 0 && (
+                          <div className="mt-5 flex flex-wrap gap-1.5">
+                            {post.tags.slice(0, 3).map((tag) => (
+                              <span key={tag} className="tag-chip">
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-auto flex items-center justify-between gap-4 pt-6 text-xs">
+                          <span className="text-[var(--color-on-surface-variant)]">
+                            By {post.authorName || "Lati Tibabu"}
+                          </span>
+                          <span className="shrink-0 font-semibold text-[var(--color-on-surface)] transition-transform duration-200 group-hover:translate-x-0.5">
+                            Read article <span aria-hidden="true">↗</span>
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
     </div>
   );

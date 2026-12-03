@@ -62,6 +62,7 @@ type BlogRow = {
   details_html: string;
   content_format: "html" | "md";
   is_draft: boolean;
+  view_count?: number | string | null;
   author_name: string;
   created_at: string;
 };
@@ -263,38 +264,90 @@ export async function loadMarketplaceItems(): Promise<MarketplaceItem[]> {
   }));
 }
 
+const mapBlogRow = (row: BlogRow): BlogPost => ({
+  id: row.id,
+  slug: row.slug,
+  title: row.title,
+  excerpt: row.excerpt,
+  coverImage: normalizeImageUrl(row.cover_image_url),
+  publishedAt: row.published_at,
+  tags: normalizeArray(row.tags) ?? [],
+  detailsHtml: row.details_html,
+  contentFormat: row.content_format,
+  isDraft: row.is_draft,
+  viewCount: Number(row.view_count ?? 0) || 0,
+  authorName: row.author_name || "latitibabu",
+  createdAt: row.created_at,
+});
+
 export async function loadBlogPosts(): Promise<BlogPost[]> {
   const client = createReadClient();
   if (!client) {
     return [];
   }
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from("blog_posts")
     .select(
-      "id,slug,title,excerpt,cover_image_url,published_at,tags,details_html,content_format,is_draft,author_name,created_at",
+      "id,slug,title,excerpt,cover_image_url,published_at,tags,details_html,content_format,is_draft,view_count,author_name,created_at",
     )
     .eq("is_draft", false)
     .order("published_at", { ascending: false });
+
+  // Fall back gracefully if the view_count migration has not been applied yet.
+  if (error) {
+    const fallback = await client
+      .from("blog_posts")
+      .select(
+        "id,slug,title,excerpt,cover_image_url,published_at,tags,details_html,content_format,is_draft,author_name,created_at",
+      )
+      .eq("is_draft", false)
+      .order("published_at", { ascending: false });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error || !data?.length) {
     return [];
   }
 
-  return (data as BlogRow[]).map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    excerpt: row.excerpt,
-    coverImage: normalizeImageUrl(row.cover_image_url),
-    publishedAt: row.published_at,
-    tags: normalizeArray(row.tags) ?? [],
-    detailsHtml: row.details_html,
-    contentFormat: row.content_format,
-    isDraft: row.is_draft,
-    authorName: row.author_name || "latitibabu",
-    createdAt: row.created_at,
-  }));
+  return (data as BlogRow[]).map(mapBlogRow);
+}
+
+export async function loadMostViewedBlogPosts(limit = 3): Promise<BlogPost[]> {
+  const client = createReadClient();
+  if (!client) {
+    return [];
+  }
+
+  let { data, error } = await client
+    .from("blog_posts")
+    .select(
+      "id,slug,title,excerpt,cover_image_url,published_at,tags,details_html,content_format,is_draft,view_count,author_name,created_at",
+    )
+    .eq("is_draft", false)
+    .order("view_count", { ascending: false })
+    .order("published_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    const fallback = await client
+      .from("blog_posts")
+      .select(
+        "id,slug,title,excerpt,cover_image_url,published_at,tags,details_html,content_format,is_draft,author_name,created_at",
+      )
+      .eq("is_draft", false)
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
+
+  if (error || !data?.length) {
+    return [];
+  }
+
+  return (data as BlogRow[]).map(mapBlogRow);
 }
 
 export async function loadTestimonials(): Promise<Testimonial[]> {

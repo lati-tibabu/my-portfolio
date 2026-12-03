@@ -93,6 +93,17 @@ export async function POST(request: Request) {
     });
 
     if (error) throw error;
+
+    if (!body.skipViewIncrement) {
+      const blogMatch = /^\/blog\/([^/?#]+)$/.exec(page);
+      if (blogMatch?.[1]) {
+        const postSlug = decodeURIComponent(blogMatch[1]);
+        await supabase
+          .rpc("increment_blog_view", { post_slug: postSlug })
+          .then(undefined, () => undefined);
+      }
+    }
+
     return Response.json({ success: true });
   } catch {
     return Response.json({ success: false }, { status: 500 });

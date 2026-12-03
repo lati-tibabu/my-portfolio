@@ -65,7 +65,7 @@ export default async function GraphicsPage({ searchParams }: PageProps) {
                 aria-current={pageNumber === safePage ? "page" : undefined}
                 className={`rounded-full border px-4 py-2 transition ${
                   pageNumber === safePage
-                    ? "border-[var(--color-electric-blue)] bg-[var(--color-electric-blue)] text-white"
+                    ? "border-[var(--color-electric-blue)] bg-[var(--color-on-surface)] text-[var(--color-background)]"
                     : "border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:border-[var(--color-electric-blue)] hover:text-[var(--color-on-surface)]"
                 }`}
               >

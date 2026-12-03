@@ -91,6 +91,7 @@ export type BlogRecord = {
   details_html: string;
   content_format: "html" | "md";
   is_draft: boolean;
+  view_count?: number;
   author_name: string;
   created_at: string;
 };

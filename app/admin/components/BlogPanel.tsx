@@ -323,6 +323,9 @@ export default function BlogPanel({
                       <StatusPill tone={item.is_draft ? "neutral" : "success"}>
                         {item.is_draft ? "Draft" : "Published"}
                       </StatusPill>
+                      <StatusPill tone="neutral">
+                        {(item.view_count ?? 0).toLocaleString()} views
+                      </StatusPill>
                     </>
                   }
                   selectable
@@ -392,7 +395,7 @@ export default function BlogPanel({
                       type="button"
                       className={`rounded-lg px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
                         form.contentFormat === format
-                          ? "bg-[var(--color-electric-blue)] text-white"
+                          ? "bg-[var(--color-electric-blue)] text-[var(--color-on-primary)]"
                           : "border border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-container-low)]"
                       }`}
                       onClick={() =>
