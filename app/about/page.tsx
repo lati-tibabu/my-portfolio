@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Icon from "../components/Icon";
+import CopyEmailButton from "../components/CopyEmailButton";
 import {
   certifications as defaultCertifications,
 } from "../data/cms";
@@ -86,6 +87,9 @@ export default async function About() {
             <p className="section-kicker text-[var(--color-on-surface-variant)]">Based in Ethiopia · Building for the web</p>
             <div className="mt-6 flex items-center gap-3 text-sm"><Icon name="location" size={18} /> Addis Ababa, Ethiopia</div>
             <a href="mailto:latitibabu2018@gmail.com" className="mt-5 flex items-center gap-3 text-sm hover:underline"><Icon name="mail" size={18} /><span className="min-w-0 break-all">latitibabu2018@gmail.com</span></a>
+            <div className="mt-3">
+              <CopyEmailButton email="latitibabu2018@gmail.com" />
+            </div>
             <a href="tel:+251979586697" className="mt-5 flex items-center gap-3 text-sm hover:underline"><Icon name="phone" size={18} /> +251 979 586 697</a>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { FiSearch } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
 import Logo from "./Logo";
 import Icon from "./Icon";
@@ -10,10 +11,18 @@ import { hasSupabaseBrowserConfig, supabaseBrowser } from "../lib/supabase/brows
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -76,14 +85,35 @@ export default function Header() {
     router.refresh();
   };
 
+  const openCommandPalette = () => {
+    window.dispatchEvent(new CustomEvent("portfolio:open-command-palette"));
+  };
+
   return (
-    <header className="site-header sticky top-0 z-50">
+    <header
+      className={`site-header sticky top-0 z-50 transition-shadow duration-200 ${
+        scrolled ? "shadow-[0_8px_30px_-18px_rgba(0,0,0,0.22)]" : ""
+      }`}
+    >
       <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-5 px-6">
         <Link href="/" aria-label="Lati Tibabu home" onClick={() => setMobileOpen(false)}><Logo size="medium" /></Link>
         <nav aria-label="Main navigation" className="header-links hidden items-center gap-1 lg:flex">
           {visibleNavLinks.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || pathname.startsWith(`${link.href}/`) ? "page" : undefined}>{link.name}</Link>)}
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="Open quick command menu (Ctrl+K or Cmd+K)"
+            title="Quick search & commands (⌘K)"
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] px-3.5 text-xs font-medium text-[var(--color-on-surface-variant)] transition hover:border-[var(--color-on-surface)] hover:text-[var(--color-on-surface)] active:scale-95"
+          >
+            <FiSearch size={15} aria-hidden />
+            <span className="hidden md:inline">Search</span>
+            <kbd className="hidden rounded border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-1.5 py-0.5 font-mono text-[10px] md:inline">
+              ⌘K
+            </kbd>
+          </button>
           <ThemeToggle />
           {isAdminRoute && adminEmail && <button type="button" onClick={handleAdminSignOut} className="hidden rounded-full border border-[var(--color-surface-border)] p-3 lg:inline-flex" aria-label={`Sign out ${adminName}`}><Icon name="power" size={17} /></button>}
           <Link href="/#contact" className="header-contact hidden items-center gap-5 rounded-full px-5 py-3 text-sm sm:inline-flex">Let’s talk <span aria-hidden="true">↗</span></Link>

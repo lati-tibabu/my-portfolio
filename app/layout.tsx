@@ -4,6 +4,7 @@ import Script from "next/script";
 import "./globals.css";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
+import CommandPalette from "./components/CommandPalette";
 import VisitorTracker from "./components/VisitorTracker";
 
 const playwrite = Playwrite_ID({
@@ -123,6 +124,7 @@ export default function RootLayout({
         />
         <a className="skip-link" href="#main-content">Skip to content</a>
         <Header />
+        <CommandPalette />
         <VisitorTracker />
         <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
         <Footer />

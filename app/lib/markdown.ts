@@ -7,6 +7,10 @@ export type TocHeading = {
   level: 2 | 3;
 };
 
+type RenderMarkdownOptions = {
+  stripTitle?: string;
+};
+
 const escapeHtml = (value: string) =>
   value
     .replace(/&/g, "&amp;")
@@ -41,12 +45,40 @@ const stripTags = (html: string) =>
     .replace(/&#39;/g, "'")
     .trim();
 
+const normalizeComparable = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const stripLeadingDuplicateHeading = (markdown: string, title?: string): string => {
+  if (!title) return markdown;
+  const trimmed = markdown.trimStart();
+  const h1Match = trimmed.match(/^#\s+([^\n]+)(?:\n+|$)/);
+  if (!h1Match) return markdown;
+
+  const headingNorm = normalizeComparable(h1Match[1]);
+  const titleNorm = normalizeComparable(title);
+  if (
+    headingNorm &&
+    titleNorm &&
+    (headingNorm === titleNorm ||
+      headingNorm.startsWith(titleNorm) ||
+      titleNorm.startsWith(headingNorm))
+  ) {
+    return trimmed.slice(h1Match[0].length).trimStart();
+  }
+  return markdown;
+};
+
+const looksLikeShellCommand = (text: string) =>
+  /^(?:\$\s+|sudo\s+|apt(?:-get)?\s+|npm\s+|npx\s+|pnpm\s+|yarn\s+|git\s+|curl\s+|docker\s+|kubectl\s+|ls\b|cd\s+|mkdir\s+|chmod\s+|modprobe\s+|qemu-nbd\s+|lsblk\b|mount\s+|umount\s+|find\s+|grep\s+|cat\s+|echo\s+)/m.test(
+    text.trim(),
+  );
+
 type CalloutKind = "note" | "tip" | "important" | "warning" | "caution";
 
-const CALLOUT_META: Record<
-  CalloutKind,
-  { label: string; iconSvg: string }
-> = {
+const CALLOUT_META: Record<CalloutKind, { label: string; iconSvg: string }> = {
   note: {
     label: "Note",
     iconSvg:
@@ -74,12 +106,20 @@ const CALLOUT_META: Record<
   },
 };
 
-export function renderRichMarkdown(markdown: string): {
+export function renderRichMarkdown(
+  markdown: string,
+  options: RenderMarkdownOptions = {},
+): {
   html: string;
   headings: TocHeading[];
 } {
   const headings: TocHeading[] = [];
   const slugCounts = new Map<string, number>();
+
+  const preparedMarkdown = stripLeadingDuplicateHeading(
+    markdown ?? "",
+    options.stripTitle,
+  );
 
   const instance = new Marked({
     gfm: true,
@@ -111,21 +151,15 @@ export function renderRichMarkdown(markdown: string): {
 
     if (normalizedLang && hljs.getLanguage(normalizedLang)) {
       highlighted = hljs.highlight(text, { language: normalizedLang }).value;
-    } else if (text.trim()) {
-      try {
-        const auto = hljs.highlightAuto(text);
-        highlighted = auto.value;
-        resolvedLang = normalizedLang || auto.language || "text";
-      } catch {
-        highlighted = escapeHtml(text);
-        resolvedLang = normalizedLang || "text";
-      }
+    } else if (!normalizedLang && looksLikeShellCommand(text)) {
+      highlighted = hljs.highlight(text, { language: "bash" }).value;
+      resolvedLang = "bash";
     } else {
       highlighted = escapeHtml(text);
-      resolvedLang = "text";
+      resolvedLang = normalizedLang || "text";
     }
 
-    const displayLang = escapeHtml(resolvedLang || "code");
+    const displayLang = escapeHtml(resolvedLang);
     const lineCount = text.split("\n").length;
 
     return `<div class="md-code-block" data-lang="${displayLang}">
@@ -218,7 +252,6 @@ export function renderRichMarkdown(markdown: string): {
 
   instance.use({ renderer });
 
-  const html = instance.parse(markdown ?? "", { async: false }) as string;
+  const html = instance.parse(preparedMarkdown, { async: false }) as string;
   return { html, headings };
 }
-

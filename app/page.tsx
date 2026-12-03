@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import Icon from "./components/Icon";
+import AnimatedStatValue from "./components/AnimatedStatValue";
 import MarkdownText from "./components/MarkdownText";
 import ProjectJourney from "./components/ProjectJourney";
 import TestimonialsMarquee from "./components/TestimonialsMarquee";
@@ -232,7 +233,7 @@ export default async function Home() {
             {stats.map((stat, index) => (
               <div key={stat.id ?? stat.label} className="impact-stat">
                 <span aria-hidden="true" className="font-mono text-xs opacity-40">/{String(index + 1).padStart(2, "0")}</span>
-                <dt>{stat.label}</dt><dd>{stat.value}</dd>
+                <dt>{stat.label}</dt><dd><AnimatedStatValue value={stat.value} /></dd>
               </div>
             ))}
           </dl>
@@ -280,7 +281,7 @@ export default async function Home() {
                 <span className="font-label text-[12px] tracking-[0.2em] text-[var(--color-on-surface-variant)] transition-colors duration-300 group-hover:text-[var(--color-background)]">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 transition-transform duration-300 group-hover:translate-x-1">
                   <h3 className="font-heading text-[22px] leading-tight text-[var(--color-on-surface)] transition-colors duration-300 group-hover:text-[var(--color-background)] sm:text-[24px]">
                     {service.title}
                   </h3>
@@ -474,6 +475,7 @@ export default async function Home() {
                   src={item.src}
                   alt={item.title}
                   fill
+                  loading="eager"
                   sizes="(min-width: 1024px) 260px, 45vw"
                   className="object-cover grayscale transition-[filter,transform] duration-300 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
                 />
@@ -559,11 +561,12 @@ export default async function Home() {
                       className="flex h-full flex-col"
                     >
                       {isFeatured && hasCoverImage && (
-                        <div className="relative aspect-[16/9] overflow-hidden border-b border-[var(--color-surface-border)]">
+                        <div className="relative aspect-[16/9] overflow-hidden border-b border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)]">
                           <Image
                             src={post.coverImage}
                             alt={post.title}
                             fill
+                            loading="eager"
                             sizes="(min-width: 1024px) 680px, 92vw"
                             className="object-cover transition duration-500 group-hover:scale-[1.03]"
                           />
@@ -592,8 +595,13 @@ export default async function Home() {
                         >
                           {post.title}
                         </h3>
-                        <p className="mt-3 text-[14px] leading-[1.7] text-[var(--color-on-surface-variant)]">
-                          {post.excerpt}
+                        <p className="mt-3 line-clamp-3 text-[14px] leading-[1.7] text-[var(--color-on-surface-variant)]">
+                          {post.excerpt?.trim() ||
+                            post.detailsHtml
+                              .replace(/<[^>]*>/g, " ")
+                              .replace(/[#>*`]/g, "")
+                              .trim()
+                              .slice(0, 150)}
                         </p>
                         {post.tags.length > 0 && (
                           <div className="mt-5 flex flex-wrap gap-1.5">

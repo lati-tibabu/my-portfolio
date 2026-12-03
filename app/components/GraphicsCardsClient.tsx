@@ -26,7 +26,7 @@ export default function GraphicsCardsClient({ items }: GraphicsCardsClientProps)
           >
             <button
               type="button"
-              className="group relative block aspect-[4/3] w-full"
+              className="group relative block aspect-[4/3] w-full bg-[var(--color-surface-container-low)]"
               onClick={() => setSelected(item)}
               onContextMenu={blockDownloadActions}
               aria-label={`Preview ${item.title}`}
@@ -35,6 +35,8 @@ export default function GraphicsCardsClient({ items }: GraphicsCardsClientProps)
                 src={item.image?.trim() || "https://placehold.co/600x400@2x.png"}
                 alt={item.title}
                 fill
+                loading="eager"
+                unoptimized
                 sizes="(min-width: 1024px) 360px, (min-width: 640px) 45vw, 90vw"
                 className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03]"
                 draggable={false}

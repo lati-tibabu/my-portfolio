@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FiArrowUpRight, FiSearch, FiBox } from "react-icons/fi";
+import { FiArrowUpRight, FiSearch, FiBox, FiX } from "react-icons/fi";
 import type { MarketplaceItem } from "../data/cms";
 import ProductImage from "./ProductImage";
 
@@ -42,7 +42,7 @@ export default function ProductCatalog({
             <button
               key={name}
               type="button"
-              className="product-filter"
+              className="product-filter transition active:scale-95"
               aria-pressed={category === name}
               onClick={() => setCategory(name)}
             >
@@ -57,11 +57,21 @@ export default function ProductCatalog({
           />
           <input
             aria-label="Search products"
-            className="w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--studio-card)] py-3 pl-10 pr-4 text-sm"
+            className="w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--studio-card)] py-3 pl-10 pr-9 text-sm outline-none transition focus:border-[var(--color-electric-blue)]"
             placeholder="Find your next tool…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear product search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"
+            >
+              <FiX size={14} />
+            </button>
+          )}
         </label>
       </div>
       <div className="my-6 flex items-center justify-between gap-4 text-xs text-[var(--color-on-surface-variant)]">
@@ -111,10 +121,10 @@ export default function ProductCatalog({
                 <span className="text-lg font-semibold">{item.price}</span>
                 <Link
                   href={`/marketplace/${item.slug}`}
-                  className="flex items-center gap-2 text-sm text-[var(--color-electric-blue)]"
+                  className="group/link flex items-center gap-2 text-sm font-medium text-[var(--color-electric-blue)]"
                   aria-label={`Explore ${item.name}`}
                 >
-                  Explore product <FiArrowUpRight aria-hidden />
+                  Explore product <FiArrowUpRight aria-hidden className="transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
                 </Link>
               </div>
             </div>

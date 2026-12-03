@@ -9,6 +9,7 @@ type BlogContentProps = {
   format: "html" | "md";
   variant?: "default" | "article";
   showToc?: boolean;
+  articleTitle?: string;
 };
 
 type LightboxImage = {
@@ -21,17 +22,24 @@ export default function BlogContent({
   format,
   variant = "article",
   showToc = true,
+  articleTitle,
 }: BlogContentProps) {
   const proseRef = useRef<HTMLDivElement | null>(null);
-  const [tocOpen, setTocOpen] = useState(true);
-  const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
-
   const renderedMarkdown = useMemo(() => {
     if (format !== "md") {
       return null;
     }
-    return renderRichMarkdown(content);
-  }, [content, format]);
+    return renderRichMarkdown(content, { stripTitle: articleTitle });
+  }, [content, format, articleTitle]);
+
+  const headingCount = renderedMarkdown?.headings.length ?? 0;
+  const [tocOpen, setTocOpen] = useState(() => headingCount <= 6);
+  const [activeHeadingId, setActiveHeadingId] = useState<string>("");
+  const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+
+  useEffect(() => {
+    setTocOpen(headingCount <= 6);
+  }, [headingCount]);
 
   useEffect(() => {
     const container = proseRef.current;
@@ -64,7 +72,7 @@ export default function BlogContent({
       }
 
       const zoomImg = target.closest<HTMLImageElement>("img[data-zoomable]");
-      if (zoomImg && zoomImg.src) {
+      if (zoomImg && zoomImg.src && !zoomImg.dataset.broken) {
         setLightbox({
           src: zoomImg.src,
           alt: zoomImg.alt || "Article image",
@@ -72,8 +80,59 @@ export default function BlogContent({
       }
     };
 
+    // Collapse broken external images cleanly into their figure caption card
+    const imgs = Array.from(
+      container.querySelectorAll<HTMLImageElement>("img[data-zoomable]"),
+    );
+    const cleanups: (() => void)[] = [];
+    for (const img of imgs) {
+      const onError = () => {
+        img.dataset.broken = "true";
+        img.style.display = "none";
+        img.closest("figure")?.classList.add("md-figure-broken");
+      };
+      if (img.complete && img.naturalWidth === 0) {
+        onError();
+      } else {
+        img.addEventListener("error", onError);
+        cleanups.push(() => img.removeEventListener("error", onError));
+      }
+    }
+
     container.addEventListener("click", handleClick);
-    return () => container.removeEventListener("click", handleClick);
+    return () => {
+      container.removeEventListener("click", handleClick);
+      cleanups.forEach((fn) => fn());
+    };
+  }, [format, renderedMarkdown]);
+
+  useEffect(() => {
+    const container = proseRef.current;
+    if (!container || format !== "md" || !renderedMarkdown?.headings.length) {
+      return;
+    }
+
+    const headingEls = Array.from(
+      container.querySelectorAll<HTMLElement>("h2.md-heading, h3.md-heading"),
+    );
+    if (!headingEls.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+          );
+        if (visible[0]?.target.id) {
+          setActiveHeadingId(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-90px 0px -65% 0px", threshold: 0 },
+    );
+
+    headingEls.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
   }, [format, renderedMarkdown]);
 
   useEffect(() => {
@@ -99,7 +158,7 @@ export default function BlogContent({
       {displayToc && (
         <nav
           aria-label="Table of contents"
-          className="blog-toc mb-10 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-5"
+          className="blog-toc mb-10 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4 sm:p-5"
         >
           <button
             type="button"
@@ -110,30 +169,37 @@ export default function BlogContent({
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
               On this page · {headings.length} sections
             </span>
-            <span className="font-mono text-xs text-[var(--color-on-surface-variant)]">
-              {tocOpen ? "−" : "+"}
+            <span className="rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--color-on-surface-variant)]">
+              {tocOpen ? "Hide −" : "Show +"}
             </span>
           </button>
           {tocOpen && (
             <ol className="mt-4 space-y-2 border-t border-[var(--color-surface-border)] pt-4 text-[13px]">
-              {headings.map((heading, idx) => (
-                <li
-                  key={heading.id}
-                  className={heading.level === 3 ? "pl-5" : ""}
-                >
-                  <a
-                    href={`#${heading.id}`}
-                    className="group inline-flex items-baseline gap-2.5 text-[var(--color-on-surface-variant)] transition hover:text-[var(--color-on-surface)]"
+              {headings.map((heading, idx) => {
+                const isActive = activeHeadingId === heading.id;
+                return (
+                  <li
+                    key={heading.id}
+                    className={heading.level === 3 ? "pl-5" : ""}
                   >
-                    <span className="font-mono text-[10px] opacity-50 group-hover:opacity-100">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span className="underline-offset-4 group-hover:underline">
-                      {heading.text}
-                    </span>
-                  </a>
-                </li>
-              ))}
+                    <a
+                      href={`#${heading.id}`}
+                      className={`group inline-flex items-baseline gap-2.5 transition ${
+                        isActive
+                          ? "font-semibold text-[var(--color-on-surface)]"
+                          : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"
+                      }`}
+                    >
+                      <span className="font-mono text-[10px] opacity-50 group-hover:opacity-100">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span className="underline-offset-4 group-hover:underline">
+                        {heading.text}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </nav>

@@ -233,6 +233,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
               <BlogContent
                 content={post.detailsHtml}
                 format={post.contentFormat ?? "html"}
+                articleTitle={post.title}
               />
             </HighlightQuote>
 
