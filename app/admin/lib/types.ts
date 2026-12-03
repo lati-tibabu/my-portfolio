@@ -115,6 +115,7 @@ export type DevJourneyRecord = {
   title: string;
   description: string;
   links: DevJourneyLink[] | null;
+  is_featured?: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;

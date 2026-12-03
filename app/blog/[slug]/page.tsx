@@ -138,7 +138,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleStructuredData) }}
       />
       <article>
-        <header className="px-6 pb-10 pt-16 md:pb-14 md:pt-24">
+        <header className="portfolio-intro article-intro px-6 pb-10 pt-16 md:pb-14 md:pt-24">
           <div className="mx-auto max-w-[820px]">
             <div className="blog-actions-bar flex flex-wrap items-center justify-between gap-4">
               <Link
@@ -158,7 +158,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
               </div>
             </div>
 
-            <div className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
+            <div className="portfolio-eyebrow mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
               <time dateTime={post.publishedAt}>
                 {formatDate(post.publishedAt)}
               </time>
@@ -185,7 +185,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
               )}
             </div>
 
-            <h1 className="mt-5 max-w-[800px] font-heading text-[40px] leading-[1.08] tracking-[-0.045em] text-[var(--color-on-surface)] sm:text-[52px] md:text-[64px]">
+            <h1 className="portfolio-title mt-5 max-w-[800px] font-heading text-[40px] leading-[1.08] tracking-[-0.045em] text-[var(--color-on-surface)] sm:text-[52px] md:text-[64px]">
               {post.title}
             </h1>
             <p className="mt-6 max-w-[720px] text-[17px] leading-[1.75] text-[var(--color-on-surface-variant)] md:text-[19px]">
@@ -209,7 +209,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
         </header>
 
         {hasCoverImage && (
-          <div className="px-4 sm:px-6">
+          <div className="article-cover px-4 sm:px-6">
             <div className="relative mx-auto aspect-[16/9] max-w-[1040px] overflow-hidden rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] shadow-[0_24px_60px_-32px_rgba(0,0,0,0.3)]">
               <Image
                 src={post.coverImage}

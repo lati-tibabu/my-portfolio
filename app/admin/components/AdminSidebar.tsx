@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   FiImage,
   FiBox,
@@ -14,6 +15,7 @@ import {
   FiBarChart2,
   FiArrowUpRight,
   FiGrid,
+  FiChevronDown,
   FiTerminal,
 } from "react-icons/fi";
 import { adminNavItems, isTabAllowedForRole } from "../lib/constants";
@@ -34,8 +36,8 @@ const icons = {
 };
 
 type AdminSidebarProps = {
-  activeTab: TabKey | "analytics";
-  onChange?: (tab: TabKey) => void;
+  activeTab: TabKey | "analytics" | "overview";
+  onChange?: (tab: TabKey | "overview") => void;
   userEmail?: string | null;
   userRole?: AdminRole;
 };
@@ -46,6 +48,15 @@ export default function AdminSidebar({
   userEmail,
   userRole = "admin",
 }: AdminSidebarProps) {
+  const [expanded, setExpanded] = useState(false);
+  const sectionLabel = activeTab === "analytics" ? "Analytics" :
+    adminNavItems.find((item) => item.tab === activeTab)?.label ?? "Overview";
+
+  function selectTab(tab: TabKey | "overview") {
+    onChange?.(tab);
+    setExpanded(false);
+  }
+
   return (
     <aside className="studio-sidebar h-fit lg:sticky lg:top-24">
       <div className="studio-brand">
@@ -54,13 +65,41 @@ export default function AdminSidebar({
         </span>
         <div>
           <p className="text-xs text-[var(--color-on-surface-variant)]">
-            Your portfolio workspace
+            Lati Tibabu
           </p>
           <h1 className="font-heading text-xl">Content studio</h1>
         </div>
       </div>
-      <nav className="p-3" aria-label="Content collections">
-        <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="studio-collections-nav"
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left lg:hidden"
+      >
+        <span className="flex items-center gap-3">
+          <FiGrid aria-hidden />
+          <span className="text-sm">Content studio <span className="text-[var(--color-on-surface-variant)]">/ {sectionLabel}</span></span>
+        </span>
+        <FiChevronDown aria-hidden className={expanded ? "rotate-180" : undefined} />
+      </button>
+      <nav
+        id="studio-collections-nav"
+        className={`${expanded ? "block border-t border-[var(--color-surface-border)]" : "hidden"} p-3 lg:block lg:border-t-0`}
+        aria-label="Content collections"
+      >
+        {onChange ? (
+          <button type="button" className="studio-nav-item" aria-current={activeTab === "overview" ? "page" : undefined} onClick={() => selectTab("overview")}>
+            <span className="studio-nav-icon"><FiGrid size={18} aria-hidden /></span>
+            <span className="text-sm font-medium">Overview</span>
+          </button>
+        ) : (
+          <Link href="/admin" className="studio-nav-item">
+            <span className="studio-nav-icon"><FiGrid size={18} aria-hidden /></span>
+            <span className="text-sm font-medium">Overview</span>
+          </Link>
+        )}
+        <p className="mt-2 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
           Manage content
         </p>
         <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
@@ -87,7 +126,7 @@ export default function AdminSidebar({
                 <button
                   key={item.tab}
                   type="button"
-                  onClick={() => onChange(item.tab)}
+                  onClick={() => selectTab(item.tab)}
                   aria-current={activeTab === item.tab ? "page" : undefined}
                   className="studio-nav-item"
                 >
@@ -118,7 +157,7 @@ export default function AdminSidebar({
           </Link>
         )}
       </nav>
-      <div className="border-t border-[var(--color-surface-border)] p-4">
+      <div className="hidden border-t border-[var(--color-surface-border)] p-4 lg:block">
         <div className="flex items-center gap-3">
           <span className="studio-avatar">
             {(userEmail || "A").slice(0, 1).toUpperCase()}

@@ -86,7 +86,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
   };
 
   return (
-    <div className="product-space min-h-screen bg-[var(--color-background)] px-5 py-10 text-[var(--color-on-surface)] sm:px-8">
+    <div className="product-space product-detail min-h-screen bg-[var(--color-background)] px-5 py-10 text-[var(--color-on-surface)] sm:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -96,29 +96,33 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
           ),
         }}
       />
-      <div className="mx-auto max-w-[1200px]">
-        <Link
-          href="/marketplace"
-          className="mb-10 inline-flex items-center gap-2 text-sm text-[var(--color-on-surface-variant)]"
-        >
-          <FiArrowLeft aria-hidden /> All products
-        </Link>
-        <header className="mb-8 max-w-3xl">
-          <p className="product-eyebrow">
-            <FiBox aria-hidden />
-            {item.category}
-          </p>
-          <h1 className="mt-4 font-heading text-3xl leading-tight tracking-tight sm:text-5xl">
-            {item.name}
-          </h1>
-          <p className="mt-5 text-base leading-8 text-[var(--color-on-surface-variant)]">
-            {item.description}
-          </p>
-          <p className="mt-4 text-xs text-[var(--color-on-surface-variant)]">
-            Made by {item.authorName || "Lati Tibabu"}
-            {item.version ? ` · Version ${item.version}` : ""}
-          </p>
-        </header>
+      <header className="portfolio-intro product-detail-intro">
+        <div className="portfolio-frame mx-auto max-w-[1200px]">
+          <Link
+            href="/marketplace"
+            className="mb-10 inline-flex items-center gap-2 text-sm text-[var(--color-on-surface-variant)]"
+          >
+            <FiArrowLeft aria-hidden /> All products
+          </Link>
+          <div className="mb-8 max-w-3xl">
+            <p className="portfolio-eyebrow product-eyebrow">
+              <FiBox aria-hidden />
+              {item.category}
+            </p>
+            <h1 className="portfolio-title mt-4 font-heading text-3xl leading-tight tracking-tight sm:text-5xl">
+              {item.name}
+            </h1>
+            <p className="mt-5 text-base leading-8 text-[var(--color-on-surface-variant)]">
+              {item.description}
+            </p>
+            <p className="mt-4 text-xs text-[var(--color-on-surface-variant)]">
+              Made by {item.authorName || "Lati Tibabu"}
+              {item.version ? ` · Version ${item.version}` : ""}
+            </p>
+          </div>
+        </div>
+      </header>
+      <div className="portfolio-frame product-content mx-auto max-w-[1200px]">
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="order-2 min-w-0 space-y-8 lg:order-1">
             <div className="product-image rounded-2xl border border-[var(--color-surface-border)]">

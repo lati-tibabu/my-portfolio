@@ -1,6 +1,28 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/.well-known/oauth-authorization-server/api/mcp",
+          destination: "/api/mcp/oauth/metadata/authorization-server",
+        },
+        {
+          source: "/api/mcp/.well-known/oauth-authorization-server",
+          destination: "/api/mcp/oauth/metadata/authorization-server",
+        },
+        {
+          source: "/.well-known/oauth-protected-resource",
+          destination: "/api/mcp/oauth/metadata/resource",
+        },
+        {
+          source: "/.well-known/oauth-protected-resource/api/mcp",
+          destination: "/api/mcp/oauth/metadata/resource?path=api/mcp",
+        },
+      ],
+    };
+  },
   images: {
     remotePatterns: [
       {

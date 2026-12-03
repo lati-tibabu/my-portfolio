@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
+import PortfolioAppearanceToggle from "./PortfolioAppearanceToggle";
 import Logo from "./Logo";
 import Icon from "./Icon";
 import { hasSupabaseBrowserConfig, supabaseBrowser } from "../lib/supabase/browser";
@@ -35,7 +36,7 @@ export default function Header() {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [mobileOpen]);
-  const isAdminRoute = pathname?.startsWith("/admin");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const adminName = useMemo(
     () => (adminEmail ? adminEmail.split("@")[0] : "Admin"),
     [adminEmail],
@@ -91,16 +92,18 @@ export default function Header() {
 
   return (
     <header
+      data-public-header={!isAdminRoute ? "" : undefined}
       className={`site-header sticky top-0 z-50 transition-shadow duration-200 ${
         scrolled ? "shadow-[0_8px_30px_-18px_rgba(0,0,0,0.22)]" : ""
       }`}
     >
-      <div className="mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-5 px-6">
+      <div className={`mx-auto flex h-20 max-w-[1280px] items-center justify-between gap-5 px-6 ${!isAdminRoute ? "public-header-row" : ""}`}>
         <Link href="/" aria-label="Lati Tibabu home" onClick={() => setMobileOpen(false)}><Logo size="medium" /></Link>
         <nav aria-label="Main navigation" className="header-links hidden items-center gap-1 lg:flex">
           {visibleNavLinks.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || pathname.startsWith(`${link.href}/`) ? "page" : undefined}>{link.name}</Link>)}
         </nav>
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="header-actions flex items-center gap-2.5 sm:gap-3">
+          {!isAdminRoute && <PortfolioAppearanceToggle />}
           <button
             type="button"
             onClick={openCommandPalette}

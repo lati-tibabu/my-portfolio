@@ -52,12 +52,12 @@ export default async function BlogPage({ searchParams }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogStructuredData) }}
       />
-      <section className="editorial-intro">
-        <div className="mx-auto max-w-[1120px]">
-          <p className="font-label text-[11px] uppercase tracking-[0.24em] text-[var(--color-electric-blue)]">
+      <section className="editorial-intro portfolio-intro">
+        <div className="portfolio-frame mx-auto max-w-[1120px]">
+          <p className="portfolio-eyebrow font-label text-[11px] uppercase tracking-[0.24em] text-[var(--color-electric-blue)]">
             Portfolio · Writing
           </p>
-          <h1 className="editorial-title">Notes from the work</h1>
+          <h1 className="editorial-title portfolio-title">Notes from the work</h1>
           <p className="mt-5 max-w-[640px] text-[17px] leading-[1.75] text-[var(--color-on-surface-variant)]">
             Practical notes on building products, shaping interfaces, and the
             details that make digital work feel considered.

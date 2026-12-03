@@ -75,6 +75,7 @@ export type LoadAllResult = {
   certifications: CertificationRecord[];
   stats: StatsRecord[];
   message: string;
+  overviewAvailable: boolean;
 };
 
 export const loadAll = async (client: SupabaseClient): Promise<LoadAllResult> => {
@@ -166,5 +167,6 @@ export const loadAll = async (client: SupabaseClient): Promise<LoadAllResult> =>
     certifications,
     stats,
     message,
+    overviewAvailable: ![graphicsResult, marketplaceResult, blogResult, testimonialsResult].some((result) => result.error),
   };
 };

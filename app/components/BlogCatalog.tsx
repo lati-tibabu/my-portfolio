@@ -102,7 +102,7 @@ export default function BlogCatalog({
 
   return (
     <section className="px-6 pb-24 pt-10">
-      <div className="mx-auto mb-6 flex max-w-[1120px] flex-wrap items-center justify-between gap-4 border-b border-[var(--color-surface-border)] pb-5">
+      <div className="mx-auto mb-6 flex portfolio-frame max-w-[1120px] flex-wrap items-center justify-between gap-4 border-b border-[var(--color-surface-border)] pb-5">
         <div>
           <h2 className="section-kicker">The journal</h2>
           <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
@@ -127,7 +127,7 @@ export default function BlogCatalog({
               setQuery(e.target.value);
               setPage(1);
             }}
-            className="w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] py-2.5 pl-10 pr-9 text-sm text-[var(--color-on-surface)] outline-none transition focus:border-[var(--color-on-surface)]"
+            className="portfolio-input w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] py-2.5 pl-10 pr-9 text-sm text-[var(--color-on-surface)] outline-none transition focus:border-[var(--color-on-surface)]"
           />
           {query && (
             <button
@@ -146,14 +146,15 @@ export default function BlogCatalog({
       </div>
 
       {rankedTags.length > 0 && (
-        <div className="mx-auto mb-8 flex max-w-[1120px] flex-wrap items-center gap-2">
+        <div className="mx-auto mb-8 flex portfolio-frame max-w-[1120px] flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-pressed={!selectedTag}
             onClick={() => {
               setSelectedTag("");
               setPage(1);
             }}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
+            className={`portfolio-topic rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
               !selectedTag
                 ? "border-[var(--color-on-surface)] bg-[var(--color-on-surface)] text-[var(--color-background)]"
                 : "border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:border-[var(--color-on-surface)] hover:text-[var(--color-on-surface)]"
@@ -167,11 +168,12 @@ export default function BlogCatalog({
               <button
                 key={tag}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setSelectedTag(active ? "" : tag);
                   setPage(1);
                 }}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
+                className={`portfolio-topic rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
                   active
                     ? "border-[var(--color-on-surface)] bg-[var(--color-on-surface)] text-[var(--color-background)]"
                     : "border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:border-[var(--color-on-surface)] hover:text-[var(--color-on-surface)]"
@@ -186,7 +188,7 @@ export default function BlogCatalog({
               <button
                 type="button"
                 onClick={() => setShowAllTags((v) => !v)}
-                className="rounded-full border border-dashed border-[var(--color-surface-border)] px-3.5 py-1.5 font-mono text-[11px] text-[var(--color-on-surface-variant)] transition hover:border-[var(--color-on-surface)] hover:text-[var(--color-on-surface)]"
+                className="portfolio-topic rounded-full border border-dashed border-[var(--color-surface-border)] px-3.5 py-1.5 font-mono text-[11px] text-[var(--color-on-surface-variant)] transition hover:border-[var(--color-on-surface)] hover:text-[var(--color-on-surface)]"
               >
                 {showAllTags ? "Show fewer" : `+${hiddenTagsCount} more topics`}
               </button>
@@ -195,7 +197,7 @@ export default function BlogCatalog({
       )}
 
       {filtered.length === 0 ? (
-        <div className="mx-auto max-w-[1120px]">
+        <div className="mx-auto portfolio-frame max-w-[1120px]">
           <CollectionEmptyState
             title={
               selectedTag || query
@@ -225,7 +227,7 @@ export default function BlogCatalog({
           )}
         </div>
       ) : (
-        <div className="mx-auto grid max-w-[1120px] gap-6 md:grid-cols-2">
+        <div className="mx-auto grid portfolio-frame max-w-[1120px] gap-6 md:grid-cols-2">
           {pagePosts.map((post) => {
             const hasCoverImage =
               !!post.coverImage?.trim() &&
@@ -236,7 +238,7 @@ export default function BlogCatalog({
             const extraTagCount = Math.max(0, post.tags.length - 3);
 
             return (
-              <article key={post.slug} className="writing-card group">
+              <article key={post.slug} className="portfolio-card writing-card group">
                 <Link
                   href={`/blog/${post.slug}`}
                   className="flex h-full flex-col"
@@ -320,7 +322,7 @@ export default function BlogCatalog({
       {totalPages > 1 && (
         <nav
           aria-label="Article pages"
-          className="mx-auto mt-10 flex max-w-[1120px] flex-wrap items-center justify-center gap-3 text-[12px] font-semibold uppercase tracking-[0.12em]"
+          className="mx-auto mt-10 flex portfolio-frame max-w-[1120px] flex-wrap items-center justify-center gap-3 text-[12px] font-semibold uppercase tracking-[0.12em]"
         >
           <button
             type="button"

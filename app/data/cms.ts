@@ -75,6 +75,7 @@ export type DevJourneyItem = {
   title: string;
   description: string;
   links: DevJourneyLink[];
+  isFeatured?: boolean;
   sortOrder?: number;
   createdAt?: string;
 };
@@ -485,6 +486,7 @@ export const heroContent: HeroContent = {
 export const devJourneyItems: DevJourneyItem[] = [
   {
     title: "SchoolStream — Education Management System",
+    isFeatured: true,
     description:
       "A full-stack education platform for school, user, and student data management, built with role-based dashboards and reporting.",
     links: [],
@@ -492,6 +494,7 @@ export const devJourneyItems: DevJourneyItem[] = [
   },
   {
     title: "Student Productivity Hub (BeNote)",
+    isFeatured: true,
     description:
       "A student productivity app with notes, tasks, Pomodoro tools, and AI-assisted study features.",
     links: [{ label: "Live Demo", url: "https://student-productivity-hub-mgis.vercel.app/" }],

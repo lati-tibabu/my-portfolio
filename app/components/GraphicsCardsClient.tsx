@@ -18,11 +18,11 @@ export default function GraphicsCardsClient({ items }: GraphicsCardsClientProps)
 
   return (
     <>
-      <div className="max-w-[1100px] mx-auto grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="portfolio-frame max-w-[1100px] mx-auto grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <article
             key={item.slug}
-            className="overflow-hidden rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05)]"
+            className="portfolio-card overflow-hidden rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] shadow-[0_20px_25px_-5px_rgba(0,0,0,0.05)]"
           >
             <button
               type="button"

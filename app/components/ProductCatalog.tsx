@@ -57,7 +57,7 @@ export default function ProductCatalog({
           />
           <input
             aria-label="Search products"
-            className="w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--studio-card)] py-3 pl-10 pr-9 text-sm outline-none transition focus:border-[var(--color-electric-blue)]"
+            className="portfolio-input w-full rounded-full border border-[var(--color-surface-border)] bg-[var(--studio-card)] py-3 pl-10 pr-9 text-sm outline-none transition focus:border-[var(--color-electric-blue)]"
             placeholder="Find your next tool…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

@@ -5,15 +5,15 @@ export const metadata: Metadata = {
   description: "Privacy policy for latitibabu.com.",
 };
 
-const sectionClass = "rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6 md:p-8";
+const sectionClass = "portfolio-card rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-6 md:p-8";
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen px-6 pb-20 pt-28">
+    <div className="privacy-page min-h-screen px-6 pb-20 pt-28">
       <div className="mx-auto max-w-[900px]">
-        <header className="mb-8">
-          <p className="font-label text-[10px] uppercase tracking-[0.24em] text-[var(--color-electric-blue)]">Transparency</p>
-          <h1 className="mt-3 font-heading text-4xl text-[var(--color-on-surface)] md:text-5xl">Privacy policy</h1>
+        <header className="portfolio-intro privacy-intro mb-8">
+          <p className="portfolio-eyebrow font-label text-[10px] uppercase tracking-[0.24em] text-[var(--color-electric-blue)]">Transparency</p>
+          <h1 className="portfolio-title mt-3 font-heading text-4xl text-[var(--color-on-surface)] md:text-5xl">Privacy policy</h1>
           <p className="mt-4 text-sm text-[var(--color-on-surface-variant)]">Effective date: July 22, 2026</p>
         </header>
 

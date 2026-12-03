@@ -133,6 +133,32 @@ export default function DevJourneyPanel({
     }
   };
 
+  const toggleFeatured = async (item: DevJourneyRecord) => {
+    if (busy || typeof item.is_featured !== "boolean") return;
+
+    setBusy(true);
+    try {
+      const { error } = await supabaseBrowser
+        .from("dev_journey_items")
+        .update({ is_featured: !item.is_featured, updated_at: new Date().toISOString() })
+        .eq("id", item.id)
+        .select("id")
+        .single();
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      await reload();
+      setMessage(item.is_featured
+        ? `${item.title} moved to the project directory.`
+        : `${item.title} is now featured on the homepage.`);
+    } catch {
+      setMessage("Could not update the featured project.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = (item: DevJourneyRecord) => {
     confirm({
       title: "Delete dev journey item?",
@@ -319,6 +345,13 @@ export default function DevJourneyPanel({
 
       {view === "list" ? (
         <div className="space-y-4">
+          {records.length > 0 && (
+            <p className="text-sm text-[var(--color-on-surface-variant)]">
+              {records.some((item) => typeof item.is_featured === "boolean")
+                ? "Use Feature to move a project to the top of Selected projects. Featured projects follow the sort order."
+                : <>Apply the <code>20261203_featured_projects.sql</code> migration to enable featured project selection.</>}
+            </p>
+          )}
           <Toolbar
             query={list.query}
             onQueryChange={list.setQuery}
@@ -370,11 +403,14 @@ export default function DevJourneyPanel({
                   title={item.title}
                   meta={`#${item.sort_order} · ${item.description.slice(0, 80)}${item.description.length > 80 ? "…" : ""}`}
                   pills={
-                    (item.links ?? []).length > 0 ? (
-                      <StatusPill tone="info">
-                        {(item.links ?? []).length} link{(item.links ?? []).length === 1 ? "" : "s"}
-                      </StatusPill>
-                    ) : null
+                    <>
+                      {item.is_featured && <StatusPill tone="success">Featured</StatusPill>}
+                      {!!item.links?.length && (
+                        <StatusPill tone="info">
+                          {item.links.length} {item.links.length === 1 ? "link" : "links"}
+                        </StatusPill>
+                      )}
+                    </>
                   }
                   selectable
                   selected={list.selected.has(item.id)}
@@ -382,6 +418,16 @@ export default function DevJourneyPanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
+                      {typeof item.is_featured === "boolean" && (
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          aria-label={item.is_featured ? `Unfeature ${item.title}` : `Feature ${item.title}`}
+                          onClick={() => void toggleFeatured(item)}
+                        >
+                          {item.is_featured ? "Unfeature" : "Feature"}
+                        </Button>
+                      )}
                       <Button size="sm" onClick={() => duplicateRecord(item)}>
                         Duplicate
                       </Button>

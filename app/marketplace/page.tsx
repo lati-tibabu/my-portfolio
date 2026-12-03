@@ -59,17 +59,17 @@ export default async function MarketplacePage() {
           ),
         }}
       />
-      <div className="mx-auto max-w-[1200px]">
-        <section className="product-hero">
-          <p className="product-eyebrow">
+      <section className="product-hero portfolio-intro">
+        <div className="portfolio-frame mx-auto max-w-[1200px]">
+          <p className="portfolio-eyebrow product-eyebrow">
             <FiBox aria-hidden /> The product collection
           </p>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-8">
             <div>
-              <h1 className="max-w-3xl font-heading text-4xl leading-[1.1] tracking-tight sm:text-6xl">
+              <h1 className="portfolio-title max-w-3xl font-heading text-4xl leading-[1.1] tracking-tight sm:text-6xl">
                 Small tools.
                 <br />
-                <span className="text-[var(--color-electric-blue)]">
+                <span className="portfolio-title-accent text-[var(--color-electric-blue)]">
                   Better everyday work.
                 </span>
               </h1>
@@ -80,12 +80,14 @@ export default async function MarketplacePage() {
             </div>
             <Link
               href="/#contact"
-              className="flex items-center gap-3 rounded-full border border-[var(--color-surface-border)] px-5 py-3 text-sm"
+              className="portfolio-intro-action flex items-center gap-3 rounded-full border border-[var(--color-surface-border)] px-5 py-3 text-sm"
             >
               Need something custom? <FiArrowUpRight aria-hidden />
             </Link>
           </div>
-        </section>
+        </div>
+      </section>
+      <div className="portfolio-frame product-content mx-auto max-w-[1200px]">
         <ProductCatalog items={marketplaceItems} />
       </div>
     </div>

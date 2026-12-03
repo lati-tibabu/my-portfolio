@@ -6,6 +6,7 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import CommandPalette from "./components/CommandPalette";
 import VisitorTracker from "./components/VisitorTracker";
+import { getPortfolioAppearance } from "./lib/portfolioAppearance";
 
 const playwrite = Playwrite_ID({
   variable: "--font-logo",
@@ -100,13 +101,15 @@ const personStructuredData = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const appearance = await getPortfolioAppearance();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-portfolio-ui={appearance} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{const saved=localStorage.getItem("portfolio-theme");document.documentElement.dataset.theme=saved==="dark"||saved==="light"?saved:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch{document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}` }} />
       </head>

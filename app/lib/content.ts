@@ -82,6 +82,7 @@ type DevJourneyRow = {
   title: string;
   description: string;
   links: DevJourneyLink[] | string | null;
+  is_featured?: boolean;
   sort_order: number;
   created_at: string;
 };
@@ -428,7 +429,7 @@ export async function loadDevJourneyItems(): Promise<DevJourneyItem[]> {
 
   const { data, error } = await client
     .from("dev_journey_items")
-    .select("id,title,description,links,sort_order,created_at")
+    .select("*")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
 
@@ -441,6 +442,7 @@ export async function loadDevJourneyItems(): Promise<DevJourneyItem[]> {
     title: row.title,
     description: row.description,
     links: normalizeLinks(row.links),
+    isFeatured: row.is_featured,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
   }));

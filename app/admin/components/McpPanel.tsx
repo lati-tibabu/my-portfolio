@@ -15,7 +15,7 @@ import { Button, FormField, FormSection, PanelHeader, StatusPill } from "./ui";
 
 type EndpointState =
   | { status: "checking" }
-  | { status: "configured" }
+  | { status: "configured"; key: boolean; oauth: boolean }
   | { status: "disabled"; message: string }
   | { status: "error"; message: string };
 
@@ -92,13 +92,17 @@ export default function McpPanel() {
     try {
       const res = await fetch("/api/mcp", { method: "GET" });
       if (!res.ok) throw new Error(`Endpoint returned HTTP ${res.status}.`);
-      const status = (await res.json()) as { mcpKeyConfigured?: boolean };
+      const status = (await res.json()) as { mcpKeyConfigured?: boolean; oauthConfigured?: boolean; oauthSetupNeeded?: boolean };
       if (typeof status.mcpKeyConfigured !== "boolean") {
         throw new Error("The endpoint returned an invalid status response.");
       }
-      setEndpointState(status.mcpKeyConfigured ? { status: "configured" } : {
+      setEndpointState(status.mcpKeyConfigured || status.oauthConfigured
+        ? { status: "configured", key: status.mcpKeyConfigured, oauth: Boolean(status.oauthConfigured) }
+        : {
         status: "disabled",
-        message: "Set MCP_API_KEY on this server to enable remote connections.",
+        message: status.oauthSetupNeeded
+          ? "Apply supabase/migrations/20261203_mcp_oauth.sql to the connected Supabase project, then recheck OAuth readiness."
+          : "Configure the server's Supabase URL, anon key, and service role key to enable OAuth for Gemini, or set MCP_API_KEY for key-based clients.",
       });
     } catch (error) {
       setEndpointState({
@@ -247,7 +251,10 @@ export default function McpPanel() {
                 <StatusPill tone="neutral">Checking</StatusPill>
               )}
               {endpointState.status === "configured" && (
-                <StatusPill tone="success">Key configured</StatusPill>
+                <>
+                  {endpointState.oauth && <StatusPill tone="success">OAuth ready</StatusPill>}
+                  {endpointState.key && <StatusPill tone="neutral">API key ready</StatusPill>}
+                </>
               )}
               {endpointState.status === "disabled" && (
                 <StatusPill tone="neutral">Needs MCP_API_KEY</StatusPill>
@@ -268,11 +275,21 @@ export default function McpPanel() {
 
           <p className="mt-4 text-sm leading-relaxed text-[var(--color-on-surface-variant)]">
             {endpointState.status === "configured"
-              ? "MCP_API_KEY is active on this server. Paste your bearer token below to verify the live capabilities."
+              ? endpointState.oauth
+                ? "Gemini can connect through OAuth and your existing admin sign-in. API key access remains available for other MCP clients."
+                : "MCP_API_KEY is active on this server. Paste your bearer token below to verify the live capabilities."
               : endpointState.status === "disabled"
                 ? endpointState.message
                 : "Test your Streamable HTTP MCP connection against this deployment."}
           </p>
+
+          {endpointState.status === "configured" && endpointState.oauth && (
+            <div className="mt-4 rounded-xl border border-[var(--color-surface-border)] bg-[var(--studio-muted)] p-3">
+              <p className="text-sm font-semibold text-[var(--color-on-surface)]">Connect Gemini</p>
+              <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">In Gemini → Settings → Connected Apps → Add a custom app, enter this MCP URL. Gemini will open a secure admin sign-in to authorize access.</p>
+              <code className="mt-2 block break-all font-mono text-xs text-[var(--color-on-surface)]">{origin}/api/mcp</code>
+            </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <input
@@ -411,7 +428,7 @@ export default function McpPanel() {
 
         <FormField
           label="Remote Streamable HTTP Config (Vercel / Production)"
-          hint="Requires MCP_API_KEY set on your server"
+          hint="Uses MCP_API_KEY; Gemini uses the OAuth connection above"
           className="min-w-0"
         >
           <div className="relative">
