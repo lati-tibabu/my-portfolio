@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { chatGptFileSchema, readChatGptPdf } from "../resume/chatgptFile";
+import { agentFileSchema, readAgentPdf } from "../resume/agentFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
 
@@ -165,14 +165,13 @@ export function createPortfolioMcpServer({
     title: "Upload resume",
     description: "Publish a PDF attachment as the current portfolio resume. The previous version is kept.",
     inputSchema: {
-      file: chatGptFileSchema,
+      file: agentFileSchema,
       filename: z.string().max(255).optional().describe("Original PDF filename when the attachment omits it."),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-    _meta: { "openai/fileParams": ["file"] },
   }, async ({ file, filename }) => {
     try {
-      const pdf = await readChatGptPdf(file, filename);
+      const pdf = await readAgentPdf(file, filename);
       const resume = await createResumeService(getServiceClient()).publish(pdf.filename, pdf.mimeType, pdf.bytes);
       return jsonResult({ ...resume, publicUrl: getSiteUrl() + RESUME_FILE_PATH });
     } catch (error) {
