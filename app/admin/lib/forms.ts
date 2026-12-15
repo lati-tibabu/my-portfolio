@@ -130,7 +130,7 @@ export const defaultHeroForm = (): HeroForm => ({
   cta1Label: "Get in touch",
   cta1Href: "/#contact",
   cta2Label: "Download CV",
-  cta2Href: "/LatiTibabu_CV.pdf",
+  cta2Href: "/cv",
   cta3Label: "Hire me on Upwork",
   cta3Href: "https://www.upwork.com/freelancers/~0162435256404567a3?mp_source=share",
   imageEnabled: true,

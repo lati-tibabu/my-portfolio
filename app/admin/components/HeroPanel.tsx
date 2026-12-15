@@ -177,7 +177,7 @@ export default function HeroPanel({
             <FormSection
               title="Calls to action"
               columns={2}
-              description="Up to three buttons. Leave a pair blank to hide it."
+              description="Configure the home page buttons. The CV button opens the PDF published in Resume management."
             >
               <FormField label="Primary CTA label">
                 <input
@@ -207,7 +207,7 @@ export default function HeroPanel({
                 <input
                   className={inputClass}
                   value={form.cta2Href}
-                  placeholder="/LatiTibabu_CV.pdf"
+                  placeholder="/cv"
                   onChange={(e) => update({ cta2Href: e.target.value })}
                 />
               </FormField>

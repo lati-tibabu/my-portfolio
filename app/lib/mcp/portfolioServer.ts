@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { chatGptFileSchema, readChatGptPdf } from "../resume/chatgptFile";
+import { createResumeService, resumeMetadata } from "../resume/service";
+import { RESUME_FILE_PATH } from "../resume/shared";
 
 const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
 const STORAGE_BUCKET = "portfolio-media";
@@ -156,6 +159,64 @@ export function createPortfolioMcpServer({
   const server = new McpServer({
     name: "my-portfolio-cms",
     version: "1.1.0",
+  });
+
+  server.registerTool("upload_resume", {
+    title: "Upload resume",
+    description: "Publish a PDF attachment as the current portfolio resume. The previous version is kept.",
+    inputSchema: {
+      file: chatGptFileSchema,
+      filename: z.string().max(255).optional().describe("Original PDF filename when the attachment omits it."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    _meta: { "openai/fileParams": ["file"] },
+  }, async ({ file, filename }) => {
+    try {
+      const pdf = await readChatGptPdf(file, filename);
+      const resume = await createResumeService(getServiceClient()).publish(pdf.filename, pdf.mimeType, pdf.bytes);
+      return jsonResult({ ...resume, publicUrl: getSiteUrl() + RESUME_FILE_PATH });
+    } catch (error) {
+      return errorResult(error);
+    }
+  });
+
+  server.registerTool("get_current_resume", {
+    title: "Get current resume",
+    description: "Get metadata and the public URL for the currently published portfolio resume.",
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    try {
+      const row = await createResumeService(getServiceClient()).current();
+      return jsonResult({ resume: row ? { ...resumeMetadata(row), publicUrl: getSiteUrl() + RESUME_FILE_PATH } : null });
+    } catch (error) {
+      return errorResult(error);
+    }
+  });
+
+  server.registerTool("list_resume_versions", {
+    title: "List resume versions",
+    description: "List the portfolio resume version history, including each version ID and active status.",
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    try {
+      return jsonResult({ versions: await createResumeService(getServiceClient()).list() });
+    } catch (error) {
+      return errorResult(error);
+    }
+  });
+
+  server.registerTool("restore_resume_version", {
+    title: "Restore resume version",
+    description: "Publish a saved resume version by ID. All versions are kept.",
+    inputSchema: { versionId: z.uuid() },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  }, async ({ versionId }) => {
+    try {
+      const resume = await createResumeService(getServiceClient()).restore(versionId);
+      return jsonResult({ ...resume, publicUrl: getSiteUrl() + RESUME_FILE_PATH });
+    } catch (error) {
+      return errorResult(error);
+    }
   });
 
   // ---------------------------------------------------------------------------

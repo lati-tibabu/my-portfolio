@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { loadActiveResume } from "../lib/resume/public";
+import { RESUME_FILE_PATH } from "../lib/resume/shared";
 import Link from "next/link";
 import Icon from "../components/Icon";
 import CopyEmailButton from "../components/CopyEmailButton";
@@ -64,7 +66,7 @@ const skills = [
 ];
 
 export default async function About() {
-  const certificationsFromCms = await loadCertifications();
+  const [certificationsFromCms, activeResume] = await Promise.all([loadCertifications(), loadActiveResume()]);
   const certifications: Certification[] =
     certificationsFromCms.length > 0 ? certificationsFromCms : defaultCertifications;
 
@@ -78,7 +80,7 @@ export default async function About() {
             <p className="mt-6 text-lg leading-relaxed">Full Stack &amp; Odoo ERP Developer</p>
             <p className="mt-4 max-w-xl text-sm leading-7 text-[var(--color-on-surface-variant)]">I build practical software that connects people, simplifies everyday workflows, and helps businesses grow.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="/LatiTibabu_CV.pdf" target="_blank" rel="noopener noreferrer" className="portfolio-button portfolio-button-primary"><Icon name="download" size={16} /> Resume PDF</a>
+              {activeResume && <a href={RESUME_FILE_PATH} target="_blank" rel="noopener noreferrer" className="portfolio-button portfolio-button-primary"><Icon name="download" size={16} /> Resume PDF</a>}
               <a href="https://linkedin.com/in/lati-tibabu" target="_blank" rel="noopener noreferrer" className="portfolio-button"><Icon name="linkedin" size={16} /> LinkedIn</a>
               <a href="https://github.com/lati-tibabu" target="_blank" rel="noopener noreferrer" className="portfolio-button"><Icon name="github" size={16} /> GitHub</a>
             </div>

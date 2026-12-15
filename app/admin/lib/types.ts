@@ -8,7 +8,8 @@ export type TabKey =
   | "certifications"
   | "stats"
   | "users"
-  | "mcp";
+  | "mcp"
+  | "resume";
 
 export type VisitorEvent = {
   id: string;

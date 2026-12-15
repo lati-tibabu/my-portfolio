@@ -2,6 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "../../lib/supabase/server";
 import type { AdminRole } from "./constants";
 
+export class AdminAccessError extends Error {
+  constructor(message: string, readonly status: 401 | 403) {
+    super(message);
+  }
+}
+
 export function getServiceRoleClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -20,7 +26,7 @@ export async function requireAuth() {
   const { data, error } = await supabase.auth.getUser();
 
   if (error || !data.user) {
-    throw new Error("Unauthorized. Sign in to manage users.");
+    throw new AdminAccessError("Unauthorized. Sign in to manage users.", 401);
   }
 
   return data.user;
@@ -42,7 +48,7 @@ export async function requireAdminRole(role: AdminRole = "admin") {
     }
 
     if (profile?.role !== "admin") {
-      throw new Error("Admins only.");
+      throw new AdminAccessError("Admins only.", 403);
     }
   }
 

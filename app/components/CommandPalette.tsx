@@ -184,12 +184,12 @@ export default function CommandPalette() {
         id: "act-cv",
         group: "Actions",
         label: "Open Resume / CV (PDF)",
-        hint: "/LatiTibabu_CV.pdf",
+        hint: "/cv",
         keywords: "resume cv pdf",
         icon: "cv",
         run: () => {
           setOpen(false);
-          window.open("/LatiTibabu_CV.pdf", "_blank", "noopener,noreferrer");
+          window.open("/cv", "_blank", "noopener,noreferrer");
         },
       },
       {

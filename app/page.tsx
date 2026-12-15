@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { loadActiveResume } from "./lib/resume/public";
+import { RESUME_DOWNLOAD_PATH } from "./lib/resume/shared";
 import Image from "next/image";
 import Link from "next/link";
 import AnimatedStatValue from "./components/AnimatedStatValue";
@@ -64,6 +66,7 @@ export default async function Home() {
     graphicsFromCms,
     mostViewedPosts,
     appearance,
+    activeResume,
   ] = await Promise.all([
     loadMarketplaceItems(),
     loadHeroContent(),
@@ -73,6 +76,7 @@ export default async function Home() {
     loadGraphicsItems(),
     loadMostViewedBlogPosts(3),
     getPortfolioAppearance(),
+    loadActiveResume(),
   ]);
   const classic = appearance === "classic";
   const hero: HeroContent = heroFromCms ?? defaultHeroContent;
@@ -94,10 +98,18 @@ export default async function Home() {
           category: "Visual design",
         }));
 
+  const isResumeCta = /(?:\b(?:cv|resume)\b|résumé)/i.test(hero.cta2Label ?? "") ||
+    /^\/(?:cv|LatiTibabu_CV[.]pdf)(?:[?#]|$)/i.test(hero.cta2Href ?? "");
+  const resumeCta = {
+    label: isResumeCta ? hero.cta2Label || "Download CV" : "Download CV",
+    href: activeResume ? RESUME_DOWNLOAD_PATH : undefined,
+    primary: false,
+  };
   const heroCtas = [
     { label: hero.cta1Label, href: hero.cta1Href, primary: true },
-    { label: hero.cta2Label, href: hero.cta2Href, primary: false },
+    isResumeCta ? resumeCta : { label: hero.cta2Label, href: hero.cta2Href, primary: false },
     { label: hero.cta3Label, href: hero.cta3Href, primary: false },
+    ...(!isResumeCta ? [resumeCta] : []),
   ].map((cta) => ({ ...cta, href: cta.href === "/#skills" || cta.href === "#skills" ? "/about#skills" : cta.href })).filter((cta) => cta.label?.trim() && cta.href?.trim()) as {
     label: string;
     href: string;
@@ -133,6 +145,9 @@ export default async function Home() {
             const className = cta.primary
               ? "portfolio-button portfolio-button-primary"
               : "portfolio-button";
+            if (cta.href === RESUME_DOWNLOAD_PATH) {
+              return <a key={cta.href} href={cta.href} className={className}>{cta.label}</a>;
+            }
             return external ? (
               <a
                 key={cta.href}

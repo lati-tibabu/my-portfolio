@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createPortfolioMcpServer } from "../../lib/mcp/portfolioServer";
-import { bearerChallenge, findValidAccessToken, getMcpResource, getPublicOrigin, hasAdminMcpScope, isOAuthStorageReady } from "../../lib/mcp/oauth";
+import { bearerChallenge, findValidAccessToken, getMcpResource, getPublicOrigin, hasAdminMcpScope, isOAuthStorageReady, isPortfolioAdmin } from "../../lib/mcp/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +60,7 @@ async function authorizeRequest(request: Request): Promise<Response | null> {
   if (token && authorization?.startsWith("Bearer ")) {
     try {
       const access = await findValidAccessToken(token, getMcpResource(request));
-      if (access && hasAdminMcpScope(access.scope as string)) return null;
+      if (access && hasAdminMcpScope(access.scope as string) && await isPortfolioAdmin(access.user_id)) return null;
     } catch {
       return Response.json({ error: "Authentication service unavailable." }, { status: 503 });
     }

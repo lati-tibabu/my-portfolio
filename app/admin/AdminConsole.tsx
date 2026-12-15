@@ -31,6 +31,7 @@ import DevJourneyPanel from "./components/DevJourneyPanel";
 import CertificationsPanel from "./components/CertificationsPanel";
 import StatsPanel from "./components/StatsPanel";
 import UsersPanel from "./components/UsersPanel";
+import ResumePanel from "./components/ResumePanel";
 import McpPanel from "./components/McpPanel";
 
 export default function AdminConsole() {
@@ -271,6 +272,7 @@ export default function AdminConsole() {
           />
         )}
 
+        {activeTab === "resume" && auth.adminRole === "admin" && <ResumePanel />}
         {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
 
         {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole as AdminRole) && (

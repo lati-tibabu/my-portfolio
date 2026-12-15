@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: "/LatiTibabu_CV.pdf", destination: "/cv", permanent: false }];
+  },
   async rewrites() {
     return {
       beforeFiles: [
