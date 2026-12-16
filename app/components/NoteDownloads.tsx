@@ -50,6 +50,7 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
           tags,
           content,
           contentFormat: "md",
+          kind: "note",
           url: url ?? "",
         },
         slug,

@@ -10,6 +10,8 @@ export type BlogPdfInput = {
   tags?: string[];
   content: string;
   contentFormat?: "html" | "md";
+  /** Eyebrow label: "blog" prints WRITING (default), "note" prints NOTES. */
+  kind?: "blog" | "note";
   coverImage?: string;
   url?: string;
 };
@@ -463,163 +465,85 @@ export async function exportBlogPostToPdf(
   );
 
   // ---------------------------------------------------------------------------
-  // 1. Editorial Dark Masthead Cover Block (Page 1)
+  // 1. Clean editorial header (Page 1) - no dark block, type does the work
   // ---------------------------------------------------------------------------
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
   const cleanTitle = normalizePdfText(post.title);
-  const titleLines = doc.splitTextToSize(cleanTitle, CONTENT_WIDTH) as string[];
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10.5);
+  const tagList = (post.tags ?? []).map((t) => normalizePdfText(t)).filter(Boolean);
   const cleanExcerpt = normalizePdfText(post.excerpt?.trim() || "");
-  const excerptLines = cleanExcerpt
-    ? (doc.splitTextToSize(cleanExcerpt, CONTENT_WIDTH) as string[])
-    : [];
 
-  // Layout wrapped tag pills cleanly inside CONTENT_WIDTH (up to 2 rows)
-  type TagChip = { label: string; x: number; yOffset: number; w: number };
-  const chips: TagChip[] = [];
-  let chipX = 0;
-  let chipRow = 0;
-  const maxChipRows = 2;
-  const tagList = (post.tags ?? []).map((t) => normalizePdfText(t));
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  for (let i = 0; i < tagList.length; i += 1) {
-    const label = tagList[i].toUpperCase();
-    const w = doc.getTextWidth(label) + 14;
-    if (chipX > 0 && chipX + w > CONTENT_WIDTH) {
-      chipRow += 1;
-      chipX = 0;
-    }
-    if (chipRow >= maxChipRows) {
-      const remaining = tagList.length - i;
-      const moreLabel = `+${remaining} MORE`;
-      const moreW = doc.getTextWidth(moreLabel) + 14;
-      if (chips.length > 0 && chips[chips.length - 1].yOffset === 1) {
-        // Ensure "+N MORE" fits on row 2
-        while (
-          chips.length > 0 &&
-          chips[chips.length - 1].yOffset === 1 &&
-          chips[chips.length - 1].x + chips[chips.length - 1].w + 6 + moreW >
-            CONTENT_WIDTH
-        ) {
-          chips.pop();
-        }
-        const prev = chips[chips.length - 1];
-        const nextX = prev && prev.yOffset === 1 ? prev.x + prev.w + 6 : 0;
-        chips.push({ label: moreLabel, x: nextX, yOffset: 1, w: moreW });
-      }
-      break;
-    }
-    chips.push({ label, x: chipX, yOffset: chipRow, w });
-    chipX += w + 6;
-  }
+  let y = MARGIN_TOP;
 
-  const tagRowsUsed = chips.length
-    ? Math.max(...chips.map((c) => c.yOffset)) + 1
-    : 0;
-
-  // Compute masthead height dynamically
-  const mastheadTopPad = 34;
-  const eyebrowBlockH = 26;
-  const titleBlockH = titleLines.length * 27 + 6;
-  const excerptBlockH = excerptLines.length ? excerptLines.length * 15.5 + 10 : 0;
-  const tagsBlockH = tagRowsUsed > 0 ? tagRowsUsed * 21 + 10 : 0;
-  const metaBlockH = 28;
-  const mastheadBottomPad = 20;
-  const mastheadHeight =
-    mastheadTopPad +
-    eyebrowBlockH +
-    titleBlockH +
-    excerptBlockH +
-    tagsBlockH +
-    metaBlockH +
-    mastheadBottomPad;
-
-  // Full-width dark masthead + accent bottom stripe
-  doc.setFillColor(COLOR_DARK_BG[0], COLOR_DARK_BG[1], COLOR_DARK_BG[2]);
-  doc.rect(0, 0, PAGE_WIDTH, mastheadHeight, "F");
+  // Accent bar + tag eyebrow
   doc.setFillColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
-  doc.rect(0, mastheadHeight, PAGE_WIDTH, 3, "F");
-
-  let cursorY = mastheadTopPad;
-
-  // Eyebrow row
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
-  doc.text("LATI TIBABU  /  ENGINEERING JOURNAL", MARGIN_X, cursorY);
-
-  doc.setFont("courier", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(148, 163, 184);
-  doc.text("ARTICLE EDITION", PAGE_WIDTH - MARGIN_X, cursorY, {
-    align: "right",
-  });
-
-  cursorY += eyebrowBlockH;
+  doc.rect(MARGIN_X, y - 8, 34, 3.5, "F");
+  y += 14;
+  {
+    const section = post.kind === "note" ? "NOTES" : "WRITING";
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
+    doc.text(`LATI TIBABU  /  ${section}`, MARGIN_X, y, { charSpace: 1 });
+    y += 26;
+  }
 
   // Title
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.setTextColor(248, 250, 252);
+  doc.setFontSize(31);
+  doc.setTextColor(COLOR_INK[0], COLOR_INK[1], COLOR_INK[2]);
+  const titleLines = doc.splitTextToSize(cleanTitle, CONTENT_WIDTH) as string[];
   for (const line of titleLines) {
-    doc.text(line, MARGIN_X, cursorY);
-    cursorY += 27;
+    y += 31;
+    doc.text(line, MARGIN_X, y - 6);
   }
-  cursorY += 6;
+  y += 8;
 
-  // Excerpt
-  if (excerptLines.length) {
+  // Excerpt / standfirst
+  if (cleanExcerpt) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(10.5);
-    doc.setTextColor(203, 213, 225);
+    doc.setFontSize(13.5);
+    doc.setTextColor(COLOR_MUTED[0] - 20, COLOR_MUTED[1] - 20, COLOR_MUTED[2] - 18);
+    const excerptLines = doc.splitTextToSize(cleanExcerpt, CONTENT_WIDTH) as string[];
     for (const line of excerptLines) {
-      doc.text(line, MARGIN_X, cursorY);
-      cursorY += 15.5;
+      y += 20;
+      doc.text(line, MARGIN_X, y - 5);
     }
-    cursorY += 10;
+    y += 6;
   }
 
-  // Wrapped tag pills
-  if (chips.length) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    for (const chip of chips) {
-      const cx = MARGIN_X + chip.x;
-      const cy = cursorY + chip.yOffset * 21 - 11;
-      doc.setFillColor(34, 38, 49);
-      doc.setDrawColor(56, 63, 82);
-      doc.setLineWidth(0.5);
-      doc.roundedRect(cx, cy, chip.w, 16, 4, 4, "FD");
-      doc.setTextColor(226, 232, 240);
-      doc.text(chip.label, cx + 7, cy + 10.5);
-    }
-    cursorY += tagRowsUsed * 21 + 10;
-  }
-
-  // Metadata divider & items
-  doc.setDrawColor(45, 51, 66);
-  doc.setLineWidth(0.6);
-  doc.line(MARGIN_X, cursorY, PAGE_WIDTH - MARGIN_X, cursorY);
-  cursorY += 17;
-
+  // Byline
+  y += 18;
   const metaItems = [
-    post.authorName ? `By ${post.authorName}` : "By Lati Tibabu",
+    post.authorName ? post.authorName : "Lati Tibabu",
     post.publishedAt || "",
     post.readingTime ? `${post.readingTime} min read` : "",
   ]
     .filter(Boolean)
     .map(normalizePdfText);
-
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(COLOR_INK[0], COLOR_INK[1], COLOR_INK[2]);
+  doc.text(metaItems[0], MARGIN_X, y);
+  const authorW = doc.getTextWidth(metaItems[0]);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(156, 163, 175);
-  doc.text(metaItems.join("   \u2022   "), MARGIN_X, cursorY);
+  doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
+  if (metaItems.length > 1) {
+    doc.text(`   \u2022   ${metaItems.slice(1).join("   \u2022   ")}`, MARGIN_X + authorW, y);
+  }
 
-  let y = mastheadHeight + 28;
+  if (tagList.length) {
+    y += 17;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
+    const tagLine = tagList.slice(0, 6).map((t) => `#${t.replace(/\s+/g, "-")}`).join("   ");
+    doc.text(tagLine, MARGIN_X, y);
+  }
+
+  y += 16;
+  doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
+  doc.setLineWidth(0.8);
+  doc.line(MARGIN_X, y, PAGE_WIDTH - MARGIN_X, y);
+  y += 28;
 
   // ---------------------------------------------------------------------------
   // Helper Drawing Primitives
@@ -880,45 +804,38 @@ export async function exportBlogPostToPdf(
         case "heading": {
           const h = token as Tokens.Heading;
           const sizeMap: Record<number, number> = {
-            1: 17,
-            2: 14.5,
-            3: 12,
-            4: 11,
-            5: 10.5,
-            6: 10,
+            1: 22,
+            2: 18,
+            3: 14.5,
+            4: 12.5,
+            5: 11.8,
+            6: 11.5,
           };
           const fontSize = sizeMap[h.depth] ?? 11;
           const lineHeight = fontSize * 1.38;
-          y += h.depth <= 2 ? 12 : 7;
+          y += h.depth <= 2 ? 18 : 10;
 
           // Keep heading glued to at least 48pt of following content so headings never orphan
           ensureSpace(lineHeight + 52);
 
+
           if (h.depth === 2) {
-            // Subtle accent notch to the left of H2
             doc.setFillColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
-            doc.rect(MARGIN_X + indent, y - fontSize + 2, 3, fontSize + 1, "F");
+            doc.rect(MARGIN_X + indent, y - 4, 22, 2.4, "F");
+            y += 14;
           }
 
           const segments = flattenInlineTokens(h.tokens, { bold: true });
           drawInlineSegments(segments, {
-            x: MARGIN_X + indent + (h.depth === 2 ? 9 : 0),
-            maxWidth: CONTENT_WIDTH - indent - (h.depth === 2 ? 9 : 0),
+            x: MARGIN_X + indent,
+            maxWidth: CONTENT_WIDTH - indent,
             fontSize,
             lineHeight,
             color: COLOR_INK,
           });
 
           if (h.depth <= 2) {
-            doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
-            doc.setLineWidth(0.6);
-            doc.line(
-              MARGIN_X + indent,
-              y - 2,
-              PAGE_WIDTH - MARGIN_X,
-              y - 2,
-            );
-            y += 7;
+            y += 5;
           } else {
             y += 3;
           }
@@ -966,8 +883,8 @@ export async function exportBlogPostToPdf(
           drawInlineSegments(segments, {
             x: MARGIN_X + indent,
             maxWidth: CONTENT_WIDTH - indent,
-            fontSize: 10.2,
-            lineHeight: 16,
+            fontSize: 11.6,
+            lineHeight: 19.5,
             color: COLOR_BODY,
           });
           y += 7;
@@ -1020,11 +937,11 @@ export async function exportBlogPostToPdf(
           };
 
           doc.setFont("helvetica", kind ? "normal" : "italic");
-          doc.setFontSize(9.8);
+          doc.setFontSize(11);
           const innerWidth = CONTENT_WIDTH - indent - 26;
           const wrapped = doc.splitTextToSize(bodyText, innerWidth) as string[];
           const boxHeight =
-            (kind ? 16 : 0) + Math.max(1, wrapped.length) * 14.5 + 18;
+            (kind ? 16 : 0) + Math.max(1, wrapped.length) * 16.5 + 20;
 
           ensureSpace(Math.min(boxHeight, 140));
           const boxStartY = y;
@@ -1096,7 +1013,7 @@ export async function exportBlogPostToPdf(
 
           // Wrap long colored code lines cleanly inside maxCodeWidth
           doc.setFont("courier", "normal");
-          doc.setFontSize(8.5);
+          doc.setFontSize(9.2);
           const maxCodeW = CONTENT_WIDTH - indent - 26;
           const wrappedLines: HljsSpan[][] = [];
 
@@ -1274,11 +1191,11 @@ export async function exportBlogPostToPdf(
           const listTok = token as Tokens.List;
           const startNum = typeof listTok.start === "number" ? listTok.start : 1;
           listTok.items.forEach((item, index) => {
-            ensureSpace(16);
+            ensureSpace(36);
             const markerX = MARGIN_X + indent + 5;
             if (listTok.ordered) {
               doc.setFont("helvetica", "bold");
-              doc.setFontSize(9.5);
+              doc.setFontSize(11);
               doc.setTextColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
               doc.text(`${startNum + index}.`, markerX, y);
             } else if (item.task) {
@@ -1305,8 +1222,8 @@ export async function exportBlogPostToPdf(
                 drawInlineSegments(segs, {
                   x: MARGIN_X + indent + markerOffset,
                   maxWidth: CONTENT_WIDTH - indent - markerOffset,
-                  fontSize: 10.2,
-                  lineHeight: 15.8,
+                  fontSize: 11.6,
+                  lineHeight: 19,
                 });
                 y += 3;
               } else if (sub.type === "paragraph") {
@@ -1314,8 +1231,8 @@ export async function exportBlogPostToPdf(
                 drawInlineSegments(segs, {
                   x: MARGIN_X + indent + markerOffset,
                   maxWidth: CONTENT_WIDTH - indent - markerOffset,
-                  fontSize: 10.2,
-                  lineHeight: 15.8,
+                  fontSize: 11.6,
+                  lineHeight: 19,
                 });
                 y += 3;
               } else if (sub.type === "list") {
@@ -1415,8 +1332,8 @@ export async function exportBlogPostToPdf(
             drawInlineSegments([{ text: normalizePdfText(token.text.trim()) }], {
               x: MARGIN_X + indent,
               maxWidth: CONTENT_WIDTH - indent,
-              fontSize: 10.2,
-              lineHeight: 16,
+              fontSize: 11.6,
+              lineHeight: 19.5,
             });
             y += 7;
           }
@@ -1429,67 +1346,36 @@ export async function exportBlogPostToPdf(
   renderTokens(tokens);
 
   // ---------------------------------------------------------------------------
-  // 3. Running Headers (Pages 2+) and Clickable Footers (All Pages)
+  // 3. Quiet running header (pages 2+) and footer - no links
   // ---------------------------------------------------------------------------
   const totalPages = doc.getNumberOfPages();
-  const footerUrl = normalizePdfText(
-    post.url || "https://latitibabu.com/blog",
-  );
   const shortHeaderTitle =
-    cleanTitle.length > 58 ? `${cleanTitle.slice(0, 55)}...` : cleanTitle;
+    cleanTitle.length > 70 ? `${cleanTitle.slice(0, 67)}...` : cleanTitle;
+  const footerName = normalizePdfText(post.authorName || "Lati Tibabu");
 
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
 
     if (p > 1) {
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFontSize(9);
       doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-      doc.text(shortHeaderTitle, MARGIN_X, 30);
-      doc.setFont("helvetica", "bold");
-      doc.text("LATI TIBABU  /  JOURNAL", PAGE_WIDTH - MARGIN_X, 30, {
-        align: "right",
-      });
-      doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
-      doc.setLineWidth(0.5);
-      doc.line(MARGIN_X, 37, PAGE_WIDTH - MARGIN_X, 37);
+      doc.text(shortHeaderTitle, MARGIN_X, 32);
     }
 
     doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
     doc.setLineWidth(0.5);
-    doc.line(
-      MARGIN_X,
-      PAGE_HEIGHT - 38,
-      PAGE_WIDTH - MARGIN_X,
-      PAGE_HEIGHT - 38,
-    );
+    doc.line(MARGIN_X, PAGE_HEIGHT - 40, PAGE_WIDTH - MARGIN_X, PAGE_HEIGHT - 40);
 
-    doc.setFont("courier", "normal");
-    doc.setFontSize(7.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
     doc.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-    const linkWidth = Math.min(
-      doc.getTextWidth(footerUrl),
-      CONTENT_WIDTH - 80,
-    );
-    const displayFooterUrl =
-      doc.getTextWidth(footerUrl) > CONTENT_WIDTH - 80
-        ? `${footerUrl.slice(0, 62)}...`
-        : footerUrl;
-    doc.text(displayFooterUrl, MARGIN_X, PAGE_HEIGHT - 23);
-    if (post.url) {
-      doc.link(MARGIN_X, PAGE_HEIGHT - 32, linkWidth, 14, { url: post.url });
-    }
-
-    // Page pill on right
-    const pageLabel = `Page ${p} of ${totalPages}`;
+    doc.text(footerName, MARGIN_X, PAGE_HEIGHT - 24);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    const pillW = doc.getTextWidth(pageLabel) + 12;
-    const pillX = PAGE_WIDTH - MARGIN_X - pillW;
-    doc.setFillColor(242, 244, 248);
-    doc.roundedRect(pillX, PAGE_HEIGHT - 32, pillW, 14, 3, 3, "F");
     doc.setTextColor(COLOR_INK[0], COLOR_INK[1], COLOR_INK[2]);
-    doc.text(pageLabel, pillX + 6, PAGE_HEIGHT - 22.5);
+    doc.text(`${p} / ${totalPages}`, PAGE_WIDTH - MARGIN_X, PAGE_HEIGHT - 24, {
+      align: "right",
+    });
   }
 
   const safeSlug =
