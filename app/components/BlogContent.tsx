@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { FiArrowRight, FiChevronDown, FiList } from "react-icons/fi";
 import { renderRichMarkdown } from "../lib/markdown";
 import { addMermaidViewport } from "../lib/mermaidViewport";
 import RichHtml from "./RichHtml";
@@ -38,6 +39,7 @@ export default function BlogContent({
   const proseHtml = useMemo(() => ({ __html: markdownHtml ?? "" }), [markdownHtml]);
 
   const headingCount = renderedMarkdown?.headings.length ?? 0;
+  const tocId = useId();
   const [tocOpen, setTocOpen] = useState(() => headingCount <= 6);
   const [activeHeadingId, setActiveHeadingId] = useState<string>("");
   const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
@@ -222,52 +224,34 @@ export default function BlogContent({
   return (
     <div className="blog-markdown-root">
       {displayToc && (
-        <nav
-          aria-label="Table of contents"
-          className="blog-toc mb-10 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4 sm:p-5"
-        >
+        <nav aria-label="On this page" className="blog-toc">
           <button
             type="button"
             onClick={() => setTocOpen((open) => !open)}
             aria-expanded={tocOpen}
-            className="flex w-full items-center justify-between gap-3 text-left"
+            aria-controls={tocId}
+            className="blog-toc-toggle"
           >
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
-              On this page · {headings.length} sections
+            <span className="blog-toc-icon" aria-hidden="true">
+              <FiList />
             </span>
-            <span className="rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--color-on-surface-variant)]">
-              {tocOpen ? "Hide −" : "Show +"}
-            </span>
+            <span>On this page</span>
+            <FiChevronDown className="blog-toc-chevron" aria-hidden="true" />
           </button>
-          {tocOpen && (
-            <ol className="mt-4 space-y-2 border-t border-[var(--color-surface-border)] pt-4 text-[13px]">
-              {headings.map((heading, idx) => {
-                const isActive = activeHeadingId === heading.id;
-                return (
-                  <li
-                    key={heading.id}
-                    className={heading.level === 3 ? "pl-5" : ""}
-                  >
-                    <a
-                      href={`#${heading.id}`}
-                      className={`group inline-flex items-baseline gap-2.5 transition ${
-                        isActive
-                          ? "font-semibold text-[var(--color-on-surface)]"
-                          : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"
-                      }`}
-                    >
-                      <span className="font-mono text-[10px] opacity-50 group-hover:opacity-100">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <span className="underline-offset-4 group-hover:underline">
-                        {heading.text}
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          <ol id={tocId} className="blog-toc-list" role="list" hidden={!tocOpen}>
+            {headings.map((heading) => (
+              <li key={heading.id} className={heading.level === 3 ? "blog-toc-subsection" : undefined}>
+                <a
+                  href={`#${heading.id}`}
+                  aria-current={activeHeadingId === heading.id ? "location" : undefined}
+                  className="blog-toc-link"
+                >
+                  <span>{heading.text}</span>
+                  <FiArrowRight className="blog-toc-arrow" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ol>
         </nav>
       )}
 

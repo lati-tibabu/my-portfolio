@@ -664,6 +664,87 @@ html, body { overflow-x: clip; }
   .hero-portrait { width: min(100%, 340px); }
 }
 
+/* Table of contents */
+.blog-toc {
+  margin-bottom: 2.5rem;
+  min-width: 0;
+  padding: 0.625rem;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 1.125rem;
+  background: var(--color-surface-container-lowest);
+  color: var(--color-on-surface);
+}
+
+.blog-toc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.625rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.blog-toc-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  background: var(--color-surface-container-low);
+}
+
+.blog-toc-chevron {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--color-on-surface-variant);
+}
+
+.blog-toc-toggle[aria-expanded="true"] .blog-toc-chevron { transform: rotate(180deg); }
+
+.blog-toc-list:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-toc-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  height: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  background: var(--color-surface-container-low);
+  color: var(--color-on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.blog-toc-subsection { margin-inline-start: 1.25rem; }
+.blog-toc-subsection .blog-toc-link { font-size: 0.8125rem; }
+.blog-toc-arrow { flex-shrink: 0; opacity: 0; }
+.blog-toc-link:is(:hover, :focus-visible, [aria-current="location"]) .blog-toc-arrow { opacity: 1; }
+.blog-toc-toggle:hover,
+.blog-toc-link:hover { background: var(--color-surface-container); color: var(--color-on-surface); }
+.blog-toc-link[aria-current="location"] { background: var(--color-inverse-surface); color: var(--color-inverse-on-surface); }
+.blog-toc :is(button, a):focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+
+@media (min-width: 640px) {
+  .blog-toc { padding: 0.75rem; }
+  .blog-toc-list:not([hidden], :has(.blog-toc-subsection)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Rich Blog Markdown Renderer (.blog-prose) */
 .blog-prose {
   width: 100%;
