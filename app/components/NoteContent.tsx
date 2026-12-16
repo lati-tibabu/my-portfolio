@@ -15,6 +15,6 @@ type NoteContentProps = {
 /** Renders a note as markdown or sandboxed interactive HTML, auto-detected. */
 export default function NoteContent({ content, title, variant, showToc }: NoteContentProps) {
   const format = useMemo(() => detectNoteFormat(content), [content]);
-  if (format === "html") return <SandboxedHtml source={content} title={title} />;
+  if (format === "html") return <SandboxedHtml source={content} title={title} eager={variant !== "default"} />;
   return <BlogContent content={content} format="md" articleTitle={title} variant={variant} showToc={showToc} />;
 }

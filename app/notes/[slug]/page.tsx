@@ -15,17 +15,17 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
   const note = await loadNoteBySlug(slug);
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+    <div className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
       <article>
         <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
           <div className="mx-auto max-w-[820px]">
             <Link
               href="/notes"
-              className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-electric-blue)]"
+              className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-electric-blue)] print:hidden"
             >
               ← All notes
             </Link>
-            <div className="mt-6">
+            <div className="mt-6 print:hidden">
               <NoteActions
                 id={note.id}
                 slug={note.slug}
@@ -55,7 +55,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
             ) : null}
           </div>
         </header>
-        <div className="px-6 pb-24 pt-10 md:pt-12">
+        <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
           <div className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>

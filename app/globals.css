@@ -1194,6 +1194,26 @@ html, body { overflow-x: clip; }
     break-inside: avoid;
     border-color: #d0d5dd;
   }
+
+  body:has(.note-print-page) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .note-print-page {
+    min-height: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .note-print-page:has(iframe[data-note-ready]) article > header {
+    display: none;
+  }
+
+  .note-print-page:has(iframe[data-note-ready]) .note-print-content {
+    padding: 0;
+  }
 }
 
 /* Shared palette for the current portfolio. */

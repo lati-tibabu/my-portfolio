@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { FiDownload, FiFileText } from "react-icons/fi";
 import { exportBlogPostToPdf } from "../lib/blogPdf";
 import { IconButton } from "./IconAction";
@@ -34,29 +34,43 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
     URL.revokeObjectURL(link.href);
   };
 
-  const downloadPdf = async () => {
+  const downloadPdf = async (event: MouseEvent<HTMLButtonElement>) => {
     if (pdfState === "busy") return;
+    const button = event.currentTarget;
     setPdfState("busy");
     try {
-      await exportBlogPostToPdf(
-        {
-          title,
-          excerpt: "",
-          authorName: "Lati Tibabu",
-          publishedAt: new Intl.DateTimeFormat("en-US", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          }).format(new Date(updatedAt)),
-          readingTime: readingMinutes(content),
-          tags,
-          content,
-          contentFormat: "md",
-          kind: "note",
-          url: url ?? "",
-        },
-        slug,
-      );
+      if (isHtml) {
+        if (!button.closest(".note-print-page")?.querySelector("iframe[data-note-ready]")) {
+          throw new Error("The HTML note is still loading");
+        }
+        const pageTitle = document.title;
+        try {
+          document.title = slug;
+          window.print();
+        } finally {
+          document.title = pageTitle;
+        }
+      } else {
+        await exportBlogPostToPdf(
+          {
+            title,
+            excerpt: "",
+            authorName: "Lati Tibabu",
+            publishedAt: new Intl.DateTimeFormat("en-US", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            }).format(new Date(updatedAt)),
+            readingTime: readingMinutes(content),
+            tags,
+            content,
+            contentFormat: "md",
+            kind: "note",
+            url: url ?? "",
+          },
+          slug,
+        );
+      }
       setPdfState("idle");
     } catch {
       setPdfState("error");
@@ -64,18 +78,19 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
     }
   };
 
-  const pdfLabel = pdfState === "busy" ? "Exporting PDF…" : pdfState === "error" ? "PDF failed — retry" : "Download PDF";
+  const pdfLabel =
+    pdfState === "busy" ? "Exporting PDF…" :
+    pdfState === "error" ? "PDF failed — retry" :
+    isHtml ? "Save as PDF" : "Download PDF";
 
   return (
     <>
       <IconButton label={isHtml ? "Download .html" : "Download .md"} onClick={downloadSource}>
         <FiDownload aria-hidden />
       </IconButton>
-      {isHtml ? null : (
-        <IconButton label={pdfLabel} onClick={() => void downloadPdf()} disabled={pdfState === "busy"}>
-          <FiFileText aria-hidden />
-        </IconButton>
-      )}
+      <IconButton label={pdfLabel} onClick={downloadPdf} disabled={pdfState === "busy"}>
+        <FiFileText aria-hidden />
+      </IconButton>
     </>
   );
 }

@@ -39,6 +39,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--color-electric-blue);outline-offset:1px}
 table{border-collapse:collapse;max-width:100%}
 th,td{border:1px solid var(--color-surface-border);padding:.5rem .75rem}
+@media print{:root{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 
 const buildBridge = (id: string, vars: Record<string, string>, scheme: string) => `
@@ -93,13 +94,14 @@ export const buildSrcDoc = (
  * The iframe is borderless/transparent, auto-sizes to its content and mirrors
  * the site's theme tokens so it blends with the surrounding page.
  */
-export default function SandboxedHtml({ source, title }: { source: string; title?: string }) {
+export default function SandboxedHtml({ source, title, eager }: { source: string; title?: string; eager?: boolean }) {
   const id = useId();
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
-  const [height, setHeight] = useState(160);
+  const [height, setHeight] = useState<number | null>(null);
 
   useEffect(() => {
+    setHeight(null);
     setSrcDoc(buildSrcDoc(source, id, readTheme()));
   }, [source, id]);
 
@@ -130,17 +132,18 @@ export default function SandboxedHtml({ source, title }: { source: string; title
     return () => observer.disconnect();
   }, []);
 
-  if (srcDoc === null) return <div style={{ height }} aria-busy="true" />;
+  if (srcDoc === null) return <div style={{ height: 160 }} aria-busy="true" />;
 
   return (
     <iframe
       ref={frameRef}
       title={title ? `Interactive note: ${title}` : "Interactive note"}
       srcDoc={srcDoc}
+      data-note-ready={height === null ? undefined : ""}
       sandbox="allow-scripts allow-popups"
       referrerPolicy="no-referrer"
-      loading="lazy"
-      style={{ width: "100%", height, border: 0, display: "block", background: "transparent", colorScheme: "normal" }}
+      loading={eager ? "eager" : "lazy"}
+      style={{ width: "100%", height: height ?? 160, border: 0, display: "block", background: "transparent", colorScheme: "normal" }}
     />
   );
 }

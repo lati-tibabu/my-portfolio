@@ -37,7 +37,7 @@ export default async function SharedNotePage({ params }: PageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+    <div className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
       <article>
         <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
           <div className="mx-auto max-w-[820px]">
@@ -56,7 +56,7 @@ export default async function SharedNotePage({ params }: PageProps) {
                 ))}
               </div>
             ) : null}
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap gap-2 print:hidden">
               <NoteDownloads
                 title={note.title}
                 slug={note.slug}
@@ -68,7 +68,7 @@ export default async function SharedNotePage({ params }: PageProps) {
             </div>
           </div>
         </header>
-        <div className="px-6 pb-24 pt-10 md:pt-12">
+        <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
           <div className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>
