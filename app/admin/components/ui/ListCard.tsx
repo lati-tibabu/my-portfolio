@@ -36,8 +36,8 @@ export default function ListCard({
           : "border-[var(--color-surface-border)] hover:bg-[var(--color-surface-container-low)]"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 max-w-full items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 w-full flex-1 items-center gap-3">
           {selectable ? (
             <input
               type="checkbox"
@@ -53,7 +53,7 @@ export default function ListCard({
             type="button"
             onClick={onOpen}
             disabled={!onOpen}
-            className="min-w-0 text-left disabled:cursor-default"
+            className="min-w-0 flex-1 text-left disabled:cursor-default"
           >
             <h3 className="truncate font-semibold text-[var(--color-on-surface)]">
               {title}
@@ -68,7 +68,7 @@ export default function ListCard({
             ) : null}
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>
       </div>
       {children ? (
         <div className="mt-4 border-t border-[var(--color-surface-border)] pt-4">
