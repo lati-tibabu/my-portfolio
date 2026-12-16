@@ -147,7 +147,7 @@ export default function AdminConsole() {
   }
 
   return (
-    <div className="admin-workspace mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[248px_1fr] lg:gap-8 lg:px-8 lg:py-8">
+    <div className="admin-workspace mx-auto grid w-full min-w-0 max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8">
       <AdminSidebar
         activeTab={activeTab}
         onChange={handleTabChange}
