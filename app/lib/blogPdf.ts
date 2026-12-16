@@ -39,30 +39,30 @@ const MARGIN_TOP = 58;
 const MARGIN_BOTTOM = 56;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 
-const COLOR_INK: Rgb = [24, 27, 34];
-const COLOR_BODY: Rgb = [55, 62, 74];
-const COLOR_MUTED: Rgb = [110, 118, 132];
-const COLOR_BORDER: Rgb = [222, 226, 234];
-const COLOR_SURFACE_SOFT: Rgb = [246, 248, 251];
+const COLOR_INK: Rgb = [17, 17, 17];
+const COLOR_BODY: Rgb = [45, 45, 45];
+const COLOR_MUTED: Rgb = [115, 115, 115];
+const COLOR_BORDER: Rgb = [225, 225, 225];
+const COLOR_SURFACE_SOFT: Rgb = [245, 245, 245];
 const COLOR_DARK_BG: Rgb = [20, 22, 27];
 const COLOR_DARK_HEADER: Rgb = [28, 31, 39];
-const COLOR_ACCENT: Rgb = [14, 165, 233];
+const COLOR_ACCENT: Rgb = [17, 17, 17]; // black - the PDF uses no blue
 
 const HLJS_COLORS: Record<string, Rgb> = {
   keyword: [255, 123, 114],
   selector_tag: [255, 123, 114],
   subst: [255, 123, 114],
-  string: [165, 214, 255],
-  doctag: [165, 214, 255],
-  regexp: [165, 214, 255],
-  number: [121, 192, 255],
-  literal: [121, 192, 255],
-  variable: [121, 192, 255],
-  template_variable: [121, 192, 255],
-  meta: [121, 192, 255],
-  attr: [121, 192, 255],
-  title: [210, 168, 255],
-  section: [210, 168, 255],
+  string: [190, 226, 150],
+  doctag: [190, 226, 150],
+  regexp: [190, 226, 150],
+  number: [255, 203, 107],
+  literal: [255, 203, 107],
+  variable: [255, 203, 107],
+  template_variable: [255, 203, 107],
+  meta: [255, 203, 107],
+  attr: [255, 203, 107],
+  title: [255, 175, 204],
+  section: [255, 175, 204],
   built_in: [255, 166, 87],
   type: [255, 166, 87],
   symbol: [255, 166, 87],
@@ -473,10 +473,8 @@ export async function exportBlogPostToPdf(
 
   let y = MARGIN_TOP;
 
-  // Accent bar + tag eyebrow
-  doc.setFillColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
-  doc.rect(MARGIN_X, y - 8, 34, 3.5, "F");
-  y += 14;
+  // Section eyebrow
+  y += 6;
   {
     const section = post.kind === "note" ? "NOTES" : "WRITING";
     doc.setFont("helvetica", "bold");
@@ -566,7 +564,7 @@ export async function exportBlogPostToPdf(
     ensureSpace(drawH + (caption ? 26 : 14));
 
     // Subtle card frame behind image
-    doc.setFillColor(244, 246, 250);
+    doc.setFillColor(245, 245, 245);
     doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
     doc.setLineWidth(0.75);
     doc.roundedRect(drawX - 4, y - 4, drawW + 8, drawH + 8, 6, 6, "FD");
@@ -819,12 +817,6 @@ export async function exportBlogPostToPdf(
           ensureSpace(lineHeight + 52);
 
 
-          if (h.depth === 2) {
-            doc.setFillColor(COLOR_ACCENT[0], COLOR_ACCENT[1], COLOR_ACCENT[2]);
-            doc.rect(MARGIN_X + indent, y - 4, 22, 2.4, "F");
-            y += 14;
-          }
-
           const segments = flattenInlineTokens(h.tokens, { bold: true });
           drawInlineSegments(segments, {
             x: MARGIN_X + indent,
@@ -854,7 +846,7 @@ export async function exportBlogPostToPdf(
               drawFramedImage(loaded, rawCaption);
             } else if (rawCaption) {
               ensureSpace(34);
-              doc.setFillColor(248, 250, 252);
+              doc.setFillColor(248, 248, 248);
               doc.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
               doc.setLineWidth(0.5);
               doc.roundedRect(
@@ -905,9 +897,9 @@ export async function exportBlogPostToPdf(
             { accent: Rgb; fill: Rgb; title: Rgb }
           > = {
             NOTE: {
-              accent: [59, 130, 246],
-              fill: [239, 246, 255],
-              title: [29, 78, 216],
+              accent: [24, 27, 34],
+              fill: [245, 245, 245],
+              title: [24, 27, 34],
             },
             TIP: {
               accent: [16, 185, 129],
@@ -1280,7 +1272,7 @@ export async function exportBlogPostToPdf(
                 "F",
               );
             } else if (rIdx % 2 === 0) {
-              doc.setFillColor(248, 250, 252);
+              doc.setFillColor(248, 248, 248);
               doc.rect(
                 MARGIN_X + indent,
                 y,
