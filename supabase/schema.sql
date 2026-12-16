@@ -144,7 +144,8 @@ begin
 end;
 $$ language plpgsql security definer set search_path = public;
 
-grant execute on function public.increment_blog_view(text) to anon, authenticated;
+revoke execute on function public.increment_blog_view(text) from public, anon, authenticated;
+grant execute on function public.increment_blog_view(text) to service_role;
 
 alter table public.blog_posts
 drop constraint if exists blog_posts_content_format_check;
@@ -280,6 +281,20 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
+-- Editors and admins can manage editorial content and portfolio media.
+create or replace function public.can_manage_portfolio_content()
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role in ('admin', 'editor')
+  );
+$$;
+
+revoke execute on function public.can_manage_portfolio_content() from public, anon;
+grant execute on function public.can_manage_portfolio_content() to authenticated, service_role;
+
 -- Prevent editors from escalating their own role.
 create or replace function public.prevent_role_self_escalation()
 returns trigger as $$
@@ -296,10 +311,14 @@ create trigger prevent_role_self_escalation
   before update on public.profiles
   for each row execute function public.prevent_role_self_escalation();
 
-insert into storage.buckets (id, name, public)
-values ('portfolio-media', 'portfolio-media', true)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'portfolio-media', 'portfolio-media', true, 10485760,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']
+)
 on conflict (id) do update
-set public = excluded.public;
+set file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 alter table public.graphics_items enable row level security;
 alter table public.marketplace_items enable row level security;
@@ -324,22 +343,22 @@ create policy "Authenticated can insert graphics items"
 on public.graphics_items
 for insert
 to authenticated
-with check (true);
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can update graphics items" on public.graphics_items;
 create policy "Authenticated can update graphics items"
 on public.graphics_items
 for update
 to authenticated
-using (true)
-with check (true);
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete graphics items" on public.graphics_items;
 create policy "Authenticated can delete graphics items"
 on public.graphics_items
 for delete
 to authenticated
-using (true);
+using (public.can_manage_portfolio_content());
 
 drop policy if exists "Public can read marketplace items" on public.marketplace_items;
 create policy "Public can read marketplace items"
@@ -353,22 +372,22 @@ create policy "Authenticated can insert marketplace items"
 on public.marketplace_items
 for insert
 to authenticated
-with check (true);
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can update marketplace items" on public.marketplace_items;
 create policy "Authenticated can update marketplace items"
 on public.marketplace_items
 for update
 to authenticated
-using (true)
-with check (true);
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete marketplace items" on public.marketplace_items;
 create policy "Authenticated can delete marketplace items"
 on public.marketplace_items
 for delete
 to authenticated
-using (true);
+using (public.can_manage_portfolio_content());
 
 drop policy if exists "Public can read blog posts" on public.blog_posts;
 drop policy if exists "Public can read published blog posts" on public.blog_posts;
@@ -383,29 +402,29 @@ create policy "Authenticated can read blog posts"
 on public.blog_posts
 for select
 to authenticated
-using (true);
+using (is_draft = false or public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can insert blog posts" on public.blog_posts;
 create policy "Authenticated can insert blog posts"
 on public.blog_posts
 for insert
 to authenticated
-with check (true);
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can update blog posts" on public.blog_posts;
 create policy "Authenticated can update blog posts"
 on public.blog_posts
 for update
 to authenticated
-using (true)
-with check (true);
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete blog posts" on public.blog_posts;
 create policy "Authenticated can delete blog posts"
 on public.blog_posts
 for delete
 to authenticated
-using (true);
+using (public.can_manage_portfolio_content());
 
 drop policy if exists "Public can read approved blog comments" on public.blog_comments;
 create policy "Public can read approved blog comments"
@@ -426,15 +445,15 @@ create policy "Authenticated can moderate blog comments"
 on public.blog_comments
 for update
 to authenticated
-using (true)
-with check (true);
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete blog comments" on public.blog_comments;
 create policy "Authenticated can delete blog comments"
 on public.blog_comments
 for delete
 to authenticated
-using (true);
+using (public.can_manage_portfolio_content());
 
 drop policy if exists "Public can read published testimonials" on public.client_testimonials;
 create policy "Public can read published testimonials"
@@ -448,29 +467,29 @@ create policy "Authenticated can read testimonials"
 on public.client_testimonials
 for select
 to authenticated
-using (true);
+using (is_published = true or public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can insert testimonials" on public.client_testimonials;
 create policy "Authenticated can insert testimonials"
 on public.client_testimonials
 for insert
 to authenticated
-with check (true);
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can update testimonials" on public.client_testimonials;
 create policy "Authenticated can update testimonials"
 on public.client_testimonials
 for update
 to authenticated
-using (true)
-with check (true);
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete testimonials" on public.client_testimonials;
 create policy "Authenticated can delete testimonials"
 on public.client_testimonials
 for delete
 to authenticated
-using (true);
+using (public.can_manage_portfolio_content());
 
 drop policy if exists "Public can read hero content" on public.hero_content;
 create policy "Public can read hero content"
@@ -589,6 +608,7 @@ to authenticated
 using (public.is_admin_or_service_role());
 
 drop policy if exists "Authenticated can read all profiles" on public.profiles;
+drop policy if exists "Authenticated can read own or admin profiles" on public.profiles;
 create policy "Authenticated can read own or admin profiles"
 on public.profiles
 for select
@@ -598,6 +618,7 @@ using (id = auth.uid() or public.is_admin_or_service_role());
 drop policy if exists "Authenticated can insert own profile" on public.profiles;
 drop policy if exists "Authenticated can insert own or admin profiles" on public.profiles;
 drop policy if exists "Authenticated can update own profile" on public.profiles;
+drop policy if exists "Authenticated can update own or admin profiles" on public.profiles;
 create policy "Authenticated can update own or admin profiles"
 on public.profiles
 for update
@@ -605,34 +626,36 @@ to authenticated
 using (id = auth.uid() or public.is_admin_or_service_role())
 with check (id = auth.uid() or public.is_admin_or_service_role());
 
+-- Public delivery uses the bucket's public URL. Object listing and writes require CMS access.
 drop policy if exists "Public can read portfolio media" on storage.objects;
-create policy "Public can read portfolio media"
+drop policy if exists "CMS users can read portfolio media metadata" on storage.objects;
+create policy "CMS users can read portfolio media metadata"
 on storage.objects
 for select
-to anon, authenticated
-using (bucket_id = 'portfolio-media');
+to authenticated
+using (bucket_id = 'portfolio-media' and public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can upload portfolio media" on storage.objects;
 create policy "Authenticated can upload portfolio media"
 on storage.objects
 for insert
 to authenticated
-with check (bucket_id = 'portfolio-media');
+with check (bucket_id = 'portfolio-media' and public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can update portfolio media" on storage.objects;
 create policy "Authenticated can update portfolio media"
 on storage.objects
 for update
 to authenticated
-using (bucket_id = 'portfolio-media')
-with check (bucket_id = 'portfolio-media');
+using (bucket_id = 'portfolio-media' and public.can_manage_portfolio_content())
+with check (bucket_id = 'portfolio-media' and public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can delete portfolio media" on storage.objects;
 create policy "Authenticated can delete portfolio media"
 on storage.objects
 for delete
 to authenticated
-using (bucket_id = 'portfolio-media');
+using (bucket_id = 'portfolio-media' and public.can_manage_portfolio_content());
 
 -- OAuth clients, short-lived authorization codes, and revocable MCP tokens.
 -- All access is through the service role from the MCP OAuth handlers.

@@ -6,7 +6,6 @@ import { sectionClass } from "./lib/constants";
 import { loadAll } from "./lib/crud";
 import { useAdminAuth } from "./lib/useAdminAuth";
 import { adminNavItems, isTabAllowedForRole } from "./lib/constants";
-import type { AdminRole } from "./lib/constants";
 import type {
   BlogRecord,
   CertificationRecord,
@@ -43,8 +42,12 @@ export default function AdminConsole() {
   useEffect(() => {
     const syncTab = () => {
       const tab = window.location.hash.slice(1) as TabKey;
+      const canOpenTab =
+        auth.adminRole &&
+        adminNavItems.some((item) => item.tab === tab) &&
+        isTabAllowedForRole(tab, auth.adminRole);
       setInitialDraft(undefined);
-      setActiveTab(adminNavItems.some((item) => item.tab === tab) && isTabAllowedForRole(tab, auth.adminRole as AdminRole) ? tab : "overview");
+      setActiveTab(canOpenTab ? tab : "overview");
     };
     syncTab();
     window.addEventListener("hashchange", syncTab);
@@ -52,7 +55,7 @@ export default function AdminConsole() {
   }, [auth.adminRole]);
 
   const handleTabChange = (tab: TabKey | "overview") => {
-    if (tab === "overview" || isTabAllowedForRole(tab, auth.adminRole as AdminRole)) {
+    if (tab === "overview" || (auth.adminRole && isTabAllowedForRole(tab, auth.adminRole))) {
       setInitialDraft(undefined);
       setActiveTab(tab);
       window.history.replaceState(null, "", tab === "overview" ? "/admin" : `/admin#${tab}`);
@@ -99,11 +102,11 @@ export default function AdminConsole() {
   };
 
   useEffect(() => {
-    if (auth.signedIn) {
+    if (auth.signedIn && auth.adminRole) {
       void reload();
     }
-    // reload is a stable-enough closure over setState setters; only re-run on sign-in.
-  }, [auth.signedIn]);
+    // Load content after sign-in and role verification.
+  }, [auth.signedIn, auth.adminRole]);
 
   if (auth.loadingSession || auth.loadingProfile) {
     const loadingLabel = auth.loadingSession
@@ -146,13 +149,25 @@ export default function AdminConsole() {
     );
   }
 
+  if (!auth.adminRole) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 px-6 py-16">
+        <h1 className="text-xl font-semibold">CMS access required</h1>
+        <p>Ask a portfolio administrator to grant this account access.</p>
+        <button className="btn" onClick={() => void supabaseBrowser.auth.signOut()}>
+          Sign out
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="admin-workspace mx-auto grid w-full min-w-0 max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8">
       <AdminSidebar
         activeTab={activeTab}
         onChange={handleTabChange}
         userEmail={auth.sessionUser?.email}
-        userRole={auth.adminRole as AdminRole}
+        userRole={auth.adminRole}
       />
 
       <div className="min-w-0 space-y-5">
@@ -275,7 +290,7 @@ export default function AdminConsole() {
         {activeTab === "resume" && auth.adminRole === "admin" && <ResumePanel />}
         {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
 
-        {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole as AdminRole) && (
+        {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole) && (
           <div className={sectionClass}>
             <p className="text-sm text-[var(--color-on-surface-variant)]">
               You do not have access to this section.

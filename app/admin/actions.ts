@@ -52,7 +52,7 @@ export async function listUsers(): Promise<AdminUser[]> {
       profile.id,
       {
         displayName: String(profile.display_name ?? ""),
-        role: String(profile.role ?? "admin"),
+        role: String(profile.role),
       },
     ]),
   );
@@ -65,7 +65,7 @@ export async function listUsers(): Promise<AdminUser[]> {
       displayName:
         profile?.displayName ||
         String(user.user_metadata?.name ?? user.user_metadata?.full_name ?? ""),
-      role: profile?.role || "admin",
+      role: profile?.role || "none",
       createdAt: user.created_at,
     };
   });

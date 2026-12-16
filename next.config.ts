@@ -1,6 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [{ source: "/LatiTibabu_CV.pdf", destination: "/cv", permanent: false }];
   },
@@ -36,11 +48,9 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "apps.odoocdn.com",
       },
-      {
-        protocol: "https",
-        hostname: "**.supabase.co",
-        pathname: "/storage/v1/object/public/**",
-      },
+      ...(process.env.NEXT_PUBLIC_SUPABASE_URL
+        ? [new URL("/storage/v1/object/public/portfolio-media/**", process.env.NEXT_PUBLIC_SUPABASE_URL)]
+        : []),
       {
         protocol: "https",
         hostname: "placehold.co",

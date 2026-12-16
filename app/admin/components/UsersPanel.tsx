@@ -114,7 +114,7 @@ export default function UsersPanel({
 
   const startEdit = (user: AdminUser) => {
     setEditingId(user.id);
-    setEditForm({ displayName: user.displayName, role: user.role as "admin" | "editor" });
+    setEditForm({ displayName: user.displayName, role: user.role === "admin" ? "admin" : "editor" });
   };
 
   const cancelEdit = () => {

@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
 import { UAParser } from "ua-parser-js";
-import { createClient } from "@supabase/supabase-js";
+import { getServiceRoleClient } from "../../admin/lib/server";
 import { createServerSupabaseClient } from "../../lib/supabase/server";
+
+const publicPages = /^\/(?:about|blog|cv|graphics|marketplace|privacy|projects\/graphics)?$/;
+const detailPage = /^\/(blog|marketplace)\/([a-z0-9_-]+)$/i;
 
 const optionalText = (value: unknown, max = 500) =>
   typeof value === "string" ? value.slice(0, max) || null : null;
@@ -22,11 +25,26 @@ const optionalUuid = (value: unknown) =>
     : null;
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  const host = request.headers.get("host");
+  if (
+    !host ||
+    (origin !== `https://${host}` && origin !== `http://${host}`) ||
+    (fetchSite && fetchSite !== "same-origin")
+  ) {
+    return Response.json({ success: false }, { status: 403 });
+  }
+
   try {
-    const body = await request.json();
-    const page = optionalText(body.page, 500);
-    if (!page || !page.startsWith("/")) {
+    const body = await request.json().catch(() => null);
+    const page = body?.page;
+    if (typeof page !== "string" || page.length > 500) {
       return Response.json({ success: false }, { status: 400 });
+    }
+    const detail = detailPage.exec(page);
+    if (!publicPages.test(page) && !detail) {
+      return Response.json({ success: true, skipped: "untracked-path" });
     }
 
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -50,11 +68,7 @@ export async function POST(request: Request) {
       forwardedFor.split(",")[0]?.trim() ||
       request.headers.get("x-real-ip") ||
       "";
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
+    const supabase = getServiceRoleClient();
 
     const { error } = await supabase.from("visitor_events").insert({
       visitor_id: optionalUuid(body.visitorId),
@@ -94,14 +108,10 @@ export async function POST(request: Request) {
 
     if (error) throw error;
 
-    if (!body.skipViewIncrement) {
-      const blogMatch = /^\/blog\/([^/?#]+)$/.exec(page);
-      if (blogMatch?.[1]) {
-        const postSlug = decodeURIComponent(blogMatch[1]);
-        await supabase
-          .rpc("increment_blog_view", { post_slug: postSlug })
-          .then(undefined, () => undefined);
-      }
+    if (!body.skipViewIncrement && detail?.[1] === "blog") {
+      await supabase
+        .rpc("increment_blog_view", { post_slug: detail[2] })
+        .then(undefined, () => undefined);
     }
 
     return Response.json({ success: true });

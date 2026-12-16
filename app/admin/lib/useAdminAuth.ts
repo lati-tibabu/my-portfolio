@@ -12,7 +12,7 @@ export type AdminAuth = {
   loadingProfile: boolean;
   sessionUser: SessionUser | null;
   adminName: string;
-  adminRole: string;
+  adminRole: AdminRole | null;
   authEmail: string;
   authPassword: string;
   authMessage: string;
@@ -34,7 +34,7 @@ export const useAdminAuth = (): AdminAuth => {
   const [loadingSession, setLoadingSession] = useState(true);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [adminName, setAdminName] = useState("");
-  const [adminRole, setAdminRole] = useState<AdminRole>("admin");
+  const [adminRole, setAdminRole] = useState<AdminRole | null>(null);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
@@ -44,6 +44,7 @@ export const useAdminAuth = (): AdminAuth => {
 
   useEffect(() => {
     let mounted = true;
+    let profileRequest = 0;
 
     const initialize = async () => {
       try {
@@ -65,7 +66,9 @@ export const useAdminAuth = (): AdminAuth => {
 
     const loadProfile = async (userId: string, email?: string | null) => {
       if (!mounted) return;
+      const request = ++profileRequest;
       setLoadingProfile(true);
+      setAdminRole(null);
       try {
         const { data } = await supabaseBrowser
           .from("profiles")
@@ -73,22 +76,15 @@ export const useAdminAuth = (): AdminAuth => {
           .eq("id", userId)
           .maybeSingle();
 
-        if (data?.display_name) {
-          setAdminName(data.display_name);
-          if (data.role === "admin" || data.role === "editor") {
-            setAdminRole(data.role);
-          }
-        } else {
-          const fallback = fallbackAdminName(email);
-          await supabaseBrowser
-            .from("profiles")
-            .insert({ id: userId, display_name: fallback, role: "admin" });
-          setAdminName(fallback);
+        if (!mounted || request !== profileRequest) return;
+        setAdminName(data?.display_name || fallbackAdminName(email));
+        if (data?.role === "admin" || data?.role === "editor") {
+          setAdminRole(data.role);
         }
       } catch {
-        setAdminName(fallbackAdminName(email));
+        if (mounted && request === profileRequest) setAdminName(fallbackAdminName(email));
       } finally {
-        if (mounted) setLoadingProfile(false);
+        if (mounted && request === profileRequest) setLoadingProfile(false);
       }
     };
 
@@ -105,8 +101,10 @@ export const useAdminAuth = (): AdminAuth => {
       if (user?.id) {
         void loadProfile(user.id, user.email);
       } else {
+        profileRequest += 1;
+        setLoadingProfile(false);
         setAdminName("");
-        setAdminRole("admin");
+        setAdminRole(null);
       }
     });
 
