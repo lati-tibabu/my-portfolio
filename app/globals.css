@@ -1718,3 +1718,51 @@ html, body { overflow-x: clip; }
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+
+/* Admin workspace: prevent intrinsic-width children from pushing the canvas
+   beyond the viewport, especially form controls and rich-text editors. */
+.admin-workspace {
+  width: 100%;
+  min-width: 0;
+}
+.admin-workspace > * ,
+.admin-workspace :is(section, article, form, fieldset, .studio-form-section) {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-workspace :is(input, textarea, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-workspace .studio-form-section {
+  padding: clamp(16px, 2.5vw, 24px);
+}
+.admin-workspace .studio-form-section :is(p, span, label) {
+  overflow-wrap: anywhere;
+}
+.admin-workspace .studio-editor {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.admin-workspace pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 639px) {
+  .admin-workspace {
+    padding-inline: 12px;
+  }
+  .admin-workspace .studio-form-section {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .admin-workspace .studio-save-bar {
+    bottom: 8px;
+    gap: 8px;
+    padding: 12px;
+  }
+}
