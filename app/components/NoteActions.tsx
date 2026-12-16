@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FiCheck, FiCopy, FiEdit2, FiLink, FiLock, FiRefreshCw, FiTrash2 } from "react-icons/fi";
 import { supabaseBrowser } from "../lib/supabase/browser";
 import { noteShareUrl } from "../lib/notesShared";
 import NoteDownloads from "./NoteDownloads";
@@ -32,7 +33,7 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const btn =
-    "rounded-full border border-[var(--color-surface-border)] px-4 py-2 text-sm font-medium transition hover:bg-[var(--color-surface-container-low)] disabled:opacity-60";
+    "inline-flex items-center gap-2 rounded-full border border-[var(--color-surface-border)] px-4 py-2 text-sm font-medium transition hover:bg-[var(--color-surface-container-low)] disabled:opacity-60";
   const link = token ? noteShareUrl(token, origin) : "";
 
   const flash = (kind: "md" | "link") => {
@@ -69,7 +70,7 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/notes/${slug}/edit`} className={btn}>Edit</Link>
+        <Link href={`/notes/${slug}/edit`} className={btn}><FiEdit2 aria-hidden />Edit</Link>
         <button
           type="button"
           className={btn}
@@ -78,10 +79,12 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
             flash("md");
           }}
         >
+          {copied === "md" ? <FiCheck aria-hidden /> : <FiCopy aria-hidden />}
           {copied === "md" ? "Copied!" : "Copy markdown"}
         </button>
         <NoteDownloads title={title} slug={slug} content={content} tags={tags} updatedAt={updatedAt} url={link || undefined} />
         <button type="button" onClick={() => void remove()} disabled={busy} className={`${btn} text-[var(--color-error)]`}>
+          <FiTrash2 aria-hidden />
           Delete
         </button>
       </div>
@@ -107,12 +110,15 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
                 flash("link");
               }}
             >
+              {copied === "link" ? <FiCheck aria-hidden /> : <FiCopy aria-hidden />}
               {copied === "link" ? "Copied!" : "Copy link"}
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => void setSharing(newToken())}>
+              <FiRefreshCw aria-hidden />
               New link
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => void setSharing(null)}>
+              <FiLock aria-hidden />
               Stop sharing
             </button>
           </div>
@@ -122,6 +128,7 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
               Private. Create a link to let anyone with it read this note (read-only).
             </span>
             <button type="button" className={btn} disabled={busy} onClick={() => void setSharing(newToken())}>
+              <FiLink aria-hidden />
               Create public link
             </button>
           </div>

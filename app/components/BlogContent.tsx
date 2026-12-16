@@ -145,7 +145,16 @@ export default function BlogContent({
 
     let cancelled = false;
     const render = async () => {
-      const { default: mermaid } = await import("mermaid");
+      let mermaid: typeof import("mermaid").default;
+      try {
+        mermaid = (await import("mermaid")).default;
+      } catch {
+        for (const block of blocks) {
+          block.dataset.mermaidState = "error";
+          block.setAttribute("data-mermaid-error", "Could not load the diagram engine. Hard-refresh the page.");
+        }
+        return;
+      }
       if (cancelled) return;
       const dark = document.documentElement.getAttribute("data-theme") === "dark";
       mermaid.initialize({
