@@ -76,7 +76,7 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
     <div className="min-w-0 space-y-4">
       <PanelHeader
         title="Notes"
-        subtitle="Private markdown"
+        subtitle="Private notes"
         count={notes.length}
         views={[
           { key: "list", label: "List" },
@@ -119,7 +119,7 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
           ) : list.filtered.length === 0 ? (
             <EmptyState
               title={notes.length ? "No matches" : "No notes yet"}
-              description={notes.length ? "Try a different search." : "Capture thoughts, plans and diagrams in markdown."}
+              description={notes.length ? "Try a different search." : "Create a Markdown or interactive HTML note."}
               action={notes.length ? undefined : <Button variant="primary" onClick={startNew}>New note</Button>}
             />
           ) : (

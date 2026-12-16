@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "../lib/supabase/browser";
-import { NOTE_COLUMNS, noteFromRow, noteSlugify, type Note } from "../lib/notesShared";
-import BlogContent from "./BlogContent";
+import { NOTE_COLUMNS, noteFromRow, detectNoteFormat, noteSlugify, type Note } from "../lib/notesShared";
+import NoteContent from "./NoteContent";
 
 type NoteEditorProps = {
   note?: Note;
@@ -14,7 +14,7 @@ type NoteEditorProps = {
   onCancel?: () => void;
 };
 
-const STARTER = "# Title\n\nWrite your note in Markdown.\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
+const STARTER = "# Title\n\nWrite Markdown, or start with `<!DOCTYPE html>` or an HTML tag for an interactive note (HTML + CSS + JS, sandboxed).\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
 
 const ensureUniqueSlug = async (base: string, excludeId?: string) => {
   const clean = noteSlugify(base);
@@ -108,16 +108,12 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
 
   const preview = useMemo(
     () => (
-      <BlogContent
-        content={debouncedContent}
-        format="md"
-        variant="default"
-        showToc={false}
-        articleTitle={title}
-      />
+      <NoteContent content={debouncedContent} title={title} variant="default" showToc={false} />
     ),
     [debouncedContent, title],
   );
+
+  const format = detectNoteFormat(content);
 
   const field =
     "w-full rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-4 py-3 text-sm outline-none focus:border-[var(--color-electric-blue)] focus:ring-2 focus:ring-[var(--color-electric-blue)]/20";
@@ -164,7 +160,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <textarea
-          aria-label="Markdown content"
+          aria-label="Note content (Markdown or HTML)"
           spellCheck
           className={`${field} min-h-[60vh] resize-y font-mono leading-relaxed ${
             mobileTab === "preview" ? "hidden lg:block" : ""
@@ -217,6 +213,9 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
         </label>
         <span className="hidden text-xs text-[var(--color-on-surface-variant)] sm:inline">
           {dirty ? "Unsaved changes · " : ""}Ctrl/⌘+S to save
+        </span>
+        <span className="rounded-full bg-[var(--color-surface-container)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider">
+          {format === "html" ? "HTML · interactive" : "Markdown"}
         </span>
       </div>
     </div>

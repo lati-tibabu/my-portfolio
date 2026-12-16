@@ -72,7 +72,7 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
           <FiEdit2 aria-hidden />
         </IconLink>
         <IconButton
-          label={copied === "md" ? "Copied!" : "Copy markdown"}
+          label={copied === "md" ? "Copied!" : "Copy source"}
           onClick={async () => {
             await navigator.clipboard.writeText(content);
             flash("md");

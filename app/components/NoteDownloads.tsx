@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FiDownload, FiFileText } from "react-icons/fi";
 import { exportBlogPostToPdf } from "../lib/blogPdf";
 import { IconButton } from "./IconAction";
-import { readingMinutes } from "../lib/notesShared";
+import { detectNoteFormat, readingMinutes } from "../lib/notesShared";
 
 type NoteDownloadsProps = {
   title: string;
@@ -18,13 +18,16 @@ type NoteDownloadsProps = {
 export default function NoteDownloads({ title, slug, content, tags, updatedAt, url }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
 
-  const downloadMarkdown = () => {
+  const isHtml = detectNoteFormat(content) === "html";
+
+  const downloadSource = () => {
     const hasTitle = /^\s*#\s+/.test(content);
-    const body = hasTitle ? content : `# ${title}\n\n${content}`;
-    const blob = new Blob([body], { type: "text/markdown;charset=utf-8" });
+    const body = isHtml || hasTitle ? content : `# ${title}\n\n${content}`;
+    const format = isHtml ? "html" : "markdown";
+    const blob = new Blob([body], { type: `text/${format};charset=utf-8` });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `${slug}.md`;
+    link.download = `${slug}.${isHtml ? "html" : "md"}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -65,12 +68,14 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
 
   return (
     <>
-      <IconButton label="Download .md" onClick={downloadMarkdown}>
+      <IconButton label={isHtml ? "Download .html" : "Download .md"} onClick={downloadSource}>
         <FiDownload aria-hidden />
       </IconButton>
-      <IconButton label={pdfLabel} onClick={() => void downloadPdf()} disabled={pdfState === "busy"}>
-        <FiFileText aria-hidden />
-      </IconButton>
+      {isHtml ? null : (
+        <IconButton label={pdfLabel} onClick={() => void downloadPdf()} disabled={pdfState === "busy"}>
+          <FiFileText aria-hidden />
+        </IconButton>
+      )}
     </>
   );
 }

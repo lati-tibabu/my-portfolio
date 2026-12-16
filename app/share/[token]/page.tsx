@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import BlogContent from "../../components/BlogContent";
+import NoteContent from "../../components/NoteContent";
 import NoteDownloads from "../../components/NoteDownloads";
 import { getServiceRoleClient } from "../../admin/lib/server";
 import { NOTE_COLUMNS, noteFromRow, noteShareUrl, readingMinutes } from "../../lib/notesShared";
@@ -70,7 +70,7 @@ export default async function SharedNotePage({ params }: PageProps) {
         </header>
         <div className="px-6 pb-24 pt-10 md:pt-12">
           <div className="mx-auto max-w-[820px]">
-            <BlogContent content={note.content} format="md" articleTitle={note.title} />
+            <NoteContent content={note.content} title={note.title} />
           </div>
         </div>
       </article>

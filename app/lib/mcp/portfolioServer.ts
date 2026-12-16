@@ -1974,7 +1974,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     }),
   );
 
-  // ---- Private notes (admin-only markdown; never published) ----
+  // ---- Private notes ----
   const NOTE_COLUMNS = "id,slug,title,content,tags,is_pinned,share_token,created_at,updated_at";
   const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
@@ -1993,7 +1993,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     {
       title: "List notes",
       description:
-        "List private markdown notes (pinned first, then most recently updated). Optionally search title/content or filter by tag. Content is omitted; use get_note for the body.",
+        "List private notes (pinned first, then most recently updated). Optionally search title/content or filter by tag. Content is omitted; use get_note for the body.",
       inputSchema: {
         query: z.string().optional().describe("Case-insensitive text to find in title or content"),
         tag: z.string().optional(),
@@ -2031,7 +2031,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     "get_note",
     {
       title: "Get note",
-      description: "Fetch one private note, including its full markdown content, by slug or id.",
+      description: "Fetch one private note, including its Markdown or HTML source, by slug or id.",
       inputSchema: { slug: z.string().optional(), id: z.string().uuid().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -2050,10 +2050,10 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     {
       title: "Create note",
       description:
-        "Create a private markdown note. Supports GitHub-flavoured markdown, code blocks, tables and ```mermaid diagrams. Notes are never published on the public site.",
+        "Create a private Markdown or interactive HTML note. Start a full HTML document with <!DOCTYPE html>, or start a fragment with a block tag such as <div>. HTML, CSS, and JavaScript run in a sandboxed iframe. Markdown supports GFM and Mermaid.",
       inputSchema: {
         title: z.string().min(1),
-        content: z.string().describe("Markdown body"),
+        content: z.string().describe("Markdown body, or a full HTML document / HTML fragment (starting with a tag) for an interactive note"),
         tags: z.array(z.string()).optional().default([]),
         isPinned: z.boolean().optional().default(false),
         slug: z.string().optional(),
@@ -2093,7 +2093,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         id: z.string().uuid().optional(),
         title: z.string().min(1).optional(),
         content: z.string().optional(),
-        appendContent: z.string().optional().describe("Markdown appended after a blank line"),
+        appendContent: z.string().optional().describe("Source appended after a blank line. For full HTML documents, use content to edit markup inside the document."),
         tags: z.array(z.string()).optional(),
         isPinned: z.boolean().optional(),
         newSlug: z.string().optional(),

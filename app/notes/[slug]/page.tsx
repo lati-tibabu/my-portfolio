@@ -1,5 +1,5 @@
 import Link from "next/link";
-import BlogContent from "../../components/BlogContent";
+import NoteContent from "../../components/NoteContent";
 import NoteActions from "../../components/NoteActions";
 import { loadNoteBySlug, readingMinutes } from "../../lib/notes";
 
@@ -57,7 +57,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
         </header>
         <div className="px-6 pb-24 pt-10 md:pt-12">
           <div className="mx-auto max-w-[820px]">
-            <BlogContent content={note.content} format="md" articleTitle={note.title} />
+            <NoteContent content={note.content} title={note.title} />
           </div>
         </div>
       </article>
