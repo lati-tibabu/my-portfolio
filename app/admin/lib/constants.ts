@@ -30,6 +30,7 @@ export const adminNavItems: Array<{
   { tab: "certifications", label: "Certifications", description: "Credentials" },
   { tab: "stats", label: "Stats", description: "Home page cards" },
   { tab: "users", label: "Users", description: "Admin accounts" },
+  { tab: "notes", label: "Notes", description: "Private markdown" },
   { tab: "resume", label: "Resume", description: "Publish a CV PDF" },
   { tab: "mcp", label: "MCP / Agents", description: "Connect AI tools" },
 ];

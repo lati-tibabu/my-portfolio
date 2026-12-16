@@ -18,6 +18,7 @@ import {
   FiChevronDown,
   FiTerminal,
   FiFileText,
+  FiBookOpen,
 } from "react-icons/fi";
 import { adminNavItems, isTabAllowedForRole } from "../lib/constants";
 import type { AdminRole } from "../lib/constants";
@@ -35,6 +36,7 @@ const icons = {
   users: FiUsers,
   mcp: FiTerminal,
   resume: FiFileText,
+  notes: FiBookOpen,
 };
 
 type AdminSidebarProps = {

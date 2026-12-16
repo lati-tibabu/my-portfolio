@@ -1,0 +1,79 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import BlogContent from "../../components/BlogContent";
+import NoteDownloads from "../../components/NoteDownloads";
+import { getServiceRoleClient } from "../../admin/lib/server";
+import { NOTE_COLUMNS, noteFromRow, noteShareUrl, readingMinutes } from "../../lib/notesShared";
+
+export const dynamic = "force-dynamic";
+
+type PageProps = { params: Promise<{ token: string }> };
+
+async function loadShared(token: string) {
+  if (!/^[a-f0-9]{16,64}$/i.test(token)) notFound();
+  const { data, error } = await getServiceRoleClient()
+    .from("notes")
+    .select(NOTE_COLUMNS)
+    .eq("share_token", token)
+    .maybeSingle();
+  if (error || !data) notFound();
+  return noteFromRow(data);
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { token } = await params;
+  const note = await loadShared(token);
+  return {
+    title: `${note.title} — Lati Tibabu`,
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function SharedNotePage({ params }: PageProps) {
+  const { token } = await params;
+  const note = await loadShared(token);
+  const updated = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric" }).format(
+    new Date(note.updatedAt),
+  );
+
+  return (
+    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+      <article>
+        <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
+          <div className="mx-auto max-w-[820px]">
+            <div className="portfolio-eyebrow flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
+              <span>Shared note</span>
+              <span>Updated {updated}</span>
+              <span>{readingMinutes(note.content)} min read</span>
+            </div>
+            <h1 className="portfolio-title mt-4 font-heading text-[36px] leading-[1.1] tracking-[-0.04em] text-[var(--color-on-surface)] sm:text-[48px]">
+              {note.title}
+            </h1>
+            {note.tags.length > 0 ? (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {note.tags.map((tag) => (
+                  <span key={tag} className="tag-chip">{tag}</span>
+                ))}
+              </div>
+            ) : null}
+            <div className="mt-6 flex flex-wrap gap-2">
+              <NoteDownloads
+                title={note.title}
+                slug={note.slug}
+                content={note.content}
+                tags={note.tags}
+                updatedAt={note.updatedAt}
+                url={noteShareUrl(token)}
+              />
+            </div>
+          </div>
+        </header>
+        <div className="px-6 pb-24">
+          <div className="mx-auto max-w-[820px]">
+            <BlogContent content={note.content} format="md" articleTitle={note.title} />
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}

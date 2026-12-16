@@ -1963,5 +1963,215 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     }),
   );
 
+  // ---- Private notes (admin-only markdown; never published) ----
+  const NOTE_COLUMNS = "id,slug,title,content,tags,is_pinned,share_token,created_at,updated_at";
+  const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
+  const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
+  const resolveNote = async (client: SupabaseClient, id?: string, slug?: string) => {
+    if (!id && !slug) throw new Error("Provide either id or slug.");
+    let query = client.from("notes").select(NOTE_COLUMNS).limit(1);
+    query = id ? query.eq("id", id) : query.eq("slug", slug as string);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data?.length) throw new Error(`Note not found (${id ?? slug}).`);
+    return data[0] as Record<string, unknown> & { id: string; slug: string; content: string };
+  };
+
+  server.registerTool(
+    "list_notes",
+    {
+      title: "List notes",
+      description:
+        "List private markdown notes (pinned first, then most recently updated). Optionally search title/content or filter by tag. Content is omitted; use get_note for the body.",
+      inputSchema: {
+        query: z.string().optional().describe("Case-insensitive text to find in title or content"),
+        tag: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional().default(25),
+        offset: z.number().int().min(0).optional().default(0),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, tag, limit, offset }) => {
+      try {
+        const client = getServiceClient();
+        let request = client
+          .from("notes")
+          .select("id,slug,title,tags,is_pinned,share_token,created_at,updated_at", { count: "exact" })
+          .order("is_pinned", { ascending: false })
+          .order("updated_at", { ascending: false })
+          .range(offset, offset + limit - 1);
+        const cleaned = (query ?? "").replace(/[%,()*\\]/g, " ").trim();
+        if (cleaned) request = request.or(`title.ilike.%${cleaned}%,content.ilike.%${cleaned}%`);
+        if (tag) request = request.contains("tags", [tag]);
+        const { data, count, error } = await request;
+        if (error) throw error;
+        return jsonResult({
+          total: count ?? 0,
+          count: data?.length ?? 0,
+          notes: (data ?? []).map((row) => ({ ...row, url: noteUrl(row.slug), shareUrl: shareUrlOf(row.share_token) })),
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_note",
+    {
+      title: "Get note",
+      description: "Fetch one private note, including its full markdown content, by slug or id.",
+      inputSchema: { slug: z.string().optional(), id: z.string().uuid().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug, id }) => {
+      try {
+        const note = await resolveNote(getServiceClient(), id, slug);
+        return jsonResult({ ...note, url: noteUrl(note.slug), shareUrl: shareUrlOf(note.share_token) });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_note",
+    {
+      title: "Create note",
+      description:
+        "Create a private markdown note. Supports GitHub-flavoured markdown, code blocks, tables and ```mermaid diagrams. Notes are never published on the public site.",
+      inputSchema: {
+        title: z.string().min(1),
+        content: z.string().describe("Markdown body"),
+        tags: z.array(z.string()).optional().default([]),
+        isPinned: z.boolean().optional().default(false),
+        slug: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const slug = await ensureUniqueSlug(client, "notes", args.slug || args.title);
+        const { data, error } = await client
+          .from("notes")
+          .insert({
+            slug,
+            title: args.title.trim(),
+            content: args.content,
+            tags: args.tags,
+            is_pinned: args.isPinned,
+          })
+          .select(NOTE_COLUMNS)
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Note created.", url: noteUrl(data.slug), note: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_note",
+    {
+      title: "Update note",
+      description:
+        "Update a private note by slug or id. Only provided fields change. Use content to replace the body, or appendContent to add to the end without resending it.",
+      inputSchema: {
+        slug: z.string().optional(),
+        id: z.string().uuid().optional(),
+        title: z.string().min(1).optional(),
+        content: z.string().optional(),
+        appendContent: z.string().optional().describe("Markdown appended after a blank line"),
+        tags: z.array(z.string()).optional(),
+        isPinned: z.boolean().optional(),
+        newSlug: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveNote(client, args.id, args.slug);
+        const patch: Record<string, unknown> = {};
+        if (args.title !== undefined) patch.title = args.title.trim();
+        if (args.tags !== undefined) patch.tags = args.tags;
+        if (args.isPinned !== undefined) patch.is_pinned = args.isPinned;
+        if (args.content !== undefined) patch.content = args.content;
+        if (args.appendContent) {
+          const base = (patch.content as string | undefined) ?? existing.content ?? "";
+          patch.content = `${base.replace(/\s+$/, "")}\n\n${args.appendContent}`;
+        }
+        if (args.newSlug) {
+          patch.slug = await ensureUniqueSlug(client, "notes", args.newSlug, existing.id);
+        }
+        if (!Object.keys(patch).length) throw new Error("Nothing to update.");
+        const { data, error } = await client
+          .from("notes")
+          .update(patch)
+          .eq("id", existing.id)
+          .select(NOTE_COLUMNS)
+          .single();
+        if (error) throw error;
+        return jsonResult({ message: "Note updated.", url: noteUrl(data.slug), note: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_note_sharing",
+    {
+      title: "Share or unshare note",
+      description:
+        "Turn the public read-only share link for a note on or off. Enabling returns an unguessable public URL (anyone with the link can read it); disabling revokes the link. Notes are private by default — only enable when the user asks to share.",
+      inputSchema: {
+        slug: z.string().optional(),
+        id: z.string().uuid().optional(),
+        enabled: z.boolean(),
+        regenerate: z.boolean().optional().default(false).describe("Issue a new link, invalidating the old one"),
+      },
+    },
+    async ({ slug, id, enabled, regenerate }) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveNote(client, id, slug);
+        let token: string | null = null;
+        if (enabled) {
+          token = (!regenerate && (existing.share_token as string | null)) || randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 8);
+        }
+        const { error } = await client.from("notes").update({ share_token: token }).eq("id", existing.id);
+        if (error) throw error;
+        return jsonResult({
+          message: enabled ? "Note is now shared publicly." : "Sharing disabled; the link no longer works.",
+          shareUrl: shareUrlOf(token),
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_note",
+    {
+      title: "Delete note",
+      description: "Permanently delete a private note by slug or id. This cannot be undone.",
+      inputSchema: { slug: z.string().optional(), id: z.string().uuid().optional() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ slug, id }) => {
+      try {
+        const client = getServiceClient();
+        const existing = await resolveNote(client, id, slug);
+        const { error } = await client.from("notes").delete().eq("id", existing.id);
+        if (error) throw error;
+        return jsonResult({ message: "Note deleted.", id: existing.id, slug: existing.slug });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
   return server;
 }

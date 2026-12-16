@@ -1,0 +1,224 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { supabaseBrowser } from "../lib/supabase/browser";
+import { NOTE_COLUMNS, noteFromRow, noteSlugify, type Note } from "../lib/notesShared";
+import BlogContent from "./BlogContent";
+
+type NoteEditorProps = {
+  note?: Note;
+  /** Called after a successful save/delete instead of navigating (admin tab). */
+  onSaved?: (note: Note) => void;
+  onCancel?: () => void;
+};
+
+const STARTER = "# Title\n\nWrite your note in Markdown.\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
+
+const ensureUniqueSlug = async (base: string, excludeId?: string) => {
+  const clean = noteSlugify(base);
+  let candidate = clean;
+  let counter = 1;
+  for (;;) {
+    let query = supabaseBrowser.from("notes").select("id").eq("slug", candidate).limit(1);
+    if (excludeId) query = query.neq("id", excludeId);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data?.length) return candidate;
+    counter += 1;
+    candidate = `${clean}-${counter}`;
+  }
+};
+
+export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps) {
+  const router = useRouter();
+  const [title, setTitle] = useState(note?.title ?? "");
+  const [content, setContent] = useState(note?.content ?? STARTER);
+  const [tagsText, setTagsText] = useState(note?.tags.join(", ") ?? "");
+  const [isPinned, setIsPinned] = useState(note?.isPinned ?? false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"write" | "preview">("write");
+  const [debouncedContent, setDebouncedContent] = useState(content);
+  const saveRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedContent(content), 250);
+    return () => window.clearTimeout(timer);
+  }, [content]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const save = useCallback(async () => {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setError("Give the note a title.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
+      const payload = { title: cleanTitle, content, tags, is_pinned: isPinned };
+      const columns = NOTE_COLUMNS;
+      const result = note
+        ? await supabaseBrowser.from("notes").update(payload).eq("id", note.id).select(columns).single()
+        : await supabaseBrowser
+            .from("notes")
+            .insert({ ...payload, slug: await ensureUniqueSlug(cleanTitle) })
+            .select(columns)
+            .single();
+      if (result.error) throw result.error;
+      const row = result.data;
+      const saved = noteFromRow(row);
+      setDirty(false);
+      if (onSaved) onSaved(saved);
+      else {
+        router.push(`/notes/${saved.slug}`);
+        router.refresh();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the note.");
+    } finally {
+      setSaving(false);
+    }
+  }, [title, content, tagsText, isPinned, note, onSaved, router]);
+
+  saveRef.current = () => void save();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const preview = useMemo(
+    () => (
+      <BlogContent
+        content={debouncedContent}
+        format="md"
+        variant="default"
+        showToc={false}
+        articleTitle={title}
+      />
+    ),
+    [debouncedContent, title],
+  );
+
+  const field =
+    "w-full rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-4 py-3 text-sm outline-none focus:border-[var(--color-electric-blue)] focus:ring-2 focus:ring-[var(--color-electric-blue)]/20";
+  const touch = <T,>(setter: (value: T) => void) => (value: T) => {
+    setter(value);
+    setDirty(true);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+        <input
+          aria-label="Title"
+          placeholder="Note title"
+          className={`${field} font-heading text-lg`}
+          value={title}
+          onChange={(event) => touch(setTitle)(event.target.value)}
+        />
+        <input
+          aria-label="Tags"
+          placeholder="tags, comma separated"
+          className={field}
+          value={tagsText}
+          onChange={(event) => touch(setTagsText)(event.target.value)}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 lg:hidden">
+        <div className="inline-flex rounded-full border border-[var(--color-surface-border)] p-1 text-xs font-semibold">
+          {(["write", "preview"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setMobileTab(tab)}
+              className={`rounded-full px-4 py-1.5 capitalize ${
+                mobileTab === tab ? "bg-[var(--color-electric-blue)] text-[var(--color-on-primary)]" : ""
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <textarea
+          aria-label="Markdown content"
+          spellCheck
+          className={`${field} min-h-[60vh] resize-y font-mono leading-relaxed ${
+            mobileTab === "preview" ? "hidden lg:block" : ""
+          }`}
+          value={content}
+          onChange={(event) => touch(setContent)(event.target.value)}
+        />
+        <div
+          className={`min-w-0 overflow-auto rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-5 lg:max-h-[75vh] ${
+            mobileTab === "write" ? "hidden lg:block" : ""
+          }`}
+        >
+          {debouncedContent.trim() ? preview : (
+            <p className="text-sm text-[var(--color-on-surface-variant)]">Preview appears here.</p>
+          )}
+        </div>
+      </div>
+
+      {error ? <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p> : null}
+
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-3 shadow-lg">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving}
+          className="rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"
+        >
+          {saving ? "Saving…" : note ? "Save changes" : "Create note"}
+        </button>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm">
+            Cancel
+          </button>
+        ) : (
+          <Link
+            href={note ? `/notes/${note.slug}` : "/notes"}
+            className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"
+          >
+            Cancel
+          </Link>
+        )}
+        <label className="ml-auto flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[var(--color-electric-blue)]"
+            checked={isPinned}
+            onChange={(event) => touch(setIsPinned)(event.target.checked)}
+          />
+          Pin to top
+        </label>
+        <span className="hidden text-xs text-[var(--color-on-surface-variant)] sm:inline">
+          {dirty ? "Unsaved changes · " : ""}Ctrl/⌘+S to save
+        </span>
+      </div>
+    </div>
+  );
+}

@@ -1766,3 +1766,11 @@ html, body { overflow-x: clip; }
     padding: 12px;
   }
 }
+
+/* Mermaid diagrams (blog + notes) */
+.blog-prose .md-mermaid { margin: 1.75rem 0; padding: 1rem; overflow-x: auto; border: 1px solid var(--color-surface-border); border-radius: 12px; background: var(--color-surface-container-lowest); text-align: center; }
+.blog-prose .md-mermaid svg { max-width: 100%; height: auto; margin: 0 auto; }
+.blog-prose .md-mermaid[data-mermaid-state="pending"] .md-mermaid-source { opacity: .45; }
+.blog-prose .md-mermaid-source { margin: 0; text-align: left; white-space: pre; font-family: var(--font-mono), monospace; font-size: .8rem; }
+.blog-prose .md-mermaid[data-mermaid-state="error"] { border-color: var(--color-error); }
+.blog-prose .md-mermaid[data-mermaid-state="error"]::after { content: "Diagram error: " attr(data-mermaid-error); display: block; margin-top: .5rem; text-align: left; color: var(--color-error); font-size: .75rem; }

@@ -146,6 +146,10 @@ export function renderRichMarkdown(
   renderer.code = function ({ text, lang }: Tokens.Code) {
     const rawLang = (lang ?? "").trim().split(/\s+/)[0] ?? "";
     const normalizedLang = rawLang.toLowerCase();
+    if (normalizedLang === "mermaid") {
+      // Rendered client-side by BlogContent; the source stays readable as a fallback.
+      return `<figure class="md-mermaid" data-mermaid-state="pending"><pre class="md-mermaid-source">${escapeHtml(text)}</pre></figure>\n`;
+    }
     let highlighted = "";
     let resolvedLang = normalizedLang;
 

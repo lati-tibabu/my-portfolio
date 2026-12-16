@@ -136,6 +136,47 @@ export default function BlogContent({
   }, [format, renderedMarkdown]);
 
   useEffect(() => {
+    const container = proseRef.current;
+    if (!container || format !== "md") return;
+    const blocks = Array.from(
+      container.querySelectorAll<HTMLElement>('.md-mermaid[data-mermaid-state="pending"]'),
+    );
+    if (!blocks.length) return;
+
+    let cancelled = false;
+    const render = async () => {
+      const { default: mermaid } = await import("mermaid");
+      if (cancelled) return;
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: dark ? "dark" : "neutral",
+        fontFamily: "inherit",
+      });
+      for (const block of blocks) {
+        const source = block.querySelector("pre")?.textContent ?? "";
+        const id = `mermaid-${Math.random().toString(36).slice(2)}`;
+        try {
+          const { svg } = await mermaid.render(id, source);
+          if (cancelled) return;
+          block.innerHTML = svg;
+          block.dataset.mermaidState = "done";
+        } catch (error) {
+          document.getElementById(`d${id}`)?.remove();
+          block.dataset.mermaidState = "error";
+          const message = error instanceof Error ? error.message : "Invalid diagram";
+          block.setAttribute("data-mermaid-error", message.split("\n")[0]);
+        }
+      }
+    };
+    void render();
+    return () => {
+      cancelled = true;
+    };
+  }, [format, renderedMarkdown]);
+
+  useEffect(() => {
     if (!lightbox) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {

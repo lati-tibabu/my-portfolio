@@ -32,6 +32,7 @@ import StatsPanel from "./components/StatsPanel";
 import UsersPanel from "./components/UsersPanel";
 import ResumePanel from "./components/ResumePanel";
 import McpPanel from "./components/McpPanel";
+import NotesPanel from "./components/NotesPanel";
 
 export default function AdminConsole() {
   const auth = useAdminAuth();
@@ -288,6 +289,9 @@ export default function AdminConsole() {
         )}
 
         {activeTab === "resume" && auth.adminRole === "admin" && <ResumePanel />}
+        {activeTab === "notes" && auth.adminRole === "admin" && (
+          <NotesPanel setMessage={setMessage} />
+        )}
         {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
 
         {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole) && (

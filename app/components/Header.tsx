@@ -14,6 +14,7 @@ export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +50,11 @@ export default function Header() {
     { name: "Writing", href: "/blog" },
   ];
   const visibleNavLinks = adminEmail
-    ? [...navLinks, { name: "Admin", href: "/admin" }]
+    ? [
+        ...navLinks,
+        ...(isAdmin ? [{ name: "Notes", href: "/notes" }] : []),
+        { name: "Admin", href: "/admin" },
+      ]
     : navLinks;
 
   useEffect(() => {
@@ -59,6 +64,19 @@ export default function Header() {
       const { data } = await supabaseBrowser.auth.getSession();
       if (!mounted) return;
       setAdminEmail(data.session?.user?.email ?? null);
+      void checkAdmin(data.session?.user?.id);
+    };
+    const checkAdmin = async (userId?: string) => {
+      if (!userId) {
+        if (mounted) setIsAdmin(false);
+        return;
+      }
+      const { data: profile } = await supabaseBrowser
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+      if (mounted) setIsAdmin(profile?.role === "admin");
     };
     hydrate();
 
@@ -72,6 +90,10 @@ export default function Header() {
       data: { subscription },
     } = supabaseBrowser.auth.onAuthStateChange((_event, session) => {
       setAdminEmail(session?.user?.email ?? null);
+      if (!session?.user) setIsAdmin(false);
+      else if (_event === "SIGNED_IN" || _event === "INITIAL_SESSION") {
+        void checkAdmin(session.user.id);
+      }
     });
     return () => {
       mounted = false;
