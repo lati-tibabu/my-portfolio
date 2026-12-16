@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FiDownload, FiFileText } from "react-icons/fi";
 import { exportBlogPostToPdf } from "../lib/blogPdf";
+import { IconButton } from "./IconAction";
 import { readingMinutes } from "../lib/notesShared";
 
 type NoteDownloadsProps = {
@@ -13,9 +14,6 @@ type NoteDownloadsProps = {
   updatedAt: string;
   url?: string;
 };
-
-const btn =
-  "inline-flex items-center gap-2 rounded-full border border-[var(--color-surface-border)] px-4 py-2 text-sm font-medium transition hover:bg-[var(--color-surface-container-low)] disabled:opacity-60";
 
 export default function NoteDownloads({ title, slug, content, tags, updatedAt, url }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
@@ -63,16 +61,16 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
     }
   };
 
+  const pdfLabel = pdfState === "busy" ? "Exporting PDF…" : pdfState === "error" ? "PDF failed — retry" : "Download PDF";
+
   return (
     <>
-      <button type="button" onClick={downloadMarkdown} className={btn}>
+      <IconButton label="Download .md" onClick={downloadMarkdown}>
         <FiDownload aria-hidden />
-        Download .md
-      </button>
-      <button type="button" onClick={() => void downloadPdf()} disabled={pdfState === "busy"} className={btn}>
+      </IconButton>
+      <IconButton label={pdfLabel} onClick={() => void downloadPdf()} disabled={pdfState === "busy"}>
         <FiFileText aria-hidden />
-        {pdfState === "busy" ? "Exporting…" : pdfState === "error" ? "Retry PDF" : "Download PDF"}
-      </button>
+      </IconButton>
     </>
   );
 }

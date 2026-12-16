@@ -55,7 +55,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
             ) : null}
           </div>
         </header>
-        <div className="px-6 pb-24">
+        <div className="px-6 pb-24 pt-10 md:pt-12">
           <div className="mx-auto max-w-[820px]">
             <BlogContent content={note.content} format="md" articleTitle={note.title} />
           </div>

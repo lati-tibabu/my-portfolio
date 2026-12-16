@@ -63,7 +63,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <section className="px-6 pb-20">
+      <section className="px-6 pb-20 pt-8 md:pt-10">
         <div className="mx-auto max-w-[860px]">
           <form action="/notes" className="mb-6 flex gap-2">
             <input

@@ -144,39 +144,48 @@ export default function BlogContent({
     if (!blocks.length) return;
 
     let cancelled = false;
-    const render = async () => {
-      let mermaid: typeof import("mermaid").default;
-      try {
-        mermaid = (await import("mermaid")).default;
-      } catch {
-        for (const block of blocks) {
-          block.dataset.mermaidState = "error";
-          block.setAttribute("data-mermaid-error", "Could not load the diagram engine. Hard-refresh the page.");
-        }
-        return;
-      }
-      if (cancelled) return;
-      const dark = document.documentElement.getAttribute("data-theme") === "dark";
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: dark ? "dark" : "neutral",
-        fontFamily: "inherit",
-      });
+    const fail = (message: string) => {
       for (const block of blocks) {
-        const source = block.querySelector("pre")?.textContent ?? "";
-        const id = `mermaid-${Math.random().toString(36).slice(2)}`;
-        try {
-          const { svg } = await mermaid.render(id, source);
-          if (cancelled) return;
-          block.innerHTML = svg;
-          block.dataset.mermaidState = "done";
-        } catch (error) {
-          document.getElementById(`d${id}`)?.remove();
+        if (block.dataset.mermaidState === "pending") {
           block.dataset.mermaidState = "error";
-          const message = error instanceof Error ? error.message : "Invalid diagram";
-          block.setAttribute("data-mermaid-error", message.split("\n")[0]);
+          block.setAttribute("data-mermaid-error", message);
         }
+      }
+    };
+    const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
+      Promise.race([
+        promise,
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Timed out")), ms)),
+      ]);
+    const render = async () => {
+      try {
+        const { default: mermaid } = await withTimeout(import("mermaid"), 20000);
+        if (cancelled) return;
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: dark ? "dark" : "neutral",
+          fontFamily: "inherit",
+        });
+        for (const block of blocks) {
+          const source = block.querySelector("pre")?.textContent ?? "";
+          const id = `mermaid-${Math.random().toString(36).slice(2)}`;
+          try {
+            const { svg } = await withTimeout(mermaid.render(id, source), 20000);
+            if (cancelled) return;
+            block.innerHTML = svg;
+            block.dataset.mermaidState = "done";
+          } catch (error) {
+            document.getElementById(`d${id}`)?.remove();
+            block.dataset.mermaidState = "error";
+            const message = error instanceof Error ? error.message : "Invalid diagram";
+            block.setAttribute("data-mermaid-error", message.split("\n")[0]);
+          }
+        }
+      } catch (error) {
+        console.error("Mermaid failed to load", error);
+        if (!cancelled) fail(error instanceof Error ? error.message : "Could not load the diagram engine");
       }
     };
     void render();

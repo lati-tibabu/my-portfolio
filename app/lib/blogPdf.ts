@@ -1,3 +1,4 @@
+import { renderMermaidToPng } from "./mermaidImage";
 import hljs from "highlight.js";
 import { marked, type Token, type Tokens } from "marked";
 
@@ -464,6 +465,16 @@ export async function exportBlogPostToPdf(
     }),
   );
 
+  // Render mermaid diagrams to images so they appear in the PDF as diagrams.
+  const diagramMap = new Map<Tokens.Code, loadedImage>();
+  for (const tok of tokens) {
+    if (tok.type !== "code") continue;
+    const codeTok = tok as Tokens.Code;
+    if ((codeTok.lang ?? "").trim().split(/\s+/)[0]?.toLowerCase() !== "mermaid") continue;
+    const png = await renderMermaidToPng(codeTok.text);
+    if (png) diagramMap.set(codeTok, { ...png, format: "PNG" });
+  }
+
   // ---------------------------------------------------------------------------
   // 1. Clean editorial header (Page 1) - no dark block, type does the work
   // ---------------------------------------------------------------------------
@@ -553,9 +564,8 @@ export async function exportBlogPostToPdf(
     }
   };
 
-  const drawFramedImage = (img: loadedImage, caption?: string) => {
+  const drawFramedImage = (img: loadedImage, caption?: string, maxH = 240) => {
     const maxW = CONTENT_WIDTH;
-    const maxH = 240;
     const scale = Math.min(maxW / img.width, maxH / img.height, 1);
     const drawW = img.width * scale;
     const drawH = img.height * scale;
@@ -978,6 +988,12 @@ export async function exportBlogPostToPdf(
 
         case "code": {
           const codeTok = token as Tokens.Code;
+          const diagram = diagramMap.get(codeTok);
+          if (diagram) {
+            drawFramedImage(diagram, undefined, PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM - 24);
+            y += 8;
+            break;
+          }
           const rawLang = (codeTok.lang ?? "").trim().split(/\s+/)[0]?.toLowerCase() ?? "";
           let resolvedLang = rawLang;
           let highlightedHtml = "";
