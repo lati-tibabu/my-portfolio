@@ -1766,3 +1766,67 @@ html, body { overflow-x: clip; }
     padding: 12px;
   }
 }
+
+
+/* Mobile admin form sizing: constrain every nested grid item and field wrapper. */
+.admin-workspace,
+.admin-workspace > *,
+.admin-workspace .space-y-4,
+.admin-workspace .studio-form-section,
+.admin-workspace .studio-form-section > *,
+.admin-workspace .studio-form-section .grid,
+.admin-workspace .studio-form-section .grid > *,
+.admin-workspace .studio-form-section .space-y-2,
+.admin-workspace .studio-form-section label,
+.admin-workspace .studio-form-section [contenteditable="true"],
+.admin-workspace .studio-form-section .studio-editor {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.admin-workspace .studio-form-section .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-workspace .studio-form-section :is(input, textarea, select, [contenteditable="true"]) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.admin-workspace .studio-form-section :is(input, textarea) {
+  overflow-wrap: anywhere;
+}
+.admin-workspace .studio-editor {
+  width: 100%;
+  min-height: 16rem;
+  padding: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.admin-workspace .studio-form-section :is(p, span, a, code) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.admin-workspace .studio-form-section {
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .admin-workspace .studio-form-section .grid:has(> .sm\\:col-span-2) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .admin-workspace {
+    overflow-x: clip;
+  }
+  .admin-workspace .studio-form-section {
+    padding: 14px;
+  }
+  .admin-workspace .studio-form-section :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .admin-workspace .studio-editor {
+    padding: 12px;
+  }
+}
