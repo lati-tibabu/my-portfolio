@@ -32,6 +32,10 @@ export default function BlogContent({
     return renderRichMarkdown(content, { stripTitle: articleTitle });
   }, [content, format, articleTitle]);
 
+  const markdownHtml = renderedMarkdown?.html;
+  // Preserve the DOM that Mermaid and the other Markdown enhancements update.
+  const proseHtml = useMemo(() => ({ __html: markdownHtml ?? "" }), [markdownHtml]);
+
   const headingCount = renderedMarkdown?.headings.length ?? 0;
   const [tocOpen, setTocOpen] = useState(() => headingCount <= 6);
   const [activeHeadingId, setActiveHeadingId] = useState<string>("");
@@ -178,6 +182,7 @@ export default function BlogContent({
             block.dataset.mermaidState = "done";
           } catch (error) {
             document.getElementById(`d${id}`)?.remove();
+            if (cancelled) return;
             block.dataset.mermaidState = "error";
             const message = error instanceof Error ? error.message : "Invalid diagram";
             block.setAttribute("data-mermaid-error", message.split("\n")[0]);
@@ -192,7 +197,7 @@ export default function BlogContent({
     return () => {
       cancelled = true;
     };
-  }, [format, renderedMarkdown]);
+  }, [format, proseHtml]);
 
   useEffect(() => {
     if (!lightbox) return;
@@ -209,7 +214,7 @@ export default function BlogContent({
     return <RichHtml html={content} variant={variant} />;
   }
 
-  const { html, headings } = renderedMarkdown;
+  const { headings } = renderedMarkdown;
   const displayToc = showToc && variant === "article" && headings.length >= 2;
 
   return (
@@ -267,7 +272,7 @@ export default function BlogContent({
       <div
         ref={proseRef}
         className={`blog-prose ${variant === "article" ? "blog-prose-article" : ""}`}
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={proseHtml}
       />
 
       {lightbox && (
