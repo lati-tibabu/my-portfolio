@@ -24,7 +24,7 @@ export default function FormField({
 }: FormFieldProps) {
   const id = useId();
   return (
-    <div className={`${labelClass} min-w-0 max-w-full ${className}`}>
+    <div className={`${labelClass} ${className}`}>
       <label htmlFor={id} className="block">
         {label}
       </label>
