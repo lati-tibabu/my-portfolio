@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderRichMarkdown } from "../lib/markdown";
+import { addMermaidViewport } from "../lib/mermaidViewport";
 import RichHtml from "./RichHtml";
 
 type BlogContentProps = {
@@ -179,6 +180,7 @@ export default function BlogContent({
             const { svg } = await withTimeout(mermaid.render(id, source), 20000);
             if (cancelled) return;
             block.innerHTML = svg;
+            addMermaidViewport(block);
             block.dataset.mermaidState = "done";
           } catch (error) {
             document.getElementById(`d${id}`)?.remove();

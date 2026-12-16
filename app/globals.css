@@ -1466,8 +1466,14 @@ html, body { overflow-x: clip; }
 }
 
 .portfolio-ui-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
   min-height: 44px;
-  padding-inline: 12px;
+  padding-inline: 0;
+  font-size: 1.05rem;
   border: 1px solid var(--color-surface-border);
   border-radius: 999px;
   color: var(--color-on-surface);
@@ -1483,16 +1489,26 @@ html, body { overflow-x: clip; }
 }
 
 .portfolio-ui-toggle[aria-busy="true"] { opacity: .6; }
+.portfolio-ui-to-classic,
+.portfolio-ui-to-current { display: inline-flex; align-items: center; }
 .portfolio-ui-to-current,
 [data-portfolio-ui="classic"] .portfolio-ui-to-classic { display: none; }
-[data-portfolio-ui="classic"] .portfolio-ui-to-current { display: inline; }
+[data-portfolio-ui="classic"] .portfolio-ui-to-current { display: inline-flex; }
+.portfolio-ui-tip {
+  position: absolute; top: 100%; right: 0; margin-top: 8px; z-index: 30;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+  background: var(--color-on-surface); color: var(--color-surface);
+  font-size: 11px; font-weight: 500; opacity: 0; transition: opacity .15s;
+}
+.portfolio-ui-toggle:hover .portfolio-ui-tip,
+.portfolio-ui-toggle:focus-visible .portfolio-ui-tip { opacity: 1; }
 
 @media (max-width: 639px) {
   .site-header .public-header-row { gap: 8px; padding-inline: 12px; }
   .public-header-row .font-logo { font-size: clamp(1rem, 5vw, 1.5rem); }
   .public-header-row .header-actions { gap: 6px; }
   .public-header-row .header-actions > button { width: 40px; padding-inline: 0; justify-content: center; }
-  .portfolio-ui-toggle { padding-inline: 9px; }
+  .portfolio-ui-toggle { width: 40px; }
 }
 
 @media (max-width: 360px) {
@@ -1768,9 +1784,32 @@ html, body { overflow-x: clip; }
 }
 
 /* Mermaid diagrams (blog + notes) */
-.blog-prose .md-mermaid { margin: 1.75rem 0; padding: 1rem; overflow-x: auto; border: 1px solid var(--color-surface-border); border-radius: 12px; background: var(--color-surface-container-lowest); text-align: center; }
-.blog-prose .md-mermaid svg { max-width: 100%; height: auto; margin: 0 auto; }
+.blog-prose .md-mermaid { margin: 1.75rem 0; min-width: 0; }
+.blog-prose .md-mermaid-viewport { overflow: hidden; }
+.blog-prose .md-mermaid > svg,
+.blog-prose .md-mermaid-viewport > svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.blog-prose .md-mermaid-viewport[data-zoomed] { cursor: grab; touch-action: none; user-select: none; }
+.blog-prose .md-mermaid-viewport[data-dragging] { cursor: grabbing; }
+.blog-prose .md-mermaid-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+.blog-prose .md-mermaid-controls button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-surface-container-low);
+  color: var(--color-on-surface);
+  font: 600 0.875rem/1 var(--font-body), sans-serif;
+  cursor: pointer;
+}
+.blog-prose .md-mermaid-controls button:not([aria-disabled="true"]):hover { background: var(--color-surface-container-high); }
+.blog-prose .md-mermaid-controls button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.blog-prose .md-mermaid-controls button:focus-visible,
+.blog-prose .md-mermaid-viewport:focus-visible { outline: 2px solid var(--color-electric-blue); outline-offset: 2px; }
 .blog-prose .md-mermaid[data-mermaid-state="pending"] .md-mermaid-source { opacity: .45; }
-.blog-prose .md-mermaid-source { margin: 0; text-align: left; white-space: pre; font-family: var(--font-mono), monospace; font-size: .8rem; }
-.blog-prose .md-mermaid[data-mermaid-state="error"] { border-color: var(--color-error); }
+.blog-prose .md-mermaid-source { margin: 0; overflow-x: auto; text-align: left; white-space: pre; font-family: var(--font-mono), monospace; font-size: .8rem; }
 .blog-prose .md-mermaid[data-mermaid-state="error"]::after { content: "Diagram error: " attr(data-mermaid-error); display: block; margin-top: .5rem; text-align: left; color: var(--color-error); font-size: .75rem; }
