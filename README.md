@@ -77,7 +77,7 @@ The dashboard sends bytes directly to Supabase using a scoped upload URL. This s
 
 ### MCP tools
 
-Use the existing authenticated `/api/mcp` connection. ChatGPT passes the attachment through `openai/fileParams`. Its temporary URL is fetched server-side with a size limit and redirects disabled. Set `MCP_RESUME_FILE_HOSTS` only if a trusted integration uses an attachment host outside `*.oaiusercontent.com`. The variable accepts a comma-separated list of exact hostnames.
+Use the existing authenticated `/api/mcp` connection. `upload_resume` accepts exactly one source: `file` (an agent file attachment; ChatGPT passes it via `openai/fileParams`), `sourceUrl` (any public https PDF link), or `contentBase64` (with `filename`). URLs are fetched server-side with a 10 MB limit and redirects disabled; hosts that resolve to private, loopback or link-local addresses are refused. `*.oaiusercontent.com` and hosts listed in `MCP_RESUME_FILE_HOSTS` (comma-separated, exact or `*.example.com`) skip the DNS check.
 
 | Tool | Input | Result |
 | --- | --- | --- |

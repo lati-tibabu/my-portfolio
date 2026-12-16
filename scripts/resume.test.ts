@@ -122,7 +122,7 @@ test("resume upload, public delivery, replacement, history and restore over MCP"
   const { tools } = await client.listTools();
   const uploadTool = tools.find((tool) => tool.name === "upload_resume");
   assert.deepEqual(uploadTool?._meta?.["openai/fileParams"], ["file"]);
-  assert.deepEqual(uploadTool?.inputSchema.required, ["file"]);
+  assert.equal(uploadTool?.inputSchema.required, undefined);
 
   assert.equal((await getResume()).status, 404);
   assert.equal((await getPdf(new Request("https://portfolio.example/api/resume/file"))).status, 404);
@@ -157,7 +157,9 @@ test("resume upload, public delivery, replacement, history and restore over MCP"
     const oversized = await upload("oversized.pdf");
     assert.equal(oversized.isError, true);
     assert.match(oversized.text, /10 MB/);
-    assert.match((await upload("bad.pdf", "https://127.0.0.1/bad.pdf")).text, /supported download host/);
+    assert.match((await upload("bad.pdf", "https://127.0.0.1/bad.pdf")).text, /not an IP address/);
+    assert.match((await upload("bad.pdf", "http://files.oaiusercontent.com/bad.pdf")).text, /plain https/);
+    assert.match((await upload("bad.pdf", "https://localhost/bad.pdf")).text, /not a public host/);
   });
 
   attachment = () => new Response(new Uint8Array(pdf), { headers: { "Content-Type": RESUME_MIME } });
@@ -208,5 +210,15 @@ test("resume upload, public delivery, replacement, history and restore over MCP"
     assert.equal(objects.has(pendingPath), false);
     assert.deepEqual(await service.finishUpload(userId, pending.id, "dashboard.pdf"), published);
     assert.equal((await (await getResume()).json()).filename, "dashboard.pdf");
+  });
+
+  await t.test("accepts base64 content and rejects ambiguous or incomplete sources", async () => {
+    assert.match((await call("upload_resume", {})).text, /exactly one/);
+    assert.match((await call("upload_resume", { contentBase64: pdf.toString("base64") })).text, /filename is required/);
+    assert.match((await call("upload_resume", { contentBase64: "bm90IGEgcGRm", filename: "bad.pdf" })).text, /PDF signature/);
+    const viaBase64 = JSON.parse((await call("upload_resume", { contentBase64: pdf.toString("base64"), filename: "inline.pdf" })).text);
+    assert.equal(viaBase64.filename, "inline.pdf");
+    assert.equal(viaBase64.active, true);
+    assert.equal((await (await getResume()).json()).filename, "inline.pdf");
   });
 });

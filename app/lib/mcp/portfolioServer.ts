@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { chatGptFileSchema, readChatGptPdf } from "../resume/chatgptFile";
+import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
 
@@ -163,16 +163,27 @@ export function createPortfolioMcpServer({
 
   server.registerTool("upload_resume", {
     title: "Upload resume",
-    description: "Publish a PDF attachment as the current portfolio resume. The previous version is kept.",
+    description:
+      "Publish a PDF as the current portfolio resume (the previous version is kept). Provide exactly one source: `file` (an agent file attachment), `sourceUrl` (a public https link to the PDF), or `contentBase64` (the PDF bytes, base64, up to 10 MB; requires `filename`).",
     inputSchema: {
-      file: chatGptFileSchema,
-      filename: z.string().max(255).optional().describe("Original PDF filename when the attachment omits it."),
+      file: mcpFileSchema.optional(),
+      sourceUrl: z.url().max(8192).optional().describe("Public https URL of the PDF."),
+      contentBase64: z.string().optional().describe("Base64-encoded PDF bytes."),
+      filename: z.string().max(255).optional().describe("PDF filename; required with contentBase64, otherwise used when the source omits it."),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     _meta: { "openai/fileParams": ["file"] },
-  }, async ({ file, filename }) => {
+  }, async ({ file, sourceUrl, contentBase64, filename }) => {
     try {
-      const pdf = await readChatGptPdf(file, filename);
+      const sources = [file, sourceUrl, contentBase64].filter(Boolean).length;
+      if (sources !== 1) throw new Error("Provide exactly one of file, sourceUrl, or contentBase64.");
+      let pdf;
+      if (file) pdf = await readMcpPdf(file, filename);
+      else if (sourceUrl) pdf = await readPdfFromUrl(sourceUrl, { filenameOverride: filename });
+      else {
+        if (!filename) throw new Error("filename is required with contentBase64.");
+        pdf = readPdfFromBase64(contentBase64!, filename);
+      }
       const resume = await createResumeService(getServiceClient()).publish(pdf.filename, pdf.mimeType, pdf.bytes);
       return jsonResult({ ...resume, publicUrl: getSiteUrl() + RESUME_FILE_PATH });
     } catch (error) {

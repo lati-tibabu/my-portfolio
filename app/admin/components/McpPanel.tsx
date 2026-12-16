@@ -58,7 +58,7 @@ const TOOL_GROUPS = [
   {
     group: "Resume",
     items: [
-      { name: "upload_resume", desc: "Publish a PDF attached in ChatGPT" },
+      { name: "upload_resume", desc: "Publish a PDF from an attachment, URL, or base64" },
       { name: "get_current_resume", desc: "Get the published resume and public URL" },
       { name: "list_resume_versions", desc: "List saved resume versions and IDs" },
       { name: "restore_resume_version", desc: "Publish a saved resume version by ID" },
