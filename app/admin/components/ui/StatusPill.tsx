@@ -25,7 +25,7 @@ export default function StatusPill({
 }: StatusPillProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${toneClass[tone]} ${className}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${toneClass[tone]} ${className}`}
     >
       {children}
     </span>

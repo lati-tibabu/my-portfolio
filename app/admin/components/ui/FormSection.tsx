@@ -26,7 +26,7 @@ export default function FormSection({
 
   const body = (
     <div
-      className={`grid gap-4 ${columns === 2 ? "sm:grid-cols-2" : ""} ${
+      className={`grid min-w-0 grid-cols-1 gap-4 ${columns === 2 ? "sm:grid-cols-2" : ""} ${
         collapsible ? "mt-4" : ""
       }`}
     >
@@ -37,7 +37,7 @@ export default function FormSection({
   if (!collapsible) {
     return (
       <section
-        className={`studio-form-section ${className}`}
+        className={`studio-form-section min-w-0 ${className}`}
       >
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="font-heading text-[17px] text-[var(--color-on-surface)]">
@@ -56,7 +56,7 @@ export default function FormSection({
 
   return (
     <section
-      className={`studio-form-section ${className}`}
+      className={`studio-form-section min-w-0 ${className}`}
     >
       <button
         type="button"

@@ -30,14 +30,14 @@ export default function ListCard({
 }: ListCardProps) {
   return (
     <article
-      className={`studio-list-card rounded-xl border p-5 transition-colors ${
+      className={`studio-list-card group rounded-xl border p-4 shadow-sm transition-all sm:p-5 ${
         selected
           ? "border-[var(--color-electric-blue)] bg-[var(--color-electric-blue)]/5"
-          : "border-[var(--color-surface-border)] hover:bg-[var(--color-surface-container-low)]"
+          : "border-[var(--color-surface-border)] hover:shadow-md"
       }`}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 w-full flex-1 items-center gap-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <div className="flex items-center gap-3">
           {selectable ? (
             <input
               type="checkbox"
@@ -49,26 +49,28 @@ export default function ListCard({
             />
           ) : null}
           {thumbnail ? <div className="shrink-0">{thumbnail}</div> : null}
-          <button
-            type="button"
-            onClick={onOpen}
-            disabled={!onOpen}
-            className="min-w-0 flex-1 text-left disabled:cursor-default"
-          >
-            <h3 className="truncate font-semibold text-[var(--color-on-surface)]">
-              {title}
-            </h3>
-            {meta ? (
-              <p className="truncate text-sm text-[var(--color-on-surface-variant)]">
-                {meta}
-              </p>
-            ) : null}
-            {pills ? (
-              <div className="mt-2 flex flex-wrap gap-2">{pills}</div>
-            ) : null}
-          </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>
+        <button
+          type="button"
+          onClick={onOpen}
+          disabled={!onOpen}
+          className="block w-full min-w-0 text-left disabled:cursor-default"
+        >
+          <span className="block truncate text-base font-semibold leading-snug text-[var(--color-on-surface)] group-hover:text-[var(--color-electric-blue)]">
+            {title}
+          </span>
+          {meta ? (
+            <span className="mt-0.5 block truncate font-mono text-xs text-[var(--color-on-surface-variant)]">
+              {meta}
+            </span>
+          ) : null}
+          {pills ? (
+            <span className="mt-2.5 flex flex-wrap items-center gap-1.5">{pills}</span>
+          ) : null}
+        </button>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-surface-border)] pt-3 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0">
+          {actions}
+        </div>
       </div>
       {children ? (
         <div className="mt-4 border-t border-[var(--color-surface-border)] pt-4">

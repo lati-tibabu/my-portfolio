@@ -45,6 +45,9 @@ export const useAdminAuth = (): AdminAuth => {
   useEffect(() => {
     let mounted = true;
     let profileRequest = 0;
+    // User whose profile is loaded (or loading). Supabase re-emits SIGNED_IN /
+    // TOKEN_REFRESHED when the tab regains focus; those must not reset the UI.
+    let profileUserId: string | null = null;
 
     const initialize = async () => {
       try {
@@ -66,6 +69,7 @@ export const useAdminAuth = (): AdminAuth => {
 
     const loadProfile = async (userId: string, email?: string | null) => {
       if (!mounted) return;
+      profileUserId = userId;
       const request = ++profileRequest;
       setLoadingProfile(true);
       setAdminRole(null);
@@ -92,7 +96,14 @@ export const useAdminAuth = (): AdminAuth => {
 
     const {
       data: { subscription },
-    } = supabaseBrowser.auth.onAuthStateChange((_event, session) => {
+    } = supabaseBrowser.auth.onAuthStateChange((event, session) => {
+      if (
+        session?.user?.id &&
+        session.user.id === profileUserId &&
+        event !== "USER_UPDATED"
+      ) {
+        return;
+      }
       const user = session?.user
         ? { id: session.user.id, email: session.user.email }
         : null;
@@ -101,6 +112,7 @@ export const useAdminAuth = (): AdminAuth => {
       if (user?.id) {
         void loadProfile(user.id, user.email);
       } else {
+        profileUserId = null;
         profileRequest += 1;
         setLoadingProfile(false);
         setAdminName("");

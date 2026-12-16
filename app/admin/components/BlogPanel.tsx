@@ -364,9 +364,9 @@ export default function BlogPanel({
         </div>
       ) : (
         <div
-          className={`grid gap-4 ${showPreview ? "xl:grid-cols-[minmax(0,1fr)_520px]" : ""}`}
+          className={`grid min-w-0 grid-cols-1 gap-4 ${showPreview ? "xl:grid-cols-[minmax(0,1fr)_520px]" : ""}`}
         >
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <FormSection
               title={form.id ? "Update blog post" : "Create blog post"}
               description="Title, slug, format, and body of the post."
@@ -566,8 +566,8 @@ export default function BlogPanel({
           </div>
 
           {showPreview && (
-            <aside className={`${sectionClass} h-fit xl:sticky xl:top-24`}>
-              <article className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-background)] p-5">
+            <aside className={`${sectionClass} h-fit min-w-0 overflow-hidden xl:sticky xl:top-24`}>
+              <article className="min-w-0 break-words rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-background)] p-4 sm:p-5 [&_img]:max-w-full [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto">
                 <div className="flex flex-wrap gap-2">
                   <span className="tag-chip">
                     {form.contentFormat === "md" ? "Markdown" : "HTML"}
