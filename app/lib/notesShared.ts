@@ -61,13 +61,12 @@ export type NoteFormat = "md" | "html";
 
 /**
  * Notes are stored as plain text; the format is detected from the content.
- * A note is interactive HTML when it opens with a doctype/html tag or a
- * block-level HTML element (optionally after comments). Anything else —
- * including markdown with a few inline tags — is rendered as markdown.
+ * Full documents and fragments starting with structural or image markup
+ * are rendered as HTML, including when preceded by comments.
  */
 export const detectNoteFormat = (content: string): NoteFormat => {
   const text = content.replace(/^(?:\s|<!--[\s\S]*?-->)+/, "");
-  return /^<(!doctype\s+html|html|head|body|style|script|link|meta|div|main|section|article|aside|header|footer|nav|canvas|svg|form|table|button|details|template|figure|h[1-6]|p|ul|ol|label|input|select|textarea)(\s|>|\/)/i.test(
+  return /^<(!doctype\s+html|html|head|body|style|script|link|meta|div|main|section|article|aside|header|footer|nav|canvas|svg|img|picture|form|table|button|details|template|figure|h[1-6]|p|ul|ol|label|input|select|textarea)(\s|>|\/)/i.test(
     text,
   )
     ? "html"
