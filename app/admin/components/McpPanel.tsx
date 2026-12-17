@@ -78,7 +78,7 @@ const TOOL_GROUPS = [
       { name: "list_dev_journey / upsert_dev_journey / delete_dev_journey", desc: "Manage project journey slides" },
       { name: "list_stats / upsert_stat / delete_stat", desc: "Manage homepage numbers panel" },
       { name: "list_certifications / upsert_certification / delete_certification", desc: "Manage About certifications" },
-      { name: "upload_media", desc: "Upload an image from base64, or from a URL or file in local stdio mode" },
+      { name: "upload_media", desc: "Upload an image from an attachment, HTTPS URL, or base64. Local stdio also accepts a file path." },
       { name: "search_portfolio_content", desc: "Search across blogs, products, graphics, and projects" },
       { name: "get_portfolio_analytics", desc: "Visitor traffic summary + top blog posts" },
     ],

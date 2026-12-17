@@ -7,6 +7,7 @@ import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
+import { fetchPublicImage } from "./publicImageDownload";
 
 const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
 const STORAGE_BUCKET = "portfolio-media";
@@ -112,6 +113,7 @@ const resolveBlogTarget = async (
 };
 
 const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
+const MAX_DOWNLOADED_MEDIA_BYTES = 10 * 1024 * 1024;
 
 function getImageType(buffer: Buffer) {
   if (buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
@@ -127,25 +129,28 @@ function getImageType(buffer: Buffer) {
   throw new Error("Upload a PNG, JPEG, GIF, or WebP image.");
 }
 
-async function readImageUrl(sourceUrl: string) {
+async function readImageUrl(sourceUrl: string, { local = false } = {}) {
   const url = new URL(sourceUrl);
   if (url.protocol !== "https:" || url.username || url.password) {
     throw new Error("Provide an HTTPS image URL.");
   }
-  const response = await fetch(url, {
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-  });
+  const signal = AbortSignal.timeout(10_000);
+  const response = local
+    ? await fetch(url, { redirect: "error", signal })
+    : await fetchPublicImage(url, signal);
   if (!response.ok || !response.body) throw new Error(`Image download failed (HTTP ${response.status}).`);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   try {
+    if (Number(response.headers.get("content-length")) > MAX_DOWNLOADED_MEDIA_BYTES) {
+      throw new Error("Downloaded images must be 10 MiB or smaller.");
+    }
     while (true) {
       const { done, value } = await reader.read();
       if (done) return Buffer.concat(chunks, bytes);
       bytes += value.byteLength;
-      if (bytes > MAX_MEDIA_BYTES) throw new Error("Images must be 3 MiB or smaller.");
+      if (bytes > MAX_DOWNLOADED_MEDIA_BYTES) throw new Error("Downloaded images must be 10 MiB or smaller.");
       chunks.push(value);
     }
   } finally {
@@ -1693,31 +1698,30 @@ export function createPortfolioMcpServer({
     "upload_media",
     {
       title: "Upload media image",
-      description: local
-        ? "Upload an image from base64Data, an HTTPS sourceUrl, or a local filePath. Returns its public Storage URL."
-        : "Upload a raster image from base64Data. Returns its public Storage URL.",
+      description:
+        `Upload a PNG, JPEG, GIF, or WebP image from one source: a file attachment, a direct HTTPS sourceUrl, or base64Data${local ? ", or a local filePath" : ""}. Downloaded images can be up to 10 MiB. Base64 data is limited to 3 MiB. Returns the public imageUrl. Use folder note-covers for images intended for set_note_cover_image.`,
       inputSchema: z.object({
         filename: z.string().optional(),
         contentType: z.string().optional(),
+        file: mcpFileSchema.optional().describe("An attached image with its HTTPS download URL."),
+        sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL, including a time-limited attachment link."),
         base64Data: z.string().max(Math.ceil(MAX_MEDIA_BYTES / 3) * 4 + 128).optional(),
-        ...(local ? {
-          sourceUrl: z.string().url().optional(),
-          filePath: z.string().optional(),
-        } : {}),
-        folder: z.enum(["blog", "graphics", "testimonials", "hero"]).default("blog"),
+        ...(local ? { filePath: z.string().optional() } : {}),
+        folder: z.enum(["blog", "graphics", "testimonials", "hero", "note-covers"]).default("blog"),
       }).strict(),
+      _meta: { "openai/fileParams": ["file"] },
     },
-    async ({ base64Data, sourceUrl, filePath, folder }) => {
+    async ({ base64Data, file, sourceUrl, filePath, folder }) => {
       try {
-        if ([base64Data, sourceUrl, filePath].filter(Boolean).length !== 1) {
-          throw new Error(local
-            ? "Provide exactly one of base64Data, sourceUrl, or filePath."
-            : "Provide base64Data.");
+        if ([base64Data, file, sourceUrl, filePath].filter(Boolean).length !== 1) {
+          throw new Error(`Provide exactly one of file, sourceUrl, base64Data${local ? ", or filePath" : ""}.`);
         }
 
         let buffer: Buffer;
-        if (local && typeof sourceUrl === "string" && sourceUrl) {
-          buffer = await readImageUrl(sourceUrl);
+        if (file) {
+          buffer = await readImageUrl(file.download_url);
+        } else if (sourceUrl) {
+          buffer = await readImageUrl(sourceUrl, { local });
         } else if (local && typeof filePath === "string" && filePath) {
           const file = await fs.open(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
           try {
@@ -1740,7 +1744,7 @@ export function createPortfolioMcpServer({
           throw new Error("Provide base64Data.");
         }
 
-        if (buffer.length > MAX_MEDIA_BYTES) throw new Error("Images must be 3 MiB or smaller.");
+        if (!file && !sourceUrl && buffer.length > MAX_MEDIA_BYTES) throw new Error("Images must be 3 MiB or smaller.");
         const [extension, contentType] = getImageType(buffer);
         const storagePath = `${folder}/${randomUUID()}.${extension}`;
         const storage = getServiceClient().storage.from(STORAGE_BUCKET);
@@ -1876,7 +1880,7 @@ export function createPortfolioMcpServer({
   - \`> [!IMPORTANT]\`
   - \`> [!WARNING]\`
   - \`> [!CAUTION]\`
-- **Images**: Prefer permanent URLs in \`portfolio-media\` (use \`upload_media\` with \`base64Data\`, or with \`sourceUrl\` or \`filePath\` over local stdio).
+- **Images**: Prefer permanent URLs in \`portfolio-media\` (use \`upload_media\` with a file attachment, direct HTTPS URL, or base64 data; local stdio also supports a file path).
 - **Tags**: Keep to 2-5 concise topic tags for clean display on cards and PDF cover pills.
 `,
         },

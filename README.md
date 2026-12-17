@@ -53,7 +53,7 @@ server environment. The MCP resource and OAuth issuer use that origin with
 
 Browser clients on additional origins require `MCP_ALLOWED_ORIGINS`, a comma-separated list of exact origins such as `https://tools.example.com`. Local loopback, the configured site URL, and the current Vercel deployment URLs are recognized automatically. Native MCP clients can connect without an Origin header.
 
-Remote media uploads accept base64-encoded PNG, JPEG, GIF, or WebP images up to 3 MiB. Local stdio also accepts a file path or a direct HTTPS image URL.
+`upload_media` accepts PNG, JPEG, GIF, or WebP images. Provide one of `file` (an attachment with `download_url` and `file_id`), `sourceUrl` (a direct HTTPS image download URL), or `base64Data`. Attachments and URLs support up to 10 MiB. Base64 and local stdio file paths support up to 3 MiB. For a note cover, upload to `folder: "note-covers"`, then pass the returned `imageUrl` to `set_note_cover_image` as `coverImageUrl`.
 
 ## Database Migrations
 
