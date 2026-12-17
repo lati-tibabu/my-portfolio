@@ -66,10 +66,12 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
     var src=img.currentSrc||img.src;
     if(!/^(https?:|data:image\\/)/i.test(src))return;
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
     parent.postMessage({type:"note-image",id:ID,src:src,alt:img.alt},"*");
   }
-  document.addEventListener("click",openImage);
-  document.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")openImage(e);});
+  document.addEventListener("click",openImage,true);
+  document.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")openImage(e);},true);
   var last=0;
   function send(){
     var body=document.body;
