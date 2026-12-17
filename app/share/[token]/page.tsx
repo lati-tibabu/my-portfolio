@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import NoteContent from "../../components/NoteContent";
+import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
 import { getServiceRoleClient } from "../../admin/lib/server";
 import { NOTE_COLUMNS, noteFromRow, noteShareUrl, readingMinutes } from "../../lib/notesShared";
@@ -74,6 +75,7 @@ export default async function SharedNotePage({ params }: PageProps) {
                 url={noteShareUrl(token)}
               />
             </div>
+            {note.coverImageUrl && <NoteCover src={note.coverImageUrl} title={note.title} />}
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">

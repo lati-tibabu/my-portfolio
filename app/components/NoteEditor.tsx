@@ -166,7 +166,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
       </div>
 
       <fieldset disabled={saving} className="min-w-0">
-        <legend className="mb-2 text-sm font-semibold">Cover image</legend>
+        <legend className="mb-2 text-sm font-semibold">Cover image (optional)</legend>
         <ImageUploader
           file={coverFile}
           onFileChange={touch(setCoverFile)}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import NoteContent from "../../components/NoteContent";
 import NoteActions from "../../components/NoteActions";
+import NoteCover from "../../components/NoteCover";
 import { loadNoteBySlug, readingMinutes } from "../../lib/notes";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
                 ))}
               </div>
             ) : null}
+            {note.coverImageUrl && <NoteCover src={note.coverImageUrl} title={note.title} />}
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
