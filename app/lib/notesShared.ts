@@ -68,9 +68,6 @@ export const noteShareUrl = (token: string, origin = "") =>
 
 export const isSharedNotePath = (pathname: string | null) => pathname?.startsWith("/share/") ?? false;
 
-export const readingMinutes = (content: string) =>
-  Math.max(1, Math.ceil(content.trim().split(/\s+/).filter(Boolean).length / 220));
-
 export type NoteFormat = "md" | "html";
 
 /**
@@ -85,4 +82,156 @@ export const detectNoteFormat = (content: string): NoteFormat => {
   )
     ? "html"
     : "md";
+};
+
+const HTML_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  mdash: "—",
+  ndash: "–",
+  rsquo: "’",
+  lsquo: "‘",
+  rdquo: "”",
+  ldquo: "“",
+  hellip: "…",
+  middot: "·",
+  bull: "•",
+  rarr: "→",
+  larr: "←",
+  times: "×",
+  divide: "÷",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+};
+
+const decodeHtmlEntities = (value: string) =>
+  value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
+    const lower = entity.toLowerCase();
+    if (lower.startsWith("#x")) {
+      const code = Number.parseInt(lower.slice(2), 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    if (lower.startsWith("#")) {
+      const code = Number.parseInt(lower.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return HTML_ENTITIES[lower] ?? match;
+  });
+
+const BLOCK_TAG_RE =
+  /<\/?(?:address|article|aside|blockquote|br|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>/gi;
+const ADJACENT_INLINE_TAG_RE =
+  /<\/(?:a|abbr|b|button|cite|code|del|em|i|ins|kbd|label|mark|q|s|samp|small|span|strong|sub|sup|time|u|var)\s*>\s*(?=<(?:a|abbr|b|button|cite|code|del|em|i|ins|kbd|label|mark|q|s|samp|small|span|strong|sub|sup|time|u|var)\b)/gi;
+const ANY_TAG_RE = /<\/?[a-zA-Z][a-zA-Z0-9:-]*(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>|<!doctype\b[^>]*>/gi;
+
+const NON_CONTENT_BLOCK_RE =
+  /<!--[\s\S]*?-->|<(script|style|noscript|template|svg|textarea|select)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
+
+const stripTagBlocks = (html: string, tags: readonly string[]) => {
+  let out = html;
+  for (const tag of tags) {
+    out = out.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?(?:<\\/${tag}\\s*>|$)`, "gi"), " ");
+  }
+  return out;
+};
+
+const htmlFragmentToText = (fragment: string) =>
+  decodeHtmlEntities(
+    fragment
+      .replace(BLOCK_TAG_RE, " ")
+      .replace(ADJACENT_INLINE_TAG_RE, " ")
+      .replace(ANY_TAG_RE, ""),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+const stripLeadingMatchingHeading = (fragment: string, title?: string) => {
+  const cleanTitle = title?.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!cleanTitle) return fragment;
+  const match = fragment.match(
+    /^(\s*(?:<(?:header|div|section)\b[^>]*>\s*)*)<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i,
+  );
+  if (!match) return fragment;
+  if (htmlFragmentToText(match[2]).toLowerCase() !== cleanTitle) return fragment;
+  const rest = match[1] + fragment.slice(match[0].length);
+  return htmlFragmentToText(rest).length >= 20 ? rest : fragment;
+};
+
+const extractHtmlBodyRegion = (html: string) => {
+  const cleaned = html.replace(NON_CONTENT_BLOCK_RE, " ");
+  const bodyMatch = cleaned.match(/<body\b[^>]*>([\s\S]*?)(?:<\/body\s*>|$)/i);
+  if (bodyMatch) return bodyMatch[1];
+  return stripTagBlocks(cleaned.replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/gi, " "), ["title"]);
+};
+
+const extractHtmlMainText = (
+  html: string,
+  { stripPre = true, title }: { stripPre?: boolean; title?: string } = {},
+) => {
+  const body = extractHtmlBodyRegion(html);
+  const withoutPre = stripPre ? stripTagBlocks(body, ["pre"]) : body;
+
+  const pickRegionText = (region: string) => {
+    const focused = stripTagBlocks(region, ["nav", "aside", "footer"]);
+    const candidate = stripLeadingMatchingHeading(focused, title);
+    const text = htmlFragmentToText(candidate);
+    if (text) return text;
+    return htmlFragmentToText(stripLeadingMatchingHeading(region, title));
+  };
+
+  const mainMatch = withoutPre.match(/<main\b[^>]*>([\s\S]*?)(?:<\/main\s*>|$)/i);
+  const mainText = mainMatch ? pickRegionText(mainMatch[1]) : "";
+  if (mainText.length >= 20) return mainText;
+
+  const articleMatch = withoutPre.match(/<article\b[^>]*>([\s\S]*?)(?:<\/article\s*>|$)/i);
+  const articleText = articleMatch ? pickRegionText(articleMatch[1]) : "";
+  if (articleText.length >= 20) return articleText;
+
+  const bodyText = pickRegionText(withoutPre);
+  if (bodyText) return bodyText;
+
+  return mainText || articleText || (stripPre ? htmlFragmentToText(body) : "");
+};
+
+const markdownToPlainText = (content: string) =>
+  content
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(BLOCK_TAG_RE, " ")
+    .replace(ANY_TAG_RE, "")
+    .replace(/[#>*_~|]/g, " ")
+    .replace(/^\s*[-+]\s+/gm, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+export const readingMinutes = (content: string) => {
+  const text = detectNoteFormat(content) === "html" ? extractHtmlMainText(content, { stripPre: false }) : content;
+  return Math.max(1, Math.ceil(text.trim().split(/\s+/).filter(Boolean).length / 220));
+};
+
+/** Build a clean plain-text preview excerpt for both Markdown and HTML notes. */
+export const noteExcerpt = (
+  content: string,
+  { maxLength = 180, title }: { maxLength?: number; title?: string } = {},
+) => {
+  const plain =
+    detectNoteFormat(content) === "html"
+      ? extractHtmlMainText(content, { stripPre: true, title })
+      : markdownToPlainText(content);
+
+  if (!plain || plain.length <= maxLength) return plain;
+  const slice = plain.slice(0, maxLength - 1);
+  const lastSpace = slice.lastIndexOf(" ");
+  const bounded = lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice;
+  return `${bounded.trimEnd()}…`;
 };

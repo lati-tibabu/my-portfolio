@@ -7,7 +7,7 @@ import {
   type NoteRow,
 } from "./notesShared";
 
-export { NOTES_PAGE_SIZE, readingMinutes, noteSlugify } from "./notesShared";
+export { NOTES_PAGE_SIZE, readingMinutes, noteSlugify, noteExcerpt } from "./notesShared";
 export type { Note } from "./notesShared";
 
 /** Notes are private: 404 for everyone except a signed-in admin. */

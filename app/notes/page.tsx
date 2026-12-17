@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { loadNotesPage, NOTES_PAGE_SIZE, readingMinutes } from "../lib/notes";
+import { loadNotesPage, noteExcerpt, NOTES_PAGE_SIZE, readingMinutes } from "../lib/notes";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +11,6 @@ const formatDate = (value: string) =>
   new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" }).format(
     new Date(value),
   );
-
-const excerpt = (content: string) =>
-  content
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#>*_`~\-\[\]()!|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 180);
 
 export default async function NotesPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -106,7 +98,9 @@ export default async function NotesPage({ searchParams }: PageProps) {
             </div>
           ) : (
             <ul className="space-y-3">
-              {notes.map((note) => (
+              {notes.map((note) => {
+                const preview = noteExcerpt(note.content, { title: note.title });
+                return (
                 <li key={note.id}>
                   <Link
                     href={`/notes/${note.slug}`}
@@ -121,9 +115,9 @@ export default async function NotesPage({ searchParams }: PageProps) {
                         {formatDate(note.updatedAt)}
                       </span>
                     </div>
-                    {excerpt(note.content) ? (
+                    {preview ? (
                       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--color-on-surface-variant)]">
-                        {excerpt(note.content)}
+                        {preview}
                       </p>
                     ) : null}
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-on-surface-variant)]">
@@ -136,7 +130,8 @@ export default async function NotesPage({ searchParams }: PageProps) {
                     </div>
                   </Link>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
 
