@@ -1978,7 +1978,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   // ---- Private notes ----
   const noteCoverUrl = z.string().trim()
     .refine((url) => parseNoteCoverImageUrl(url) !== null, "Use a public HTTPS image URL.")
-    .nullable().optional()
+    .nullable()
     .describe("Public HTTPS image URL for the shared link preview. Set to null to remove the cover.");
   const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
@@ -2058,7 +2058,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
       inputSchema: {
         title: z.string().min(1),
         content: z.string().describe("Markdown body, or a full HTML document / HTML fragment (starting with a tag) for an interactive note"),
-        coverImageUrl: noteCoverUrl,
+        coverImageUrl: noteCoverUrl.optional(),
         tags: z.array(z.string()).optional().default([]),
         isPinned: z.boolean().optional().default(false),
         slug: z.string().optional(),
@@ -2100,7 +2100,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         title: z.string().min(1).optional(),
         content: z.string().optional(),
         appendContent: z.string().optional().describe("Source appended after a blank line. For full HTML documents, use content to edit markup inside the document."),
-        coverImageUrl: noteCoverUrl,
+        coverImageUrl: noteCoverUrl.optional(),
         tags: z.array(z.string()).optional(),
         isPinned: z.boolean().optional(),
         newSlug: z.string().optional(),
@@ -2132,6 +2132,45 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
           .single();
         if (error) throw error;
         return jsonResult({ message: "Note updated.", url: noteUrl(data.slug), note: data });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "set_note_cover_image",
+    {
+      title: "Set note cover image",
+      description:
+        "Add, replace, or remove the image shown in a note's public link preview. Identify the note by its slug or ID. Use a public HTTPS image URL, such as the URL returned by upload_media, or pass null to remove the cover.",
+      inputSchema: {
+        slug: z.string().trim().min(1).optional(),
+        id: z.string().uuid().optional(),
+        coverImageUrl: noteCoverUrl,
+      },
+    },
+    async ({ slug, id, coverImageUrl }) => {
+      try {
+        const identifier = id ?? slug;
+        if (!identifier || (id && slug)) throw new Error("Provide exactly one note ID or slug.");
+        const client = getServiceClient();
+        const cover = coverImageUrl === null ? null : parseNoteCoverImageUrl(coverImageUrl);
+        const { data, error } = await client.from("notes")
+          .update({ cover_image_url: cover })
+          .eq(id ? "id" : "slug", identifier)
+          .select("id,slug,cover_image_url,share_token")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error(`Note not found (${identifier}).`);
+
+        return jsonResult({
+          id: data.id,
+          slug: data.slug,
+          coverImageUrl: data.cover_image_url,
+          url: noteUrl(data.slug),
+          shareUrl: shareUrlOf(data.share_token),
+        });
       } catch (err) {
         return errorResult(err);
       }

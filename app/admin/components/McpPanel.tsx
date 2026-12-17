@@ -56,6 +56,12 @@ const TOOL_GROUPS = [
     ],
   },
   {
+    group: "Notes",
+    items: [
+      { name: "set_note_cover_image", desc: "Set or clear the cover image shown in a note’s shared link preview" },
+    ],
+  },
+  {
     group: "Resume",
     items: [
       { name: "upload_resume", desc: "Publish a PDF from an attachment, URL, or base64" },
