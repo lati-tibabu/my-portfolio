@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { Lexend, Playwrite_ID, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
-import Header from "./components/Header";
+import SiteHeader from "./components/SiteHeader";
 import Footer from "./components/Footer";
-import CommandPalette from "./components/CommandPalette";
 import VisitorTracker from "./components/VisitorTracker";
 import { getPortfolioAppearance } from "./lib/portfolioAppearance";
 
@@ -126,8 +125,7 @@ export default async function RootLayout({
           }}
         />
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <Header />
-        <CommandPalette />
+        <SiteHeader />
         <VisitorTracker />
         <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
         <Footer />

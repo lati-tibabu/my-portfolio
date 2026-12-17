@@ -66,6 +66,8 @@ export const noteSlugify = (value: string) =>
 export const noteShareUrl = (token: string, origin = "") =>
   `${origin || (process.env.NEXT_PUBLIC_SITE_URL || "https://latitibabu.com").replace(/\/+$/, "")}/share/${token}`;
 
+export const isSharedNotePath = (pathname: string | null) => pathname?.startsWith("/share/") ?? false;
+
 export const readingMinutes = (content: string) =>
   Math.max(1, Math.ceil(content.trim().split(/\s+/).filter(Boolean).length / 220));
 

@@ -2,11 +2,22 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { isSharedNotePath } from "../lib/notesShared";
 import CopyEmailButton from "./CopyEmailButton";
 
 export default function Footer() {
   const pathname = usePathname();
   if (pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
+
+  if (isSharedNotePath(pathname)) {
+    return (
+      <footer className="site-footer shared-note-footer px-6 pb-6 pt-8">
+        <div className="mx-auto max-w-[1280px]">
+          <FooterBottom sharedNote />
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer id="contact" className="site-footer px-6 pb-6 pt-16">
@@ -39,21 +50,29 @@ export default function Footer() {
             <nav aria-label="Connect" className="footer-column"><p className="section-kicker">Elsewhere</p><a href="https://github.com/lati-tibabu" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://linkedin.com/in/lati-tibabu" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href="https://t.me/latitibabu" target="_blank" rel="noopener noreferrer">Telegram ↗</a><a href="mailto:hello@latitibabu.com">Email ↗</a></nav>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-surface-border)] pt-6 text-xs text-[var(--color-on-surface-variant)]">
-          <p>© {new Date().getFullYear()} Lati Tibabu</p>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent("portfolio:open-command-palette"))}
-            className="hidden items-center gap-1.5 font-mono text-[11px] hover:text-[var(--color-on-surface)] sm:inline-flex"
-          >
-            Press <kbd className="rounded border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-1.5 py-0.5 text-[10px]">⌘K</kbd> for commands
-          </button>
-          <div className="flex items-center gap-6">
-            <Link href="/privacy" className="hover:underline">Privacy policy</Link>
-            <a href="#main-content" className="hover:underline">Back to top ↑</a>
-          </div>
-        </div>
+        <FooterBottom />
       </div>
     </footer>
+  );
+}
+
+function FooterBottom({ sharedNote = false }: { sharedNote?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-surface-border)] pt-6 text-xs text-[var(--color-on-surface-variant)]">
+      <p>© {new Date().getFullYear()} Lati Tibabu</p>
+      {!sharedNote && (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("portfolio:open-command-palette"))}
+          className="hidden items-center gap-1.5 font-mono text-[11px] hover:text-[var(--color-on-surface)] sm:inline-flex"
+        >
+          Press <kbd className="rounded border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-1.5 py-0.5 text-[10px]">⌘K</kbd> for commands
+        </button>
+      )}
+      <div className={`flex items-center gap-6 ${sharedNote ? "ml-auto" : ""}`}>
+        <Link href="/privacy" className="hover:underline">Privacy policy</Link>
+        <a href={sharedNote ? "#shared-note-top" : "#main-content"} className="hover:underline">Back to top ↑</a>
+      </div>
+    </div>
   );
 }

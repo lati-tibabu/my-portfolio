@@ -45,7 +45,7 @@ export default async function SharedNotePage({ params }: PageProps) {
   );
 
   return (
-    <div className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+    <div className="note-print-page bg-[var(--color-background)] text-[var(--color-on-background)]">
       <article>
         <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
           <div className="mx-auto max-w-[820px]">
