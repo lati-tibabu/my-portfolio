@@ -12,7 +12,7 @@ export default function SiteHeader() {
 
   if (isSharedNotePath(pathname)) {
     return (
-      <header id="shared-note-top" className="site-header flex h-16 items-center justify-center px-6">
+      <header id="shared-note-top" className="flex h-16 items-center justify-center px-6 print:hidden">
         <Link href="/" aria-label="Lati Tibabu home" className="inline-flex min-h-11 items-center">
           <Logo size="medium" />
         </Link>

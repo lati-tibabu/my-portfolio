@@ -11,7 +11,7 @@ export default function Footer() {
 
   if (isSharedNotePath(pathname)) {
     return (
-      <footer className="site-footer shared-note-footer px-6 pb-6 pt-8">
+      <footer className="px-6 pb-6 pt-8 print:hidden">
         <div className="mx-auto max-w-[1280px]">
           <FooterBottom sharedNote />
         </div>
@@ -58,7 +58,7 @@ export default function Footer() {
 
 function FooterBottom({ sharedNote = false }: { sharedNote?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-surface-border)] pt-6 text-xs text-[var(--color-on-surface-variant)]">
+    <div className={`flex flex-wrap items-center justify-between gap-4 pt-6 text-xs text-[var(--color-on-surface-variant)] ${sharedNote ? "" : "border-t border-[var(--color-surface-border)]"}`}>
       <p>© {new Date().getFullYear()} Lati Tibabu</p>
       {!sharedNote && (
         <button
