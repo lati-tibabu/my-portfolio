@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import NoteContent from "../../components/NoteContent";
 import NoteDownloads from "../../components/NoteDownloads";
 import { getServiceRoleClient } from "../../admin/lib/server";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ token: string }> };
 
-async function loadShared(token: string) {
+const loadShared = cache(async (token: string) => {
   if (!/^[a-f0-9]{16,64}$/i.test(token)) notFound();
   const { data, error } = await getServiceRoleClient()
     .from("notes")
@@ -18,14 +19,21 @@ async function loadShared(token: string) {
     .maybeSingle();
   if (error || !data) notFound();
   return noteFromRow(data);
-}
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { token } = await params;
   const note = await loadShared(token);
+  const title = note.title;
+  const description = "A note shared by Lati Tibabu.";
+  const url = noteShareUrl(token);
+  const images = note.coverImageUrl ? [{ url: note.coverImageUrl, alt: title }] : [];
   return {
-    title: `${note.title} — Lati Tibabu`,
+    title,
+    description,
     robots: { index: false, follow: false },
+    openGraph: { type: "article", siteName: "Lati Tibabu", title, description, url, images },
+    twitter: { card: images.length ? "summary_large_image" : "summary", title, description, images },
   };
 }
 

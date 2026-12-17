@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 
 /** Theme tokens mirrored into the sandbox so notes blend with the page. */
 const TOKENS = [
@@ -33,6 +34,8 @@ code,pre,kbd{font-family:var(--font-mono)}
 pre{overflow:auto;padding:1rem;border-radius:12px;background:var(--color-surface-container-low);border:1px solid var(--color-surface-border)}
 hr{border:0;border-top:1px solid var(--color-surface-border)}
 img,svg,canvas,video{max-width:100%}
+img[data-note-image-preview]{cursor:zoom-in}
+img[data-note-image-preview]:focus-visible{outline:2px solid var(--color-electric-blue);outline-offset:2px}
 button,input,select,textarea{font:inherit;color:var(--color-on-surface);background:var(--color-surface-container-lowest);border:1px solid var(--color-surface-border);border-radius:10px;padding:.5rem .8rem}
 button{cursor:pointer;background:var(--color-electric-blue);color:var(--color-on-primary);border-color:transparent;font-weight:600}
 button:disabled{opacity:.55;cursor:not-allowed}
@@ -48,6 +51,25 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
   function apply(v,s){var r=document.documentElement;for(var k in v)r.style.setProperty(k,v[k]);r.style.colorScheme=s;r.setAttribute("data-theme",s);}
   apply(${JSON.stringify(vars)},${JSON.stringify(scheme)});
   window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.type==="note-theme")apply(e.data.vars,e.data.scheme);});
+  var interactive="a,button,[role='button'],[contenteditable='true']";
+  function prepareImages(){
+    for(var img of document.querySelectorAll("img:not([data-note-image-preview])")){
+      if(img.closest(interactive))continue;
+      if(!img.hasAttribute("tabindex"))img.tabIndex=0;
+      img.setAttribute("data-note-image-preview","");
+      img.setAttribute("aria-haspopup","dialog");
+    }
+  }
+  function openImage(e){
+    var img=e.target;
+    if(!e.isTrusted||e.defaultPrevented||!(img instanceof HTMLImageElement)||!img.naturalWidth||img.closest(interactive))return;
+    var src=img.currentSrc||img.src;
+    if(!/^(https?:|data:image\\/)/i.test(src))return;
+    e.preventDefault();
+    parent.postMessage({type:"note-image",id:ID,src:src,alt:img.alt},"*");
+  }
+  document.addEventListener("click",openImage);
+  document.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")openImage(e);});
   var last=0;
   function send(){
     var body=document.body;
@@ -55,10 +77,14 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
     if(h!==last){last=h;parent.postMessage({type:"note-height",id:ID,height:h},"*");}
   }
   function start(){
+    prepareImages();
     var resize=new ResizeObserver(send);
     resize.observe(document.documentElement);
     resize.observe(document.body);
-    new MutationObserver(send).observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
+    new MutationObserver(function(records){
+      if(records.some(function(record){return record.addedNodes.length>0;}))prepareImages();
+      send();
+    }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});
     send();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
@@ -99,6 +125,7 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const [height, setHeight] = useState<number | null>(null);
+  const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
 
   useEffect(() => {
     setHeight(null);
@@ -108,17 +135,18 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const data = event.data;
-      if (
-        event.source !== frameRef.current?.contentWindow ||
-        !data ||
-        data.type !== "note-height" ||
-        data.id !== id ||
-        typeof data.height !== "number" ||
-        !Number.isFinite(data.height)
-      ) {
-        return;
+      if (event.source !== frameRef.current?.contentWindow || !data || data.id !== id) return;
+
+      if (data.type === "note-height" && typeof data.height === "number" && Number.isFinite(data.height)) {
+        setHeight(Math.min(Math.max(data.height, 40), 20000));
       }
-      setHeight(Math.min(Math.max(data.height, 40), 20000));
+      if (
+        data.type === "note-image" && event.origin === "null" &&
+        navigator.userActivation?.isActive !== false && typeof data.alt === "string" &&
+        typeof data.src === "string" && /^(https?:\/\/|data:image\/[\w.+-]+[;,])/i.test(data.src)
+      ) {
+        setLightbox({ src: data.src, alt: data.alt });
+      }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -135,15 +163,18 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
   if (srcDoc === null) return <div style={{ height: 160 }} aria-busy="true" />;
 
   return (
-    <iframe
-      ref={frameRef}
-      title={title ? `Interactive note: ${title}` : "Interactive note"}
-      srcDoc={srcDoc}
-      data-note-ready={height === null ? undefined : ""}
-      sandbox="allow-scripts allow-popups"
-      referrerPolicy="no-referrer"
-      loading={eager ? "eager" : "lazy"}
-      style={{ width: "100%", height: height ?? 160, border: 0, display: "block", background: "transparent", colorScheme: "normal" }}
-    />
+    <>
+      <iframe
+        ref={frameRef}
+        title={title ? `Interactive note: ${title}` : "Interactive note"}
+        srcDoc={srcDoc}
+        data-note-ready={height === null ? undefined : ""}
+        sandbox="allow-scripts allow-popups"
+        referrerPolicy="no-referrer"
+        loading={eager ? "eager" : "lazy"}
+        style={{ width: "100%", height: height ?? 160, border: 0, display: "block", background: "transparent", colorScheme: "normal" }}
+      />
+      <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
+    </>
   );
 }

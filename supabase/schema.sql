@@ -780,8 +780,7 @@ revoke execute on function public.activate_resume_version(uuid, text, text, inte
   from public, anon, authenticated;
 grant execute on function public.activate_resume_version(uuid, text, text, integer) to service_role;
 
--- Private admin-only markdown notes.
--- Private markdown notes. Only admins (and the service role) can read or write.
+-- Private notes. Only admins (and the service role) can read or write.
 create table if not exists public.notes (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
@@ -796,6 +795,7 @@ create table if not exists public.notes (
 );
 
 alter table public.notes add column if not exists share_token text unique;
+alter table public.notes add column if not exists cover_image_url text;
 
 create index if not exists notes_updated_at_idx on public.notes (is_pinned desc, updated_at desc);
 

@@ -1078,6 +1078,10 @@ html, body { overflow-x: clip; }
   margin: 1.8rem 0;
 }
 
+.blog-prose img[data-image-preview] {
+  cursor: zoom-in;
+}
+
 .blog-prose .md-figure img {
   display: block;
   width: 100%;

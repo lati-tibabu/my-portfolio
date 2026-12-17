@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FiArrowRight, FiChevronDown, FiList } from "react-icons/fi";
 import { renderRichMarkdown } from "../lib/markdown";
 import { addMermaidViewport } from "../lib/mermaidViewport";
+import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 import RichHtml from "./RichHtml";
 
 type BlogContentProps = {
@@ -12,11 +13,7 @@ type BlogContentProps = {
   variant?: "default" | "article";
   showToc?: boolean;
   articleTitle?: string;
-};
-
-type LightboxImage = {
-  src: string;
-  alt: string;
+  zoomInlineImages?: boolean;
 };
 
 export default function BlogContent({
@@ -25,6 +22,7 @@ export default function BlogContent({
   variant = "article",
   showToc = true,
   articleTitle,
+  zoomInlineImages = false,
 }: BlogContentProps) {
   const proseRef = useRef<HTMLDivElement | null>(null);
   const renderedMarkdown = useMemo(() => {
@@ -52,6 +50,18 @@ export default function BlogContent({
     const container = proseRef.current;
     if (!container || format !== "md") return;
 
+    const imageSelector = zoomInlineImages ? "img" : "img[data-zoomable]";
+    const openImage = (event: MouseEvent | KeyboardEvent) => {
+      const image = (event.target as Element | null)?.closest<HTMLImageElement>(imageSelector);
+      if (!image?.naturalWidth || image.closest("a, button, [role='button']")) return;
+      event.preventDefault();
+      setLightbox({ src: image.currentSrc || image.src, alt: image.alt });
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") openImage(event);
+    };
+
     const handleClick = async (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -78,21 +88,20 @@ export default function BlogContent({
         return;
       }
 
-      const zoomImg = target.closest<HTMLImageElement>("img[data-zoomable]");
-      if (zoomImg && zoomImg.src && !zoomImg.dataset.broken) {
-        setLightbox({
-          src: zoomImg.src,
-          alt: zoomImg.alt || "Article image",
-        });
-      }
+      openImage(event);
     };
 
     // Collapse broken external images cleanly into their figure caption card
     const imgs = Array.from(
-      container.querySelectorAll<HTMLImageElement>("img[data-zoomable]"),
+      container.querySelectorAll<HTMLImageElement>(imageSelector),
     );
     const cleanups: (() => void)[] = [];
     for (const img of imgs) {
+      if (!img.closest("a, button, [role='button']")) {
+        img.tabIndex = 0;
+        img.dataset.imagePreview = "";
+        img.setAttribute("aria-haspopup", "dialog");
+      }
       const onError = () => {
         img.dataset.broken = "true";
         img.style.display = "none";
@@ -107,11 +116,13 @@ export default function BlogContent({
     }
 
     container.addEventListener("click", handleClick);
+    container.addEventListener("keydown", handleKeyDown);
     return () => {
       container.removeEventListener("click", handleClick);
+      container.removeEventListener("keydown", handleKeyDown);
       cleanups.forEach((fn) => fn());
     };
-  }, [format, renderedMarkdown]);
+  }, [format, renderedMarkdown, zoomInlineImages]);
 
   useEffect(() => {
     const container = proseRef.current;
@@ -203,17 +214,6 @@ export default function BlogContent({
     };
   }, [format, proseHtml]);
 
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setLightbox(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lightbox]);
-
   if (format !== "md" || !renderedMarkdown) {
     return <RichHtml html={content} variant={variant} />;
   }
@@ -261,40 +261,7 @@ export default function BlogContent({
         dangerouslySetInnerHTML={proseHtml}
       />
 
-      {lightbox && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={lightbox.alt}
-          onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-        >
-          <div
-            className="relative max-h-[90vh] max-w-[92vw] overflow-hidden rounded-xl border border-white/15 bg-[var(--color-surface)] p-2 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightbox(null)}
-              aria-label="Close image preview"
-              className="absolute right-4 top-4 z-10 rounded-full bg-black/70 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-black"
-            >
-              Close ✕
-            </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lightbox.src}
-              alt={lightbox.alt}
-              className="max-h-[82vh] max-w-[88vw] rounded-lg object-contain"
-            />
-            {lightbox.alt && (
-              <p className="px-3 py-2 text-center text-xs text-[var(--color-on-surface-variant)]">
-                {lightbox.alt}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
     </div>
   );
 }

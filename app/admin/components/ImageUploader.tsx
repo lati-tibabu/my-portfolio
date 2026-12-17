@@ -12,6 +12,7 @@ type ImageUploaderProps = {
   onImageUrlChange: (url: string) => void;
   title: string;
   description: string;
+  accept?: string;
 };
 
 export default function ImageUploader({
@@ -21,6 +22,7 @@ export default function ImageUploader({
   onImageUrlChange,
   title,
   description,
+  accept = "image/*",
 }: ImageUploaderProps) {
   const [previewObjectUrl, setPreviewObjectUrl] = useState("");
 
@@ -43,7 +45,7 @@ export default function ImageUploader({
           <input
             className={inputClass}
             type="file"
-            accept="image/*"
+            accept={accept}
             onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
           />
         </label>

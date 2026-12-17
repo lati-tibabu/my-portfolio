@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
@@ -1975,7 +1976,10 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   );
 
   // ---- Private notes ----
-  const NOTE_COLUMNS = "id,slug,title,content,tags,is_pinned,share_token,created_at,updated_at";
+  const noteCoverUrl = z.string().trim()
+    .refine((url) => parseNoteCoverImageUrl(url) !== null, "Use a public HTTPS image URL.")
+    .nullable().optional()
+    .describe("Public HTTPS image URL for the shared link preview. Set to null to remove the cover.");
   const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
   const resolveNote = async (client: SupabaseClient, id?: string, slug?: string) => {
@@ -2007,7 +2011,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         const client = getServiceClient();
         let request = client
           .from("notes")
-          .select("id,slug,title,tags,is_pinned,share_token,created_at,updated_at", { count: "exact" })
+          .select("id,slug,title,tags,is_pinned,share_token,cover_image_url,created_at,updated_at", { count: "exact" })
           .order("is_pinned", { ascending: false })
           .order("updated_at", { ascending: false })
           .range(offset, offset + limit - 1);
@@ -2054,6 +2058,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
       inputSchema: {
         title: z.string().min(1),
         content: z.string().describe("Markdown body, or a full HTML document / HTML fragment (starting with a tag) for an interactive note"),
+        coverImageUrl: noteCoverUrl,
         tags: z.array(z.string()).optional().default([]),
         isPinned: z.boolean().optional().default(false),
         slug: z.string().optional(),
@@ -2069,6 +2074,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
             slug,
             title: args.title.trim(),
             content: args.content,
+            cover_image_url: args.coverImageUrl ?? null,
             tags: args.tags,
             is_pinned: args.isPinned,
           })
@@ -2094,6 +2100,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         title: z.string().min(1).optional(),
         content: z.string().optional(),
         appendContent: z.string().optional().describe("Source appended after a blank line. For full HTML documents, use content to edit markup inside the document."),
+        coverImageUrl: noteCoverUrl,
         tags: z.array(z.string()).optional(),
         isPinned: z.boolean().optional(),
         newSlug: z.string().optional(),
@@ -2108,6 +2115,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         if (args.tags !== undefined) patch.tags = args.tags;
         if (args.isPinned !== undefined) patch.is_pinned = args.isPinned;
         if (args.content !== undefined) patch.content = args.content;
+        if (args.coverImageUrl !== undefined) patch.cover_image_url = args.coverImageUrl;
         if (args.appendContent) {
           const base = (patch.content as string | undefined) ?? existing.content ?? "";
           patch.content = `${base.replace(/\s+$/, "")}\n\n${args.appendContent}`;

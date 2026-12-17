@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import ImageUploader from "../admin/components/ImageUploader";
+import { uploadContentImage } from "../admin/lib/crud";
 import { supabaseBrowser } from "../lib/supabase/browser";
-import { NOTE_COLUMNS, noteFromRow, detectNoteFormat, noteSlugify, type Note } from "../lib/notesShared";
+import { NOTE_COLUMNS, noteFromRow, detectNoteFormat, noteSlugify, parseNoteCoverImageUrl, type Note } from "../lib/notesShared";
 import NoteContent from "./NoteContent";
 
 type NoteEditorProps = {
@@ -15,6 +17,7 @@ type NoteEditorProps = {
 };
 
 const STARTER = "# Title\n\nWrite Markdown, or start with `<!DOCTYPE html>` or an HTML tag for an interactive note (HTML + CSS + JS, sandboxed).\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
+const COVER_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 const ensureUniqueSlug = async (base: string, excludeId?: string) => {
   const clean = noteSlugify(base);
@@ -37,12 +40,15 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   const [content, setContent] = useState(note?.content ?? STARTER);
   const [tagsText, setTagsText] = useState(note?.tags.join(", ") ?? "");
   const [isPinned, setIsPinned] = useState(note?.isPinned ?? false);
+  const [coverUrl, setCoverUrl] = useState(note?.coverImageUrl ?? "");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const [mobileTab, setMobileTab] = useState<"write" | "preview">("write");
   const [debouncedContent, setDebouncedContent] = useState(content);
   const saveRef = useRef<() => void>(() => {});
+  const saveInProgress = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedContent(content), 250);
@@ -59,16 +65,33 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   }, [dirty]);
 
   const save = useCallback(async () => {
+    if (saveInProgress.current) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setError("Give the note a title.");
       return;
     }
+    let coverImageUrl = coverUrl.trim() ? parseNoteCoverImageUrl(coverUrl) : null;
+    if (!coverFile && coverUrl.trim() && !coverImageUrl) {
+      setError("Use an HTTPS URL for the cover image.");
+      return;
+    }
+    if (coverFile && !COVER_IMAGE_TYPES.includes(coverFile.type)) {
+      setError("Choose a JPEG, PNG, WebP, or GIF cover image.");
+      return;
+    }
+    saveInProgress.current = true;
     setSaving(true);
     setError("");
     try {
       const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
-      const payload = { title: cleanTitle, content, tags, is_pinned: isPinned };
+      if (coverFile) {
+        const uploaded = await uploadContentImage(coverFile, "note-covers");
+        coverImageUrl = uploaded.imageUrl;
+        setCoverUrl(coverImageUrl);
+        setCoverFile(null);
+      }
+      const payload = { title: cleanTitle, content, tags, is_pinned: isPinned, cover_image_url: coverImageUrl };
       const columns = NOTE_COLUMNS;
       const result = note
         ? await supabaseBrowser.from("notes").update(payload).eq("id", note.id).select(columns).single()
@@ -89,9 +112,10 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the note.");
     } finally {
+      saveInProgress.current = false;
       setSaving(false);
     }
-  }, [title, content, tagsText, isPinned, note, onSaved, router]);
+  }, [title, content, tagsText, isPinned, coverUrl, coverFile, note, onSaved, router]);
 
   saveRef.current = () => void save();
 
@@ -140,6 +164,19 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
           onChange={(event) => touch(setTagsText)(event.target.value)}
         />
       </div>
+
+      <fieldset disabled={saving} className="min-w-0">
+        <legend className="mb-2 text-sm font-semibold">Cover image</legend>
+        <ImageUploader
+          file={coverFile}
+          onFileChange={touch(setCoverFile)}
+          imageUrl={coverUrl}
+          onImageUrlChange={touch(setCoverUrl)}
+          title={title || "Note cover"}
+          accept={COVER_IMAGE_TYPES.join(",")}
+          description="Used in shared link previews. Uploaded covers are publicly accessible by their image URL."
+        />
+      </fieldset>
 
       <div className="flex items-center justify-between gap-3 lg:hidden">
         <div className="inline-flex rounded-full border border-[var(--color-surface-border)] p-1 text-xs font-semibold">

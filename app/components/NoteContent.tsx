@@ -16,5 +16,5 @@ type NoteContentProps = {
 export default function NoteContent({ content, title, variant, showToc }: NoteContentProps) {
   const format = useMemo(() => detectNoteFormat(content), [content]);
   if (format === "html") return <SandboxedHtml source={content} title={title} eager={variant !== "default"} />;
-  return <BlogContent content={content} format="md" articleTitle={title} variant={variant} showToc={showToc} />;
+  return <BlogContent content={content} format="md" articleTitle={title} variant={variant} showToc={showToc} zoomInlineImages />;
 }
