@@ -1851,7 +1851,7 @@ html, body { overflow-x: clip; }
   min-width: 0;
   max-width: 100%;
 }
-.admin-workspace :is(input, textarea, select) {
+.admin-workspace :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
   box-sizing: border-box;
   display: block;
   width: 100%;

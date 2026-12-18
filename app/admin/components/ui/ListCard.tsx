@@ -36,20 +36,28 @@ export default function ListCard({
           : "border-[var(--color-surface-border)] hover:shadow-md"
       }`}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <div className="flex items-center gap-3">
-          {selectable ? (
-            <input
-              type="checkbox"
-              checked={!!selected}
-              onChange={(event) => onSelectChange?.(event.target.checked)}
-              onClick={(event) => event.stopPropagation()}
-              className="h-4 w-4 shrink-0 accent-[var(--color-electric-blue)]"
-              aria-label="Select row"
-            />
-          ) : null}
-          {thumbnail ? <div className="shrink-0">{thumbnail}</div> : null}
-        </div>
+      <div
+        className={`grid items-center gap-x-4 gap-y-3 ${
+          selectable || thumbnail
+            ? "grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+            : "grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto]"
+        }`}
+      >
+        {selectable || thumbnail ? (
+          <div className="flex shrink-0 items-center gap-3">
+            {selectable ? (
+              <input
+                type="checkbox"
+                checked={!!selected}
+                onChange={(event) => onSelectChange?.(event.target.checked)}
+                onClick={(event) => event.stopPropagation()}
+                className="h-4 w-4 shrink-0 accent-[var(--color-electric-blue)]"
+                aria-label="Select row"
+              />
+            ) : null}
+            {thumbnail ? <div className="shrink-0 overflow-hidden">{thumbnail}</div> : null}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={onOpen}
@@ -68,7 +76,11 @@ export default function ListCard({
             <span className="mt-2.5 flex flex-wrap items-center gap-1.5">{pills}</span>
           ) : null}
         </button>
-        <div className="col-span-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-surface-border)] pt-3 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0">
+        <div
+          className={`flex flex-wrap items-center gap-2 border-t border-[var(--color-surface-border)] pt-3 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0 ${
+            selectable || thumbnail ? "col-span-2" : "col-span-1"
+          }`}
+        >
           {actions}
         </div>
       </div>

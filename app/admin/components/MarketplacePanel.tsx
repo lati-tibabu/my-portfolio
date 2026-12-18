@@ -53,6 +53,7 @@ export default function MarketplacePanel({
   const [form, setForm] = useState<MarketplaceForm>(emptyMarketplaceForm);
   const [file, setFile] = useState<File | null>(null);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"list" | "edit">("list");
   const { confirm, dialogProps } = useConfirmDialog();
 
@@ -341,13 +342,20 @@ export default function MarketplacePanel({
                   pills={<StatusPill tone="info">{item.category}</StatusPill>}
                   thumbnail={
                     item.cover_image_url?.trim() &&
-                    item.cover_image_url.trim() !== DEFAULT_PLACEHOLDER_IMAGE ? (
+                    item.cover_image_url.trim() !== DEFAULT_PLACEHOLDER_IMAGE &&
+                    !failedThumbnails[item.id] ? (
                       <Image
                         src={item.cover_image_url.trim()}
                         alt={item.name}
                         unoptimized
                         width={56}
                         height={56}
+                        onError={() =>
+                          setFailedThumbnails((current) => ({
+                            ...current,
+                            [item.id]: true,
+                          }))
+                        }
                         className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] object-cover"
                       />
                     ) : (
