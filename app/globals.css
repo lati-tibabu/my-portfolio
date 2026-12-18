@@ -1918,3 +1918,64 @@ html, body { overflow-x: clip; }
 .blog-prose .md-mermaid[data-mermaid-state="pending"] .md-mermaid-source { opacity: .45; }
 .blog-prose .md-mermaid-source { margin: 0; overflow-x: auto; text-align: left; white-space: pre; font-family: var(--font-mono), monospace; font-size: .8rem; }
 .blog-prose .md-mermaid[data-mermaid-state="error"]::after { content: "Diagram error: " attr(data-mermaid-error); display: block; margin-top: .5rem; text-align: left; color: var(--color-error); font-size: .75rem; }
+
+/* Custom 404 page: replace global header/footer with logo-only top bar */
+body:has([data-not-found-page]) > .site-header,
+body:has([data-not-found-page]) > #shared-note-top,
+body:has([data-not-found-page]) > footer {
+  display: none;
+}
+
+.not-found-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.not-found-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--color-surface-border) 75%, transparent);
+  background: color-mix(in srgb, var(--color-background) 92%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.not-found-eyebrow {
+  border-inline-start: 3px solid var(--portfolio-accent);
+  padding-inline-start: 12px;
+}
+
+.not-found-card {
+  background: var(--color-surface-container-low);
+}
+
+.not-found-status-dot {
+  background: var(--portfolio-accent);
+}
+
+.not-found-numeral-accent {
+  color: var(--portfolio-accent);
+}
+
+[data-portfolio-ui="current"] .not-found-card {
+  border-radius: 6px;
+  background: var(--portfolio-paper);
+}
+
+[data-portfolio-ui="current"] .not-found-primary {
+  border-color: var(--portfolio-accent);
+  border-radius: 4px;
+  background: var(--portfolio-accent);
+  color: var(--portfolio-accent-ink);
+  font-size: .875rem;
+}
+
+[data-portfolio-ui="current"] .not-found-primary:hover {
+  background: var(--portfolio-accent-hover);
+  border-color: var(--portfolio-accent-hover);
+  color: var(--portfolio-accent-ink);
+}
+
+[data-portfolio-ui="current"] .not-found-secondary {
+  border-radius: 4px;
+  border-color: color-mix(in srgb, var(--portfolio-ink) 35%, var(--portfolio-paper));
+  font-size: .875rem;
+}
