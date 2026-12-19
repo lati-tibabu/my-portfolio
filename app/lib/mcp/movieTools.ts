@@ -46,7 +46,7 @@ export function registerMovieTools(server: McpServer, getClient: () => SupabaseC
 
   server.registerTool("get_movie", {
     title: "Get movie",
-    description: "Read movie details, poster, banner, trailer, rating, notes, and viewing totals by movie ID.",
+    description: "Read movie details, including its description (synopsis), top_cast, poster, banner, trailer, rating, notes, and viewing totals by movie ID.",
     inputSchema: { id: movieIdSchema }, annotations: readOnly,
   }, ({ id }) => respond(async (client) => {
     const movie = await getMovie(client, id);
@@ -56,7 +56,7 @@ export function registerMovieTools(server: McpServer, getClient: () => SupabaseC
 
   server.registerTool("create_movie", {
     title: "Create movie",
-    description: "Add a movie. Poster, banner, and trailer can be public HTTPS URLs. Use rating from 1 to 10.",
+    description: "Add a movie with optional description (synopsis) and top_cast. Poster, banner, and trailer can be public HTTPS URLs. Use rating from 1 to 10.",
     inputSchema: movieSchema, annotations: write,
   }, (input) => respond(async (client) => {
     const [movie] = await createMovies(client, [input]);
@@ -65,13 +65,13 @@ export function registerMovieTools(server: McpServer, getClient: () => SupabaseC
 
   server.registerTool("import_movies", {
     title: "Import movies",
-    description: "Create up to 50 library records in one operation. Existing titles are allowed, so check the library first when importing into an existing collection.",
+    description: "Create up to 50 library records with optional descriptions and cast. Existing titles are allowed, so check the library first when importing into an existing collection.",
     inputSchema: { movies: z.array(movieSchema).min(1).max(50) }, annotations: write,
   }, ({ movies }) => respond(async (client) => ({ movies: await createMovies(client, movies) })));
 
   server.registerTool("update_movie", {
     title: "Update movie",
-    description: "Edit selected movie fields. Omitted fields are preserved. Set a nullable media or rating field to null to clear it.",
+    description: "Edit selected movie fields, including synopsis and top_cast. Omitted fields are preserved. Use an empty description or cast list to clear that field. Set a nullable media or rating field to null to clear it.",
     inputSchema: { id: movieIdSchema, changes: moviePatchSchema.refine((value) => Object.keys(value).length > 0, "Provide at least one change.") },
     annotations: editing,
   }, ({ id, changes }) => respond((client) => updateMovie(client, id, changes)));

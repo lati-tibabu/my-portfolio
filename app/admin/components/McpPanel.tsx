@@ -64,7 +64,7 @@ const TOOL_GROUPS = [
   {
     group: "Movies & Watch Tracker",
     items: [
-      { name: "list_movies / get_movie / create_movie / import_movies / update_movie / delete_movie", desc: "Manage the movie library, posters, banners, trailers, and ratings" },
+      { name: "list_movies / get_movie / create_movie / import_movies / update_movie / delete_movie", desc: "Manage movie descriptions, cast, posters, banners, trailers, and ratings" },
       { name: "list_movie_viewings / log_movie_viewing / update_movie_viewing / delete_movie_viewing", desc: "Manage watch and rewatch history" },
       { name: "list_movie_projects / get_movie_project / create_movie_project / update_movie_project / delete_movie_project", desc: "Manage watch projects, schedules, and archives" },
       { name: "replace_movie_project_queue / set_project_movie_watched", desc: "Reorder movie queues and track progress" },

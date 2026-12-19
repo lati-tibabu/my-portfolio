@@ -21,7 +21,8 @@ export function MovieFields({ movie }: { movie?: Movie }) {
         <Field label="Poster URL"><input name="poster_url" type="url" defaultValue={movie?.poster_url ?? ""} placeholder="https://…" /></Field>
         <Field label="Banner URL"><input name="banner_url" type="url" defaultValue={movie?.banner_url ?? ""} placeholder="https://…" /></Field>
         <Field label="Trailer URL" wide><input name="trailer_url" type="url" defaultValue={movie?.trailer_url ?? ""} placeholder="https://…" /></Field>
-        <Field label="Synopsis" wide><textarea name="synopsis" rows={3} maxLength={8000} defaultValue={movie?.synopsis} /></Field>
+        <Field label="Movie description (optional)" wide><textarea name="synopsis" rows={4} maxLength={8000} defaultValue={movie?.synopsis} /></Field>
+        <Field label="Top cast (optional, one name per line)" wide><textarea name="top_cast" rows={3} maxLength={2420} defaultValue={movie?.top_cast?.join("\n")} /></Field>
         <Field label="Personal notes" wide><textarea name="notes" rows={3} maxLength={8000} defaultValue={movie?.notes} /></Field>
       </div>
       <button className="movie-button movie-button-primary" type="submit">{movie ? "Save movie" : "Add to library"}</button>

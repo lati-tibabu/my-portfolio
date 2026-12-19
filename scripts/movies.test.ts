@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getTrailerEmbed, moviePatchSchema, movieProjectSchema, type MovieQueueItem } from "../app/lib/movies/model";
+import { getTrailerEmbed, moviePatchSchema, movieProjectSchema, movieSchema, type MovieQueueItem } from "../app/lib/movies/model";
 import { planMovieSessions } from "../app/lib/movies/schedule";
 
 const weeklyProject = movieProjectSchema.parse({
@@ -52,4 +52,14 @@ test("movie edits preserve omitted fields and trailer embeds use approved provid
   assert.equal(getTrailerEmbed("https://vimeo.com/12345678"), "https://player.vimeo.com/video/12345678");
   assert.equal(getTrailerEmbed("https://youtube.com.example.com/watch?v=dQw4w9WgXcQ"), null);
   assert.equal(moviePatchSchema.safeParse({ poster_url: "javascript:alert(1)" }).success, false);
+});
+
+test("movie descriptions and cast are optional and cast order is preserved", () => {
+  const movie = movieSchema.parse({ title: "Example" });
+  assert.equal(movie.synopsis, "");
+  assert.deepEqual(movie.top_cast, []);
+  assert.deepEqual(moviePatchSchema.parse({ synopsis: "A short description", top_cast: [" First actor ", "Second actor"] }), {
+    synopsis: "A short description", top_cast: ["First actor", "Second actor"],
+  });
+  assert.deepEqual(moviePatchSchema.parse({ top_cast: [] }), { top_cast: [] });
 });

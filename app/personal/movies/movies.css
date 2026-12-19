@@ -80,6 +80,24 @@
 .movie-hero .movie-button { margin-top: 4px; }
 .movie-tracker-hero { background: radial-gradient(ellipse at 77% 22%, #764c79 0%, transparent 56%), radial-gradient(ellipse at 93% 95%, #a95e47 0%, transparent 58%), #231923; }
 .movie-tracker-hero .movie-progress { max-width: 330px; margin-top: 22px; }
+.movie-detail-scene { position: relative; isolation: isolate; min-height: inherit; }
+.movie-detail-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(100%, 64rem);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.movie-detail-backdrop .movie-artwork { width: 100%; height: 100%; }
+.movie-detail-backdrop img { filter: blur(32px) brightness(.45) saturate(.85); transform: scale(1.12); object-position: center 30%; }
+.movie-detail-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 55% 34%, #21151a14, #19131488 78%), linear-gradient(#19131444, #191314);
+}
 .movie-detail-hero .movie-hero-copy { display: flex; align-items: end; gap: clamp(14px, 4vw, 32px); width: 100%; }
 .movie-detail-hero h1 { font-size: clamp(2rem, 6vw, 5rem); }
 .movie-detail-poster { flex: none; width: clamp(62px, 16vw, 150px); aspect-ratio: 2 / 3; border-radius: 8px; box-shadow: 0 10px 35px #0008; }
@@ -170,6 +188,21 @@
 .movie-stack { display: grid; gap: 12px; }
 .movie-stack:empty { display: none; }
 .movie-prose { white-space: pre-wrap; }
+.movie-overview { display: grid; gap: 22px; }
+.movie-overview h2 { margin-bottom: 10px; }
+.movie-overview > div + div { border-top: 1px solid var(--movie-line); padding-top: 20px; }
+.movie-cast-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.movie-cast-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--movie-line);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: var(--movie-input);
+  font-size: .82rem;
+}
+.movie-cast-list svg { flex: none; color: var(--movie-accent); }
 .movie-history-list { margin-top: 10px; }
 .movie-history-list li + li { border-top: 1px solid var(--movie-line); }
 .movie-history-list summary { padding-block: 10px; }

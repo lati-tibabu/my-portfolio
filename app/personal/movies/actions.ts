@@ -31,6 +31,7 @@ function readMovie(form: FormData) {
     rating: optionalNumber(form, "rating"),
     genres: text(form, "genres").split(",").map((name) => name.trim()).filter(Boolean),
     synopsis: text(form, "synopsis"),
+    top_cast: text(form, "top_cast").split(/\r?\n/).map((name) => name.trim()).filter(Boolean),
     notes: text(form, "notes"),
     poster_url: text(form, "poster_url") || null,
     banner_url: text(form, "banner_url") || null,
