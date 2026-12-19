@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "./supabase/server";
+import { requirePersonalAdmin as requireNotesAdmin } from "./personalAuth";
 import {
   NOTE_COLUMNS,
   NOTES_PAGE_SIZE,
@@ -10,19 +10,7 @@ import {
 export { NOTES_PAGE_SIZE, readingMinutes, noteSlugify, noteExcerpt } from "./notesShared";
 export type { Note } from "./notesShared";
 
-/** Notes are private: 404 for everyone except a signed-in admin. */
-export async function requireNotesAdmin() {
-  const supabase = await createServerSupabaseClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) notFound();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .maybeSingle();
-  if (profile?.role !== "admin") notFound();
-  return supabase;
-}
+export { requireNotesAdmin };
 
 export async function loadNotesPage({
   page,

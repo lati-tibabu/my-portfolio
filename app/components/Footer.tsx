@@ -3,11 +3,12 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { isSharedNotePath } from "../lib/notesShared";
+import { isPersonalPath } from "../lib/personalRoutes";
 import CopyEmailButton from "./CopyEmailButton";
 
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
+  if (isPersonalPath(pathname) || pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
 
   if (isSharedNotePath(pathname)) {
     return (

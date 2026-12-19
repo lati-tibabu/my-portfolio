@@ -52,7 +52,7 @@ export default function Header() {
   const visibleNavLinks = adminEmail
     ? [
         ...navLinks,
-        ...(isAdmin ? [{ name: "Notes", href: "/notes" }] : []),
+        ...(isAdmin ? [{ name: "Personal", href: "/personal" }] : []),
         { name: "Admin", href: "/admin" },
       ]
     : navLinks;
