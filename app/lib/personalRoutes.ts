@@ -8,3 +8,7 @@ export function isPersonalPath(pathname: string | null) {
     pathname.startsWith("/notes/")
   );
 }
+
+export function isMoviesPath(pathname: string | null) {
+  return pathname === "/personal/movies" || pathname?.startsWith("/personal/movies/") === true;
+}

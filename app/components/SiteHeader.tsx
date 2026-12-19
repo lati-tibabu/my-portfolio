@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isSharedNotePath } from "../lib/notesShared";
-import { isPersonalPath } from "../lib/personalRoutes";
+import { isMoviesPath, isPersonalPath } from "../lib/personalRoutes";
 import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import Icon from "./Icon";
@@ -16,7 +16,7 @@ export default function SiteHeader() {
     const isPersonalHome = pathname === "/personal";
 
     return (
-      <header className="site-header sticky top-0 z-50 px-6 print:hidden">
+      <header className={`site-header sticky top-0 z-50 px-6 print:hidden${isMoviesPath(pathname) ? " movie-site-header" : ""}`}>
         <div className="portfolio-frame mx-auto flex h-20 max-w-[1120px] items-center">
           <Link
             href={isPersonalHome ? "/" : "/personal"}
