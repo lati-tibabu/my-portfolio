@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
-import { FiClock, FiPlus, FiStar, FiUser } from "react-icons/fi";
+import { FiClock, FiStar, FiUser } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../lib/personalAuth";
-import { defaultMovieTimezone, movieIdSchema } from "../../../lib/movies/model";
-import { movieToday } from "../../../lib/movies/schedule";
+import { movieIdSchema } from "../../../lib/movies/model";
 import { getMovie, listMovieViewings } from "../../../lib/movies/store";
-import ActionForm from "../components/ActionForm";
 import Artwork from "../components/Artwork";
-import { Field, MovieFields } from "../components/Fields";
-import { MovieBack, MoviePagination, moviesPath, pageNumber } from "../components/Screen";
+import MovieEditor from "../components/MovieEditor";
+import { MovieBack, pageNumber } from "../components/Screen";
 import Trailer from "../components/Trailer";
+import WatchHistory from "../components/WatchHistory";
 
 const limit = 15;
 
@@ -50,6 +49,7 @@ export default async function MovieDetailPage({ params, searchParams }: {
               </ul>
             </div>
           </div>
+          <MovieEditor movie={movie} />
         </section>
         <div className="movie-detail-grid movie-section">
           <div className="movie-stack">
@@ -75,48 +75,8 @@ export default async function MovieDetailPage({ params, searchParams }: {
             )}
             {movie.trailer_url && <section className="movie-panel"><h2>Trailer</h2><Trailer url={movie.trailer_url} title={movie.title} /></section>}
             {movie.notes && <section className="movie-panel"><h2>Personal notes</h2><p className="movie-prose">{movie.notes}</p></section>}
-            <details className="movie-panel movie-disclosure">
-              <summary>Edit movie</summary>
-              <MovieFields movie={movie} />
-              <ActionForm action="deleteMovie" confirm={`Delete “${movie.title}” from the library, its watch history, and all projects?`}>
-                <input type="hidden" name="id" value={id} />
-                <button className="movie-button movie-button-danger" type="submit">Delete movie</button>
-              </ActionForm>
-            </details>
           </div>
-          <section className="movie-panel movie-history">
-            <div className="movie-section-head"><h2>Watch history</h2><span>{total} logged</span></div>
-            <ActionForm action="logViewing">
-              <input type="hidden" name="id" value={id} />
-              <div className="movie-inline-fields">
-                <Field label="Watch date"><input type="date" name="watched_on" defaultValue={movieToday(defaultMovieTimezone)} /></Field>
-                <button type="submit" className="movie-button movie-button-primary"><FiPlus aria-hidden="true" /> Log a watch</button>
-              </div>
-            </ActionForm>
-            {viewings.length > 0 && (
-              <ul className="movie-history-list">
-                {viewings.map((viewing) => (
-                  <li key={viewing.id}>
-                    <details className="movie-disclosure">
-                      <summary>{viewing.watched_on ?? "Date unknown"} {viewing.project_id && <small>Watch project</small>}</summary>
-                      <ActionForm action="updateViewing">
-                        <input type="hidden" name="id" value={viewing.id} />
-                        <div className="movie-inline-fields">
-                          <Field label="Watch date"><input type="date" name="watched_on" defaultValue={viewing.watched_on ?? ""} /></Field>
-                          <button type="submit" className="movie-button">Save date</button>
-                        </div>
-                      </ActionForm>
-                      <ActionForm action="deleteViewing" confirm="Remove this viewing from your history and any linked project progress?">
-                        <input type="hidden" name="id" value={viewing.id} />
-                        <button type="submit" className="movie-button movie-button-danger">Remove viewing</button>
-                      </ActionForm>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <MoviePagination page={page} total={total} limit={limit} href={(next) => `${moviesPath}/${id}?page=${next}`} />
-          </section>
+          <WatchHistory movieId={id} viewings={viewings} lastWatchedOn={movie.last_watched_on} page={page} total={total} limit={limit} />
         </div>
       </div>
     </div>

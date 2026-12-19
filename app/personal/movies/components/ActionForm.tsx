@@ -1,16 +1,21 @@
 "use client";
 
 import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
-import { runMovieAction } from "../actions";
+import { runMovieAction, type MovieActionState } from "../actions";
 
-export default function ActionForm({ action, children, className, confirm, quiet = false }: {
+export default function ActionForm({ action, children, className, confirm, quiet = false, onSaved }: {
   action: Parameters<typeof runMovieAction>[0];
   children: ReactNode;
   className?: string;
   confirm?: string;
   quiet?: boolean;
+  onSaved?: () => void;
 }) {
-  const [state, dispatch, pending] = useActionState(runMovieAction.bind(null, action), {});
+  const [state, dispatch, pending] = useActionState<MovieActionState, FormData>(async (previous, form) => {
+    const result = await runMovieAction(action, previous, form);
+    if (result.message) onSaved?.();
+    return result;
+  }, {});
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

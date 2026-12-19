@@ -203,12 +203,71 @@
   font-size: .82rem;
 }
 .movie-cast-list svg { flex: none; color: var(--movie-accent); }
-.movie-history-list { margin-top: 10px; }
-.movie-history-list li + li { border-top: 1px solid var(--movie-line); }
-.movie-history-list summary { padding-block: 10px; }
-.movie-history-list small { margin-inline-start: 6px; color: var(--movie-muted); }
+.movie-history-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.movie-history-icon, .movie-field-group legend span { display: grid; place-items: center; flex: none; border: 1px solid #80543e; background: #483025; color: var(--movie-accent); }
+.movie-history-icon { width: 43px; height: 43px; border-radius: 13px; }
+.movie-watch-ticket { overflow: hidden; border: 1px solid #80543e; border-radius: 13px; background: radial-gradient(ellipse at 94% 0, #67412d, transparent 76%), #2e201e; }
+.movie-ticket-stats { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 16px 18px; }
+.movie-ticket-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
+.movie-ticket-count strong { font-size: clamp(2.4rem, 5vw, 3.4rem); line-height: 1; letter-spacing: -.07em; color: var(--movie-accent); font-variant-numeric: tabular-nums; }
+.movie-ticket-count span, .movie-ticket-last span { color: var(--movie-muted); font-size: .8rem; }
+.movie-ticket-last { display: grid; gap: 4px; text-align: end; }
+.movie-ticket-last time { font-size: .88rem; }
+.movie-ticket-log { position: relative; padding: 14px 16px 16px; border-top: 1px dashed #976348; background: #21161566; }
+.movie-ticket-log::before, .movie-ticket-log::after { content: ""; position: absolute; top: -7px; width: 13px; height: 13px; border: 1px solid #80543e; border-radius: 50%; background: var(--movie-panel); }
+.movie-ticket-log::before { left: -7px; }
+.movie-ticket-log::after { right: -7px; }
+.movie-ticket-log .movie-inline-fields, .movie-viewing-actions .movie-inline-fields { margin-bottom: 0; }
+.movie-ticket-log input { width: 100%; }
+.movie-history-list { display: grid; gap: 6px; margin-top: 16px; }
+.movie-viewing { border: 1px solid var(--movie-line); border-radius: 10px; background: var(--movie-input); }
+.movie-viewing summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 8px 5px 12px; list-style: none; }
+.movie-viewing summary::-webkit-details-marker { display: none; }
+.movie-viewing summary:hover { color: var(--movie-accent); }
+.movie-viewing[open] > summary { margin: 0; }
+.movie-viewing-marker { width: 7px; height: 7px; border-radius: 50%; background: var(--movie-accent); box-shadow: 0 0 0 3px #ffc08a23; }
+.movie-viewing-meta { display: grid; gap: 2px; font-size: .88rem; }
+.movie-viewing-meta small { color: var(--movie-muted); font-size: .72rem; font-weight: 400; }
+.movie-viewing-actions { padding: 10px 10px 12px; border-top: 1px solid var(--movie-line); }
 .movie-disclosure summary { cursor: pointer; font-weight: 600; }
-.movie-disclosure[open] > summary { margin-bottom: 14px; }
+.movie-disclosure[open]:not(.movie-viewing) > summary { margin-bottom: 14px; }
+.movie-icon-button, .movie-edit-trigger { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--movie-line); border-radius: 10px; background: var(--movie-input); color: var(--movie-accent); }
+button.movie-icon-button, .movie-edit-trigger { cursor: pointer; }
+button.movie-icon-button:hover, .movie-edit-trigger:hover { border-color: var(--movie-accent); background: var(--movie-surface); }
+.movie-viewing .movie-icon-button { width: 34px; height: 34px; border-color: transparent; }
+.movie-edit-trigger { position: absolute; top: clamp(12px, 2.5vw, 24px); right: clamp(12px, 2.5vw, 24px); z-index: 1; background: #241a19e6; border-color: #986649; }
+.movie-detail-hero { padding-top: max(68px, clamp(24px, 5vw, 64px)); }
+.movie-editor-dialog {
+  --movie-editor-inset: clamp(16px, 4vw, 30px);
+  position: fixed;
+  inset: 0;
+  width: min(820px, calc(100% - 24px));
+  max-height: min(88dvh, 880px);
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid #80543e;
+  border-radius: 18px;
+  background: var(--movie-panel);
+  color: var(--movie-ink);
+  box-shadow: 0 35px 100px #000b;
+}
+.movie-editor-dialog[open] { display: flex; flex-direction: column; }
+.movie-editor-dialog::backdrop { background: #0f090cba; backdrop-filter: blur(7px); }
+html:has(.movie-editor-dialog[open]) { overflow: hidden; }
+.movie-editor-head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px var(--movie-editor-inset); border-bottom: 1px solid var(--movie-line); background: radial-gradient(ellipse at 92% 0, #69432f, transparent 76%), #2b1e1d; }
+.movie-editor-head h2 { font-size: clamp(1.35rem, 4vw, 2rem); font-weight: 600; letter-spacing: -.045em; }
+.movie-editor-head p { margin: 3px 0 0; color: var(--movie-muted); font-size: .85rem; overflow-wrap: anywhere; }
+.movie-editor-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: 68px; padding: 20px var(--movie-editor-inset); }
+.movie-editor-groups { display: grid; gap: 18px; }
+.movie-field-group { min-width: 0; border: 1px solid var(--movie-line); border-radius: 13px; padding: 12px clamp(12px, 3vw, 20px) 16px; background: linear-gradient(160deg, var(--movie-surface), var(--movie-panel)); }
+.movie-field-group legend { display: flex; align-items: center; gap: 8px; padding-inline: 5px; font-size: .96rem; font-weight: 600; }
+.movie-field-group legend span { width: 32px; height: 32px; border-radius: 8px; }
+.movie-field-group .movie-fields { margin-bottom: 0; }
+.movie-field-group .movie-field > span { color: var(--movie-muted); }
+.movie-field-group textarea { padding-block: 10px; }
+.movie-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.movie-editor-dialog .movie-editor-actions { position: sticky; bottom: -20px; z-index: 1; margin-inline: calc(-1 * var(--movie-editor-inset)); padding: 9px var(--movie-editor-inset); border-top: 1px solid var(--movie-line); background: var(--movie-panel); }
+.movie-editor-dialog .movie-editor-delete { margin-top: 14px; padding-top: 5px; border-top: 1px solid var(--movie-line); }
 .movie-trailer { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #161212; }
 
 .movie-project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 12px; }

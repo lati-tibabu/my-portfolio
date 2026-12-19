@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { FiFilm, FiImage, FiAlignLeft, FiCheck } from "react-icons/fi";
 import { defaultMovieTimezone, movieWeekdays, type Movie, type MovieProject } from "../../../lib/movies/model";
 import ActionForm from "./ActionForm";
 
@@ -8,24 +9,42 @@ export function Field({ label, children, wide }: { label: string; children: Reac
   return <label className={wide ? "movie-field movie-field-wide" : "movie-field"}><span>{label}</span>{children}</label>;
 }
 
-export function MovieFields({ movie }: { movie?: Movie }) {
+function MovieFieldGroup({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <ActionForm action="saveMovie">
+    <fieldset className="movie-field-group">
+      <legend><span>{icon}</span>{title}</legend>
+      <div className="movie-fields">{children}</div>
+    </fieldset>
+  );
+}
+
+export function MovieFields({ movie, onCancel, onSaved }: { movie?: Movie; onCancel?: () => void; onSaved?: () => void }) {
+  return (
+    <ActionForm action="saveMovie" className="movie-editor-form" onSaved={onSaved}>
       {movie && <input type="hidden" name="id" value={movie.id} />}
-      <div className="movie-fields">
-        <Field label="Title" wide><input name="title" defaultValue={movie?.title} required maxLength={200} /></Field>
-        <Field label="Release year"><input name="release_year" type="number" min={1888} max={2200} defaultValue={movie?.release_year ?? ""} /></Field>
-        <Field label="Runtime in minutes"><input name="runtime_minutes" type="number" min={1} max={1440} defaultValue={movie?.runtime_minutes ?? ""} /></Field>
-        <Field label="Genres (comma separated)"><input name="genres" defaultValue={movie?.genres.join(", ")} placeholder="Action, Adventure" /></Field>
-        <Field label="Your rating out of 10"><input name="rating" type="number" min={1} max={10} defaultValue={movie?.rating ?? ""} /></Field>
-        <Field label="Poster URL"><input name="poster_url" type="url" defaultValue={movie?.poster_url ?? ""} placeholder="https://…" /></Field>
-        <Field label="Banner URL"><input name="banner_url" type="url" defaultValue={movie?.banner_url ?? ""} placeholder="https://…" /></Field>
-        <Field label="Trailer URL" wide><input name="trailer_url" type="url" defaultValue={movie?.trailer_url ?? ""} placeholder="https://…" /></Field>
-        <Field label="Movie description (optional)" wide><textarea name="synopsis" rows={4} maxLength={8000} defaultValue={movie?.synopsis} /></Field>
-        <Field label="Top cast (optional, one name per line)" wide><textarea name="top_cast" rows={3} maxLength={2420} defaultValue={movie?.top_cast?.join("\n")} /></Field>
-        <Field label="Personal notes" wide><textarea name="notes" rows={3} maxLength={8000} defaultValue={movie?.notes} /></Field>
+      <div className="movie-editor-groups">
+        <MovieFieldGroup title="Movie details" icon={<FiFilm aria-hidden="true" />}>
+          <Field label="Title" wide><input name="title" defaultValue={movie?.title} required maxLength={200} /></Field>
+          <Field label="Release year"><input name="release_year" type="number" min={1888} max={2200} defaultValue={movie?.release_year ?? ""} /></Field>
+          <Field label="Runtime in minutes"><input name="runtime_minutes" type="number" min={1} max={1440} defaultValue={movie?.runtime_minutes ?? ""} /></Field>
+          <Field label="Genres (comma separated)"><input name="genres" defaultValue={movie?.genres.join(", ")} placeholder="Action, Adventure" /></Field>
+          <Field label="Your rating out of 10"><input name="rating" type="number" min={1} max={10} defaultValue={movie?.rating ?? ""} /></Field>
+        </MovieFieldGroup>
+        <MovieFieldGroup title="Artwork and trailer" icon={<FiImage aria-hidden="true" />}>
+          <Field label="Poster URL"><input name="poster_url" type="url" defaultValue={movie?.poster_url ?? ""} placeholder="https://…" /></Field>
+          <Field label="Banner URL"><input name="banner_url" type="url" defaultValue={movie?.banner_url ?? ""} placeholder="https://…" /></Field>
+          <Field label="Trailer URL" wide><input name="trailer_url" type="url" defaultValue={movie?.trailer_url ?? ""} placeholder="https://…" /></Field>
+        </MovieFieldGroup>
+        <MovieFieldGroup title="Story and cast" icon={<FiAlignLeft aria-hidden="true" />}>
+          <Field label="Movie description" wide><textarea name="synopsis" rows={4} maxLength={8000} defaultValue={movie?.synopsis} /></Field>
+          <Field label="Top cast"><textarea name="top_cast" rows={3} maxLength={2420} placeholder="One name per line" defaultValue={movie?.top_cast?.join("\n")} /></Field>
+          <Field label="Personal notes"><textarea name="notes" rows={3} maxLength={8000} defaultValue={movie?.notes} /></Field>
+        </MovieFieldGroup>
       </div>
-      <button className="movie-button movie-button-primary" type="submit">{movie ? "Save movie" : "Add to library"}</button>
+      <div className="movie-editor-actions">
+        {onCancel && <button className="movie-button" type="button" onClick={onCancel}>Cancel</button>}
+        <button className="movie-button movie-button-primary" type="submit"><FiCheck aria-hidden="true" />{movie ? "Save changes" : "Add to library"}</button>
+      </div>
     </ActionForm>
   );
 }
