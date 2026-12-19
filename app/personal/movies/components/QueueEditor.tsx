@@ -61,7 +61,7 @@ export default function QueueEditor({ projectId, revision, queue, initial }: {
         </form>
         {error && <p role="alert" className="movie-action-error">{error}</p>}
         {pending && <p role="status">Searching…</p>}
-        <ul className="movie-picker-list">
+        <ul className="movie-picker-list movie-picker-scroll" tabIndex={0} aria-label="Library search results">
           {results.movies.map((movie) => {
             const added = draft.some((item) => item.id === movie.id);
             return <li key={movie.id}>
@@ -81,11 +81,11 @@ export default function QueueEditor({ projectId, revision, queue, initial }: {
         </div>
       </div>
       <div>
-        <h3>Queue order</h3>
+        <h3>Queue order <span>{draft.length}</span></h3>
         <ActionForm action="replaceQueue">
           <input type="hidden" name="id" value={projectId} />
           <input type="hidden" name="queue_revision" value={revision} />
-          <ol className="movie-picker-list">
+          <ol className="movie-picker-list movie-picker-scroll" tabIndex={0} aria-label="Current watch order">
             {draft.map((item, index) => (
               <li key={item.id}>
                 <input type="hidden" name="movie_ids" value={item.id} />
@@ -99,7 +99,7 @@ export default function QueueEditor({ projectId, revision, queue, initial }: {
             ))}
           </ol>
           {draft.length === 0 && <p>Add a movie to start the queue.</p>}
-          <button className="movie-button movie-button-primary" type="submit" disabled={!dirty}>Save queue</button>
+          <div className="movie-queue-save"><button className="movie-button movie-button-primary" type="submit" disabled={!dirty}>Save queue</button></div>
         </ActionForm>
       </div>
     </div>

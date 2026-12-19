@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiCalendar, FiCheck, FiClock, FiPlay } from "react-icons/fi";
+import { FiArrowUpRight, FiCalendar, FiCheck, FiClock, FiPlay } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../../lib/personalAuth";
 import { movieIdSchema } from "../../../../lib/movies/model";
 import { describeMovieSchedule, movieToday, planMovieSessions } from "../../../../lib/movies/schedule";
@@ -8,45 +8,110 @@ import { getMovieProject, getMovieProjectQueue, listMovies } from "../../../../l
 import ActionForm from "../../components/ActionForm";
 import Artwork from "../../components/Artwork";
 import { ProjectFields } from "../../components/Fields";
+import ProjectDialog from "../../components/ProjectDialog";
 import QueueEditor from "../../components/QueueEditor";
-import { MovieBack, moviesPath, Progress } from "../../components/Screen";
+import { MovieBack, MoviePagination, moviesPath, pageNumber, Progress, trackerPath } from "../../components/Screen";
 
+const queueLimit = 8;
 const displayDay = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const showtime = (date: string, time: string) => `${displayDay.format(new Date(`${date}T00:00:00Z`))} · ${time}`;
 
-export default async function MovieProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MovieProjectPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ queue?: string; page?: string }>;
+}) {
   const client = await requirePersonalAdmin();
   const { id } = await params;
   if (!movieIdSchema.safeParse(id).success) notFound();
   const project = await getMovieProject(client, id);
   if (!project) notFound();
 
-  const [queue, library] = await Promise.all([
-    getMovieProjectQueue(client, id), listMovies(client, { sort: "title", limit: 12 }),
+  const [queue, library, query] = await Promise.all([
+    getMovieProjectQueue(client, id), listMovies(client, { sort: "title", limit: 12 }), searchParams,
   ]);
   const schedule = describeMovieSchedule(project);
   const plan = planMovieSessions(project, queue);
   const watched = queue.filter((item) => item.viewing_id).length;
+  const remaining = queue.length - watched;
+  const activeFilter = query.queue === "all" || query.queue === "watched" || query.queue === "remaining"
+    ? query.queue : remaining === 0 && watched > 0 ? "watched" : "remaining";
+  const entries = queue.map((movie, index) => ({ movie, number: index + 1 })).filter(({ movie }) => (
+    activeFilter === "all" || (activeFilter === "watched" ? Boolean(movie.viewing_id) : !movie.viewing_id)
+  ));
+  const page = Math.min(pageNumber(query.page), Math.max(1, Math.ceil(entries.length / queueLimit)));
+  const visible = entries.slice((page - 1) * queueLimit, page * queueLimit);
+  const next = !project.archived ? queue.find((movie) => !movie.viewing_id) : undefined;
+  const [nextSession, ...laterSessions] = plan.sessions;
+  const queueHref = (filter: string, nextPage = 1) => (
+    `${trackerPath}/${id}?queue=${filter}${nextPage > 1 ? `&page=${nextPage}` : ""}#watch-queue`
+  );
+  const filters = [
+    { id: "remaining", label: "To watch", count: remaining },
+    { id: "watched", label: "Watched", count: watched },
+    { id: "all", label: "All", count: queue.length },
+  ];
 
   return (
-    <div className="movie-shell">
-      <MovieBack tracker />
-      <section className="movie-hero movie-tracker-hero">
-        <div className="movie-hero-copy">
-          <h1>{project.title}</h1>
+    <div className="movie-shell movie-project">
+      <div className="movie-project-toolbar">
+        <MovieBack tracker />
+        <ProjectDialog mode="settings" title={project.title}>
+          <ProjectFields project={project} today={movieToday(project.timezone)} />
+          <ActionForm action="deleteProject" className="movie-editor-delete"
+            confirm={`Delete “${project.title}” and its queue? Movie records and viewings will stay in your library.`}>
+            <input type="hidden" name="id" value={id} />
+            <button type="submit" className="movie-button movie-button-danger">Delete project</button>
+          </ActionForm>
+        </ProjectDialog>
+      </div>
+
+      <section className="movie-project-summary" aria-labelledby="movie-project-title">
+        <div className="movie-project-intro">
+          <h1 id="movie-project-title">{project.title}</h1>
           {project.description && <p>{project.description}</p>}
-          <span className="movie-schedule-label"><FiCalendar aria-hidden="true" /> {project.archived ? "Archived project" : `${schedule.goal} per ${schedule.period} · ${schedule.days}`}</span>
+          <span className="movie-schedule-label">
+            <FiCalendar aria-hidden="true" /> {project.archived ? "Archived project" : `${schedule.goal} per ${schedule.period} · ${schedule.days}`}
+          </span>
           <Progress label={`${watched} of ${queue.length} watched`} value={watched} max={queue.length} />
         </div>
+        {next && (
+          <Link href={`${moviesPath}/${next.movie_id}`} className="movie-project-next">
+            <Artwork source={next.poster_url} className="movie-project-next-poster" />
+            <div>
+              <span>Next up</span>
+              <h2>{next.title}</h2>
+              {nextSession && <time dateTime={`${nextSession.date}T${nextSession.time}`}>{showtime(nextSession.date, nextSession.time)}</time>}
+            </div>
+            <FiArrowUpRight size={19} aria-hidden="true" />
+          </Link>
+        )}
       </section>
 
-      <div className="movie-detail-grid movie-section">
-        <section className="movie-panel">
-          <div className="movie-section-head"><h2>Watch queue</h2><a className="movie-button" href="#edit-queue">Manage queue</a></div>
-          {queue.length ? (
+      <div className="movie-project-board">
+        <section id="watch-queue" className="movie-panel movie-project-queue" aria-labelledby="watch-queue-title">
+          <div className="movie-section-head">
+            <h2 id="watch-queue-title">Watch queue</h2>
+            <ProjectDialog mode="queue" title={project.title}>
+              <QueueEditor key={project.queue_revision} projectId={id} revision={project.queue_revision} queue={queue} initial={{
+                movies: library.movies.map(({ id: movieId, title, release_year }) => ({ id: movieId, title, release_year })),
+                total: library.total,
+              }} />
+            </ProjectDialog>
+          </div>
+          {queue.length > 0 && (
+            <nav className="movie-queue-filters" aria-label="Filter watch queue">
+              {filters.map(({ id: filter, label, count }) => (
+                <Link key={filter} href={queueHref(filter)} aria-current={filter === activeFilter ? "page" : undefined}>
+                  {label} <span>{count}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
+          {visible.length > 0 ? (
             <ol className="movie-queue-list">
-              {queue.map((movie, index) => (
-                <li key={movie.movie_id}>
-                  <span className="movie-queue-position" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              {visible.map(({ movie, number }) => (
+                <li key={movie.movie_id} value={number}>
+                  <span className="movie-queue-position" aria-hidden="true">{String(number).padStart(2, "0")}</span>
                   <Artwork source={movie.poster_url} className="movie-queue-art" />
                   <Link href={`${moviesPath}/${movie.movie_id}`}>
                     {movie.title}
@@ -65,40 +130,29 @@ export default async function MovieProjectPage({ params }: { params: Promise<{ i
                 </li>
               ))}
             </ol>
-          ) : <p>Add movies in the order you want to watch them.</p>}
+          ) : (
+            <p className="movie-queue-empty">{queue.length === 0 ? "Add movies from your library to start the queue." : activeFilter === "watched" ? "No movies watched yet." : "You’ve finished this queue."}</p>
+          )}
+          <MoviePagination page={page} total={entries.length} limit={queueLimit} href={(nextPage) => queueHref(activeFilter, nextPage)} />
         </section>
-        <section className="movie-panel">
-          <h2>Showtimes</h2>
-          <p className="movie-schedule-label"><FiClock aria-hidden="true" /> {schedule.times.join(", ")} · {project.timezone.replaceAll("_", " ")}</p>
+
+        <section className="movie-panel movie-project-agenda" aria-labelledby="project-showtimes">
+          <div className="movie-section-head"><h2 id="project-showtimes">Showtimes</h2><FiClock aria-hidden="true" /></div>
+          <p className="movie-schedule-label">{schedule.times.join(", ")} · {project.timezone.replaceAll("_", " ")}</p>
           {!project.archived && <Progress label={`${plan.completedThisPeriod} of ${plan.goal} watched this ${plan.period}`} value={plan.completedThisPeriod} max={plan.goal} />}
-          {plan.sessions.length > 0 ? (
+          {laterSessions.length > 0 && (
             <ol className="movie-timeline">
-              {plan.sessions.map(({ movie, date, time }, index) => (
+              {laterSessions.map(({ movie, date, time }) => (
                 <li key={movie.movie_id}>
-                  <span>{index === 0 ? "Next up · " : ""}{displayDay.format(new Date(`${date}T00:00:00Z`))} · {time}</span>
+                  <time dateTime={`${date}T${time}`}>{showtime(date, time)}</time>
                   <Link href={`${moviesPath}/${movie.movie_id}`}>{movie.title}</Link>
                 </li>
               ))}
             </ol>
-          ) : <p>{project.archived ? "This project is archived." : queue.length ? "You’ve finished this queue." : "Showtimes appear when you add movies."}</p>}
+          )}
+          {!nextSession && <p className="movie-agenda-empty">{project.archived ? "This project is archived." : queue.length ? "You’ve finished this queue." : "Showtimes appear when you add movies."}</p>}
         </section>
       </div>
-
-      <section id="edit-queue" className="movie-panel movie-section">
-        <h2>Manage queue</h2>
-        <QueueEditor key={project.queue_revision} projectId={id} revision={project.queue_revision} queue={queue} initial={{
-          movies: library.movies.map(({ id: movieId, title, release_year }) => ({ id: movieId, title, release_year })),
-          total: library.total,
-        }} />
-      </section>
-      <details className="movie-panel movie-disclosure movie-section">
-        <summary>Schedule and project settings</summary>
-        <ProjectFields project={project} today={movieToday(project.timezone)} />
-        <ActionForm action="deleteProject" confirm={`Delete “${project.title}” and its queue? Movie records and viewings will stay in your library.`}>
-          <input type="hidden" name="id" value={id} />
-          <button type="submit" className="movie-button movie-button-danger">Delete project</button>
-        </ActionForm>
-      </details>
     </div>
   );
 }
