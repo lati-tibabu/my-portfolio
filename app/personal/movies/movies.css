@@ -98,11 +98,27 @@
   inset: 0;
   background: radial-gradient(ellipse at 55% 34%, #21151a14, #19131488 78%), linear-gradient(#19131444, #191314);
 }
-.movie-detail-hero .movie-hero-copy { display: flex; align-items: end; gap: clamp(14px, 4vw, 32px); width: 100%; }
-.movie-detail-hero h1 { font-size: clamp(2rem, 6vw, 5rem); }
-.movie-detail-poster { flex: none; width: clamp(62px, 16vw, 150px); aspect-ratio: 2 / 3; border-radius: 8px; box-shadow: 0 10px 35px #0008; }
-.movie-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; font-size: .83rem; color: #f0d9ca; }
+.movie-detail-hero { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(320px, 33vw, 415px); overflow: hidden; padding: 55px clamp(22px, 3.4vw, 42px); border: 1px solid #59434b; border-radius: 19px; background: #211b22; color: #f6e8ef; }
+.movie-detail-art { position: absolute; inset: 0 auto 0 0; z-index: -1; width: 58%; background: transparent; mask-image: linear-gradient(90deg, #000 16%, #000d 48%, transparent 97%); }
+.movie-detail-art img { object-position: center 28%; filter: brightness(.77) saturate(.93); }
+.movie-detail-heading { min-width: 0; padding-inline-end: 22px; }
+.movie-detail-hero:has(.movie-detail-art) .movie-detail-heading { margin-inline-start: 35%; }
+.movie-detail-kicker, .movie-detail-genres { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.movie-detail-kicker { gap: 8px 10px; margin-bottom: 16px; font-size: .84rem; }
+.movie-detail-year { color: #ffbfa8; font-weight: 600; font-variant-numeric: tabular-nums; }
+.movie-detail-slash { color: #ba8d82; }
+.movie-detail-genres li { padding: 4px 13px; border: 1px solid #654a50; border-radius: 999px; background: #342a32; color: #f3d4ca; }
+.movie-detail-hero h1 { margin: 0; color: inherit; font: 400 clamp(2.3rem, 4.9vw, 4.05rem)/1.01 Georgia, "Times New Roman", serif; letter-spacing: -.05em; overflow-wrap: anywhere; }
+.movie-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: clamp(18px, 3.5vw, 40px); padding-top: 15px; border-top: 1px solid #604a50; font-size: .9rem; color: #f0d9ca; }
 .movie-meta li, .movie-schedule-label { display: inline-flex; align-items: center; gap: 7px; }
+.movie-poster-trigger { position: absolute; inset: auto auto clamp(14px, 3vw, 28px) clamp(14px, 3vw, 28px); z-index: 1; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px; border: 1px solid #d6a9979c; border-radius: 8px; background: #211922e8; color: #fff0e8; font-size: .8rem; cursor: pointer; }
+.movie-poster-trigger:hover { border-color: var(--movie-accent); }
+.movie-poster-dialog { position: fixed; inset: 0; width: min(calc(100% - 24px), 540px); max-width: none; max-height: calc(100dvh - 24px); margin: auto; overflow: hidden; border: 1px solid #59434b; border-radius: 15px; background: #211b22; color: var(--movie-ink); box-shadow: 0 24px 100px #000b; }
+.movie-poster-dialog::backdrop { background: #100d12dc; backdrop-filter: blur(8px); }
+.movie-poster-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #59434b; }
+.movie-poster-dialog-header h2 { font-size: .97rem; font-weight: 600; overflow-wrap: anywhere; }
+.movie-poster-image { position: relative; display: grid; place-items: center; height: min(74dvh, 760px, calc((100vw - 26px) * 1.5)); padding: 10px; background: #151217; color: var(--movie-muted); }
+.movie-poster-image img { object-fit: contain; }
 
 .movie-section { margin-top: clamp(24px, 4vw, 44px); scroll-margin-top: 6rem; }
 .movie-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
@@ -236,7 +252,6 @@ button.movie-icon-button, .movie-edit-trigger { cursor: pointer; }
 button.movie-icon-button:hover, .movie-edit-trigger:hover { border-color: var(--movie-accent); background: var(--movie-surface); }
 .movie-viewing .movie-icon-button { width: 34px; height: 34px; border-color: transparent; }
 .movie-edit-trigger { position: absolute; top: clamp(12px, 2.5vw, 24px); right: clamp(12px, 2.5vw, 24px); z-index: 1; background: #241a19e6; border-color: #986649; }
-.movie-detail-hero { padding-top: max(68px, clamp(24px, 5vw, 64px)); }
 .movie-editor-dialog {
   --movie-editor-inset: clamp(16px, 4vw, 30px);
   position: fixed;
@@ -253,7 +268,7 @@ button.movie-icon-button:hover, .movie-edit-trigger:hover { border-color: var(--
 }
 .movie-editor-dialog[open] { display: flex; flex-direction: column; }
 .movie-editor-dialog::backdrop { background: #0f090cba; backdrop-filter: blur(7px); }
-html:has(.movie-editor-dialog[open]) { overflow: hidden; }
+html:has(.movie-editor-dialog[open], .movie-poster-dialog[open]) { overflow: hidden; }
 .movie-editor-head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px var(--movie-editor-inset); border-bottom: 1px solid var(--movie-line); background: radial-gradient(ellipse at 92% 0, #69432f, transparent 76%), #2b1e1d; }
 .movie-editor-head h2 { font-size: clamp(1.35rem, 4vw, 2rem); font-weight: 600; letter-spacing: -.045em; }
 .movie-editor-head p { margin: 3px 0 0; color: var(--movie-muted); font-size: .85rem; overflow-wrap: anywhere; }
@@ -342,6 +357,12 @@ html:has(.movie-editor-dialog[open]) { overflow: hidden; }
 .movie-row-actions button:hover:not(:disabled) { background: var(--movie-surface); }
 
 @media (max-width: 680px) {
+  .movie-detail-hero { display: block; min-height: 0; padding: 64px 18px 24px; }
+  .movie-detail-hero:has(.movie-detail-art) { padding-top: 205px; }
+  .movie-detail-hero:has(.movie-detail-art) .movie-detail-heading { margin-inline-start: 0; }
+  .movie-detail-heading { padding: 0; }
+  .movie-detail-art { inset: 0 0 auto; width: 100%; height: 247px; mask-image: linear-gradient(#000 20%, #000c 55%, transparent); }
+  .movie-poster-trigger { inset: 135px auto auto 18px; }
   .movie-detail-grid, .movie-queue-editor { grid-template-columns: minmax(0, 1fr); }
   .movie-project-summary, .movie-project-board { grid-template-columns: minmax(0, 1fr); }
   .movie-project-next { grid-template-columns: 50px minmax(0, 1fr) auto; }

@@ -5,6 +5,7 @@ import { movieIdSchema } from "../../../lib/movies/model";
 import { getMovie, listMovieViewings } from "../../../lib/movies/store";
 import Artwork from "../components/Artwork";
 import MovieEditor from "../components/MovieEditor";
+import PosterViewer from "../components/PosterViewer";
 import { MovieBack, pageNumber } from "../components/Screen";
 import Trailer from "../components/Trailer";
 import WatchHistory from "../components/WatchHistory";
@@ -35,20 +36,29 @@ export default async function MovieDetailPage({ params, searchParams }: {
       )}
       <div className="movie-shell">
         <MovieBack />
-        <section className="movie-hero movie-detail-hero">
-          {movie.banner_url && <Artwork className="movie-hero-art" source={movie.banner_url} priority />}
-          <div className="movie-hero-copy">
-            {movie.poster_url && <Artwork className="movie-detail-poster" source={movie.poster_url} />}
-            <div>
-              <h1>{movie.title}</h1>
+        <section className="movie-detail-hero" aria-labelledby="movie-title">
+          {backdrop && <Artwork className="movie-detail-art" source={backdrop} priority />}
+          <div className="movie-detail-heading">
+            {(movie.release_year || movie.genres.length > 0) && (
+              <div className="movie-detail-kicker">
+                {movie.release_year && <span className="movie-detail-year">{movie.release_year}</span>}
+                {movie.release_year && movie.genres.length > 0 && <span className="movie-detail-slash" aria-hidden="true">/</span>}
+                {movie.genres.length > 0 && (
+                  <ul className="movie-detail-genres" aria-label="Genres">
+                    {movie.genres.map((genre, index) => <li key={`${genre}-${index}`}>{genre}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
+            <h1 id="movie-title">{movie.title}</h1>
+            {(movie.runtime_minutes || movie.rating) && (
               <ul className="movie-meta">
-                {movie.release_year && <li>{movie.release_year}</li>}
                 {movie.runtime_minutes && <li><FiClock aria-hidden="true" /> {movie.runtime_minutes} min</li>}
                 {movie.rating && <li><FiStar aria-hidden="true" /> {movie.rating}/10</li>}
-                {movie.genres.map((genre, index) => <li key={`${genre}-${index}`}>{genre}</li>)}
               </ul>
-            </div>
+            )}
           </div>
+          {movie.poster_url && <PosterViewer source={movie.poster_url} title={movie.title} />}
           <MovieEditor movie={movie} />
         </section>
         <div className="movie-detail-grid movie-section">
