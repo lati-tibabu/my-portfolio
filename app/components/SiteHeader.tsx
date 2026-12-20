@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isSharedNotePath } from "../lib/notesShared";
-import { isMoviesPath, isPersonalPath } from "../lib/personalRoutes";
+import { isPersonalPath } from "../lib/personalRoutes";
+import PersonalThemeToggle from "../personal/components/PersonalThemeToggle";
 import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import Icon from "./Icon";
@@ -14,10 +15,15 @@ export default function SiteHeader() {
 
   if (isPersonalPath(pathname)) {
     const isPersonalHome = pathname === "/personal";
+    const isCinemaPersonalSpace = pathname === "/personal" || pathname?.startsWith("/personal/") === true;
 
     return (
-      <header className={`site-header sticky top-0 z-50 px-6 print:hidden${isMoviesPath(pathname) ? " movie-site-header" : ""}`}>
-        <div className="portfolio-frame mx-auto flex h-20 max-w-[1120px] items-center">
+      <header
+        className={`site-header sticky top-0 z-50 px-6 print:hidden${
+          isCinemaPersonalSpace ? " personal-site-header" : ""
+        }`}
+      >
+        <div className="portfolio-frame mx-auto flex h-20 max-w-[1040px] items-center justify-between gap-4">
           <Link
             href={isPersonalHome ? "/" : "/personal"}
             aria-label={isPersonalHome ? "Back to Lati Tibabu home" : "Back to Personal"}
@@ -26,6 +32,7 @@ export default function SiteHeader() {
             <Icon name="arrow-left" size={16} />
             <Logo size="medium" />
           </Link>
+          {isCinemaPersonalSpace && <PersonalThemeToggle />}
         </div>
       </header>
     );

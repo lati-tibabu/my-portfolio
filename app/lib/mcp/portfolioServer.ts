@@ -7,8 +7,10 @@ import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
+import { registerLearningReviewTools } from "./learningReviewTools";
 import { registerMovieTools } from "./movieTools";
 import { fetchPublicImage } from "./publicImageDownload";
+import { registerWorkspaceTools } from "./workspaceTools";
 
 const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
 const STORAGE_BUCKET = "portfolio-media";
@@ -2237,6 +2239,8 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   );
 
   registerMovieTools(server, getServiceClient, getSiteUrl);
+  registerWorkspaceTools(server, getServiceClient, getSiteUrl);
+  registerLearningReviewTools(server, getServiceClient, getSiteUrl);
 
   return server;
 }
