@@ -9,7 +9,6 @@ import ProjectJourney from "./components/ProjectJourney";
 import SelectedProjects from "./components/SelectedProjects";
 import ProjectBrief from "./components/ProjectBrief";
 import ClassicHomeSections from "./components/ClassicHomeSections";
-import { getPortfolioAppearance } from "./lib/portfolioAppearance";
 import ProductImage from "./components/ProductImage";
 import Icon from "./components/Icon";
 import TestimonialsMarquee from "./components/TestimonialsMarquee";
@@ -65,7 +64,6 @@ export default async function Home() {
     statsFromCms,
     graphicsFromCms,
     mostViewedPosts,
-    appearance,
     activeResume,
   ] = await Promise.all([
     loadMarketplaceItems(),
@@ -75,10 +73,9 @@ export default async function Home() {
     loadStats(),
     loadGraphicsItems(),
     loadMostViewedBlogPosts(3),
-    getPortfolioAppearance(),
     loadActiveResume(),
   ]);
-  const classic = appearance === "classic";
+  const classic = true;
   const hero: HeroContent = heroFromCms ?? defaultHeroContent;
   const aura = marketplaceItems.find((item) => /aura.*backend/i.test(item.name));
   const featuredProduct = aura ?? marketplaceItems[0];

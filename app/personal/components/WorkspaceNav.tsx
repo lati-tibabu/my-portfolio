@@ -10,6 +10,7 @@ import {
   FiFilm,
   FiFolder,
   FiInbox,
+  FiMusic,
   FiSun,
 } from "react-icons/fi";
 
@@ -22,6 +23,7 @@ const navItems = [
   { href: "/personal/review", label: "Review", Icon: FiCalendar },
   { href: "/notes", label: "Notes", Icon: FiFileText },
   { href: "/personal/movies", label: "Movies", Icon: FiFilm },
+  { href: "/personal/playlists", label: "Playlists", Icon: FiMusic },
 ];
 
 export default function WorkspaceNav() {

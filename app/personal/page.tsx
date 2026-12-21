@@ -7,6 +7,7 @@ import {
   FiFilm,
   FiFolder,
   FiInbox,
+  FiMusic,
   FiStar,
   FiSun,
 } from "react-icons/fi";
@@ -27,6 +28,7 @@ const personalSections = [
   { title: "Follow-ups", href: "/personal/follow-ups", description: "Tasks and client waiting list", Icon: FiCheckSquare },
   { title: "Notes", href: "/notes", description: "Private notes", Icon: FiFileText },
   { title: "Movies", href: "/personal/movies", description: "Library and watch tracker", Icon: FiFilm },
+  { title: "Playlists", href: "/personal/playlists", description: "YouTube music collections", Icon: FiMusic },
   { title: "Books", href: "/personal/books", description: "Reading and learning queue", Icon: FiBookOpen },
   { title: "Weekly review", href: "/personal/review", description: "Snapshots and top priorities", Icon: FiCalendar },
 ];

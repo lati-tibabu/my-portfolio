@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
-import PortfolioAppearanceToggle from "./PortfolioAppearanceToggle";
 import Logo from "./Logo";
 import Icon from "./Icon";
 import { hasSupabaseBrowserConfig, supabaseBrowser } from "../lib/supabase/browser";
@@ -125,7 +124,6 @@ export default function Header() {
           {visibleNavLinks.map((link) => <Link key={link.href} href={link.href} aria-current={pathname === link.href || pathname.startsWith(`${link.href}/`) ? "page" : undefined}>{link.name}</Link>)}
         </nav>
         <div className="header-actions flex items-center gap-2.5 sm:gap-3">
-          {!isAdminRoute && <PortfolioAppearanceToggle />}
           <button
             type="button"
             onClick={openCommandPalette}

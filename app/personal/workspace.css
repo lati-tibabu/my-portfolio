@@ -1064,3 +1064,193 @@ a.pw-badge:hover {
     animation: none;
   }
 }
+
+/* ============================================================================
+   Playlists & YouTube Player (works in both dark & light Cinema Dossier modes)
+   ============================================================================ */
+
+.pw-playlist-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (min-width: 680px) {
+  .pw-playlist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .pw-playlist-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pw-playlist-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+
+.pw-playlist-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-container);
+  color: var(--cd-primary);
+}
+
+.pw-playlist-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pw-playlist-shared-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: var(--cd-primary-container);
+  color: var(--cd-on-primary-container);
+  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.pw-player-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .pw-player-layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+
+.pw-player-stage {
+  position: sticky;
+  top: 92px;
+}
+
+@media (max-width: 899px) {
+  .pw-player-stage {
+    position: static;
+  }
+}
+
+.pw-player-frame-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--cd-outline-variant);
+  background: #0f0b10;
+}
+
+.pw-player-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.pw-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pw-track-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-container);
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.pw-track-row-active {
+  border-color: var(--cd-primary-container);
+  background: var(--cd-alert-surface);
+}
+
+.pw-track-play {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  border: 0;
+  padding: 2px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pw-track-play:focus-visible {
+  outline: 2px solid var(--cd-primary-container);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pw-track-thumb-wrap {
+  position: relative;
+  flex: none;
+  width: 68px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--cd-surface-lowest);
+}
+
+.pw-track-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pw-track-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #17121866;
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.pw-track-row:hover .pw-track-thumb-overlay,
+.pw-track-row-active .pw-track-thumb-overlay {
+  opacity: 1;
+}
+
+.pw-track-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.pw-track-actions .pw-btn-sm {
+  min-height: 28px;
+  padding: 4px 7px;
+}

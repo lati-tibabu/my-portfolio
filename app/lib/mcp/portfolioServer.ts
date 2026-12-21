@@ -9,6 +9,7 @@ import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
 import { registerLearningReviewTools } from "./learningReviewTools";
 import { registerMovieTools } from "./movieTools";
+import { registerPlaylistTools } from "./playlistTools";
 import { fetchPublicImage } from "./publicImageDownload";
 import { registerWorkspaceTools } from "./workspaceTools";
 
@@ -2241,6 +2242,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   registerMovieTools(server, getServiceClient, getSiteUrl);
   registerWorkspaceTools(server, getServiceClient, getSiteUrl);
   registerLearningReviewTools(server, getServiceClient, getSiteUrl);
+  registerPlaylistTools(server, getServiceClient, getSiteUrl);
 
   return server;
 }

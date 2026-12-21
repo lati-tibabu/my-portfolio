@@ -3,9 +3,9 @@
 import { cookies } from "next/headers";
 import { PORTFOLIO_APPEARANCE_COOKIE } from "./lib/portfolioAppearance";
 
-export async function setPortfolioAppearance(classic: boolean) {
+export async function setPortfolioAppearance() {
   const cookieStore = await cookies();
-  cookieStore.set(PORTFOLIO_APPEARANCE_COOKIE, classic ? "classic" : "current", {
+  cookieStore.set(PORTFOLIO_APPEARANCE_COOKIE, "classic", {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
