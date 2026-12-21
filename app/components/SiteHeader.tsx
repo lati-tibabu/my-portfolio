@@ -15,14 +15,9 @@ export default function SiteHeader() {
 
   if (isPersonalPath(pathname)) {
     const isPersonalHome = pathname === "/personal";
-    const isCinemaPersonalSpace = pathname === "/personal" || pathname?.startsWith("/personal/") === true;
 
     return (
-      <header
-        className={`site-header sticky top-0 z-50 px-6 print:hidden${
-          isCinemaPersonalSpace ? " personal-site-header" : ""
-        }`}
-      >
+      <header className="site-header sticky top-0 z-50 px-6 print:hidden personal-site-header">
         <div className="portfolio-frame mx-auto flex h-20 max-w-[1040px] items-center justify-between gap-4">
           <Link
             href={isPersonalHome ? "/" : "/personal"}
@@ -32,7 +27,7 @@ export default function SiteHeader() {
             <Icon name="arrow-left" size={16} />
             <Logo size="medium" />
           </Link>
-          {isCinemaPersonalSpace && <PersonalThemeToggle />}
+          <PersonalThemeToggle />
         </div>
       </header>
     );
@@ -40,10 +35,16 @@ export default function SiteHeader() {
 
   if (isSharedNotePath(pathname)) {
     return (
-      <header id="shared-note-top" className="flex h-16 items-center justify-center px-6 print:hidden">
-        <Link href="/" aria-label="Lati Tibabu home" className="inline-flex min-h-11 items-center">
-          <Logo size="medium" />
-        </Link>
+      <header
+        id="shared-note-top"
+        className="site-header personal-site-header sticky top-0 z-50 px-6 print:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-[1040px] items-center justify-between gap-4">
+          <Link href="/" aria-label="Lati Tibabu home" className="inline-flex min-h-11 items-center hover:opacity-75">
+            <Logo size="medium" />
+          </Link>
+          <PersonalThemeToggle />
+        </div>
       </header>
     );
   }

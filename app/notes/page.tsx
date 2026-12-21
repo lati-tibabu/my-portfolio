@@ -30,17 +30,17 @@ export default async function NotesPage({ searchParams }: PageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
-      <section className="portfolio-intro px-6 pb-8 pt-14 md:pt-20">
+    <div className="min-h-screen bg-[var(--cd-bg)] text-[var(--cd-on-surface)]">
+      <section className="portfolio-intro px-6 pb-8 pt-12 md:pt-16">
         <div className="mx-auto flex max-w-[860px] flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="portfolio-eyebrow font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
+            <p className="portfolio-eyebrow">
               Private · only visible to you
             </p>
-            <h1 className="portfolio-title mt-3 font-heading text-[44px] leading-[1.05] tracking-[-0.04em] text-[var(--color-on-surface)] md:text-[56px]">
+            <h1 className="portfolio-title mt-3 text-[44px] leading-[1.05] md:text-[56px]">
               Notes
             </h1>
-            <p className="mt-3 text-[15px] text-[var(--color-on-surface-variant)]">
+            <p className="note-card-meta mt-3">
               {total} {total === 1 ? "note" : "notes"}
               {tag ? ` tagged “${tag}”` : ""}
               {query ? ` matching “${query}”` : ""}
@@ -48,9 +48,9 @@ export default async function NotesPage({ searchParams }: PageProps) {
           </div>
           <Link
             href="/notes/new"
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--color-electric-blue)] px-5 py-3 text-sm font-semibold text-[var(--color-on-primary)] transition hover:opacity-90"
+            className="pw-btn pw-btn-primary rounded-full px-5 py-2.5"
           >
-            <span aria-hidden="true" className="text-lg leading-none">+</span> New note
+            <span aria-hidden="true" className="text-base leading-none">+</span> New note
           </Link>
         </div>
       </section>
@@ -62,37 +62,28 @@ export default async function NotesPage({ searchParams }: PageProps) {
               name="q"
               defaultValue={query}
               placeholder="Search notes…"
-              className="min-w-0 flex-1 rounded-full border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-5 py-3 text-sm outline-none focus:border-[var(--color-electric-blue)]"
+              className="pw-input min-w-0 flex-1 rounded-full px-5"
             />
             {tag ? <input type="hidden" name="tag" value={tag} /> : null}
-            <button
-              type="submit"
-              className="rounded-full border border-[var(--color-surface-border)] px-5 py-3 text-sm font-medium hover:bg-[var(--color-surface-container-low)]"
-            >
+            <button type="submit" className="pw-btn rounded-full px-5">
               Search
             </button>
             {query || tag ? (
-              <Link
-                href="/notes"
-                className="inline-flex items-center rounded-full px-4 text-sm text-[var(--color-on-surface-variant)] hover:underline"
-              >
+              <Link href="/notes" className="pw-btn rounded-full px-4">
                 Clear
               </Link>
             ) : null}
           </form>
 
           {notes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--color-surface-border)] p-12 text-center">
-              <p className="text-lg font-medium">
+            <div className="pw-empty">
+              <p className="text-lg font-medium text-[var(--cd-on-surface)]">
                 {query || tag ? "No notes match." : "No notes yet."}
               </p>
-              <p className="mt-2 text-sm text-[var(--color-on-surface-variant)]">
+              <p className="mt-2 text-sm text-[var(--cd-on-surface-variant)]">
                 Capture a thought, a plan, or a diagram — it stays private.
               </p>
-              <Link
-                href="/notes/new"
-                className="mt-5 inline-flex rounded-full bg-[var(--color-electric-blue)] px-5 py-2.5 text-sm font-semibold text-[var(--color-on-primary)]"
-              >
+              <Link href="/notes/new" className="pw-btn pw-btn-primary mt-5 rounded-full px-5">
                 + New note
               </Link>
             </div>
@@ -102,26 +93,23 @@ export default async function NotesPage({ searchParams }: PageProps) {
                 const preview = noteExcerpt(note.content, { title: note.title });
                 return (
                 <li key={note.id}>
-                  <Link
-                    href={`/notes/${note.slug}`}
-                    className="group block rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-5 transition hover:border-[var(--color-electric-blue)] hover:shadow-md"
-                  >
+                  <Link href={`/notes/${note.slug}`} className="note-card">
                     <div className="flex items-start justify-between gap-4">
-                      <h2 className="min-w-0 truncate font-heading text-xl tracking-[-0.02em] text-[var(--color-on-surface)] group-hover:text-[var(--color-electric-blue)]">
+                      <h2 className="note-card-title min-w-0 truncate">
                         {note.isPinned ? <span title="Pinned">📌 </span> : null}
                         {note.title}
                       </h2>
-                      <span className="shrink-0 whitespace-nowrap font-label text-[10px] uppercase tracking-[0.14em] text-[var(--color-on-surface-variant)]">
+                      <span className="note-card-meta shrink-0 whitespace-nowrap pt-1.5 uppercase">
                         {formatDate(note.updatedAt)}
                       </span>
                     </div>
                     {preview ? (
-                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--color-on-surface-variant)]">
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--cd-on-surface-variant)]">
                         {preview}
                       </p>
                     ) : null}
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-on-surface-variant)]">
-                      <span>{readingMinutes(note.content)} min read</span>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="note-card-meta">{readingMinutes(note.content)} min read</span>
                       {note.tags.map((item) => (
                         <span key={item} className="tag-chip">
                           {item}
@@ -138,17 +126,17 @@ export default async function NotesPage({ searchParams }: PageProps) {
           {pageCount > 1 ? (
             <nav aria-label="Pagination" className="mt-8 flex items-center justify-between gap-3 text-sm">
               {page > 1 ? (
-                <Link href={href(page - 1)} className="rounded-full border border-[var(--color-surface-border)] px-4 py-2 hover:bg-[var(--color-surface-container-low)]">
+                <Link href={href(page - 1)} className="pw-btn rounded-full px-4">
                   ← Newer
                 </Link>
               ) : (
                 <span />
               )}
-              <span className="text-[var(--color-on-surface-variant)]">
+              <span className="note-card-meta">
                 Page {page} of {pageCount}
               </span>
               {page < pageCount ? (
-                <Link href={href(page + 1)} className="rounded-full border border-[var(--color-surface-border)] px-4 py-2 hover:bg-[var(--color-surface-container-low)]">
+                <Link href={href(page + 1)} className="pw-btn rounded-full px-4">
                   Older →
                 </Link>
               ) : (

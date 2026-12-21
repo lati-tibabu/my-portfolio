@@ -1,29 +1,10 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Instrument_Serif, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getServiceRoleClient } from "../../../admin/lib/server";
 import { playlistShareUrl, youtubeThumbnailUrl } from "../../../lib/personal/playlistsModel";
 import { getSharedPlaylistByToken } from "../../../lib/personal/playlistsStore";
 import PlaylistPlayer from "../../../personal/playlists/components/PlaylistPlayer";
-import "../../../personal/workspace.css";
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-cinema-display",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-cinema-body",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-cinema-mono",
-});
 
 export const dynamic = "force-dynamic";
 
@@ -62,32 +43,27 @@ export default async function SharedPlaylistPage({ params }: PageProps) {
   const { playlist, tracks } = await loadSharedPlaylist(token);
 
   return (
-    <div
-      className={`personal-space ${instrumentSerif.variable} ${inter.variable} ${ibmPlexMono.variable}`}
-      style={{ minHeight: "calc(100dvh - 4rem)" }}
-    >
-      <div className="pw-shell">
-        <div className="pw-head">
-          <div>
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              <span className="pw-badge">Shared playlist</span>
-              {playlist.purpose && <span className="pw-badge pw-badge-solid">{playlist.purpose}</span>}
-              <span className="pw-badge">
-                {tracks.length} {tracks.length === 1 ? "song" : "songs"}
+    <div className="pw-shell">
+      <div className="pw-head">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <span className="pw-badge">Shared playlist</span>
+            {playlist.purpose && <span className="pw-badge pw-badge-solid">{playlist.purpose}</span>}
+            <span className="pw-badge">
+              {tracks.length} {tracks.length === 1 ? "song" : "songs"}
+            </span>
+            {playlist.tags.map((tag) => (
+              <span key={tag} className="pw-badge">
+                #{tag}
               </span>
-              {playlist.tags.map((tag) => (
-                <span key={tag} className="pw-badge">
-                  #{tag}
-                </span>
-              ))}
-            </div>
-            <h1 className="pw-title">{playlist.name}</h1>
-            {playlist.description && <p className="pw-subtitle max-w-[60ch]">{playlist.description}</p>}
+            ))}
           </div>
+          <h1 className="pw-title">{playlist.name}</h1>
+          {playlist.description && <p className="pw-subtitle max-w-[60ch]">{playlist.description}</p>}
         </div>
-
-        <PlaylistPlayer playlistId={playlist.id} tracks={tracks} editable={false} />
       </div>
+
+      <PlaylistPlayer playlistId={playlist.id} tracks={tracks} editable={false} />
     </div>
   );
 }

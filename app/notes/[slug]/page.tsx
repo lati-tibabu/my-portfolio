@@ -16,13 +16,13 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
   const note = await loadNoteBySlug(slug);
 
   return (
-    <div className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+    <div className="note-print-page min-h-screen bg-[var(--cd-bg)] text-[var(--cd-on-surface)]">
       <article>
-        <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
+        <header className="portfolio-intro article-intro px-6 pb-8 pt-12 md:pt-16">
           <div className="mx-auto max-w-[820px]">
             <Link
               href="/notes"
-              className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-electric-blue)] print:hidden"
+              className="note-card-meta inline-flex items-center gap-1.5 text-[var(--cd-primary)] hover:underline print:hidden"
             >
               ← All notes
             </Link>
@@ -37,12 +37,12 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
                 shareToken={note.shareToken}
               />
             </div>
-            <div className="portfolio-eyebrow mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
+            <div className="portfolio-eyebrow mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
               <span>Private note</span>
-              <span>Updated {formatDate(note.updatedAt)}</span>
-              <span>{readingMinutes(note.content)} min read</span>
+              <span>· Updated {formatDate(note.updatedAt)}</span>
+              <span>· {readingMinutes(note.content)} min read</span>
             </div>
-            <h1 className="portfolio-title mt-4 font-heading text-[36px] leading-[1.1] tracking-[-0.04em] text-[var(--color-on-surface)] sm:text-[48px]">
+            <h1 className="portfolio-title mt-4 text-[36px] leading-[1.08] sm:text-[52px]">
               {note.title}
             </h1>
             {note.tags.length > 0 ? (
