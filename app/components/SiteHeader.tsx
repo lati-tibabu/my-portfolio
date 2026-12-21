@@ -9,6 +9,7 @@ import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import Icon from "./Icon";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 export default function SiteHeader() {
   const pathname = usePathname();
@@ -32,7 +33,7 @@ export default function SiteHeader() {
             <Icon name="arrow-left" size={16} />
             <Logo size="medium" />
           </Link>
-          {isCinemaPersonalSpace && <PersonalThemeToggle />}
+          {isCinemaPersonalSpace ? <PersonalThemeToggle /> : <ThemeToggle />}
         </div>
       </header>
     );
@@ -58,10 +59,13 @@ export default function SiteHeader() {
     }
 
     return (
-      <header id="shared-note-top" className="flex h-16 items-center justify-center px-6 print:hidden">
-        <Link href="/" aria-label="Lati Tibabu home" className="inline-flex min-h-11 items-center">
-          <Logo size="medium" />
-        </Link>
+      <header id="shared-note-top" className="site-header sticky top-0 z-50 px-6 print:hidden">
+        <div className="mx-auto flex h-16 max-w-[1040px] items-center justify-between gap-4">
+          <Link href="/" aria-label="Lati Tibabu home" className="inline-flex min-h-11 items-center hover:opacity-75">
+            <Logo size="medium" />
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
     );
   }
