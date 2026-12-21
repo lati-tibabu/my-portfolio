@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Inter } from "next/font/google";
-import "../personal/workspace.css";
-import "../notes/notes.css";
+import "../../personal/workspace.css";
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -24,10 +23,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function SharedLayout({ children }: { children: React.ReactNode }) {
+export default function SharedPlaylistLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`personal-space notes-space ${instrumentSerif.variable} ${inter.variable} ${ibmPlexMono.variable}`}
+      className={`personal-space ${instrumentSerif.variable} ${inter.variable} ${ibmPlexMono.variable}`}
       style={{ minHeight: "calc(100dvh - 4rem)" }}
     >
       {children}
