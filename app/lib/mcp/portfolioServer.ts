@@ -16,6 +16,15 @@ import { registerWorkspaceTools } from "./workspaceTools";
 const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
 const STORAGE_BUCKET = "portfolio-media";
 
+const HTML_NOTE_GUIDELINES = [
+  "When writing or editing HTML, design for the website's light and dark themes. The viewer already displays the title, tags and cover. Start with the main point and use descriptive h2 and h3 headings for sections.",
+  "Keep the page transparent and inherit the viewer's fonts. Aim for 60–75 characters per line of prose, 1.6–1.75 line height and consistent spacing (about 1rem between paragraphs and 2rem between sections). Use whitespace to group related ideas. Reserve bordered callouts for key takeaways and skip decorative badges and repeated cards.",
+  "Fit the auto-sized iframe (up to 820px wide). Stack columns on narrow screens, wrap controls and let wide tables or code scroll within their own containers. Avoid viewport-based heights.",
+  "Use the CSS variables provided by the note viewer for all UI colors. Use var(--color-surface) or var(--color-surface-container-low) for panels, var(--color-on-surface) for text, var(--color-on-surface-variant) for muted text, var(--color-surface-border) for borders, and var(--color-primary) with var(--color-on-primary) for primary controls.",
+  "Use those variables in custom controls and SVG charts as well. Avoid fixed color palettes, separate theme toggles, and prefers-color-scheme overrides. For theme-specific styles, use :root[data-theme=\"light\"] or :root[data-theme=\"dark\"]. If JavaScript draws the colors, read the current variables from getComputedStyle(document.documentElement) and redraw when data-theme changes.",
+  "Keep text, links and focus indicators clearly visible in both themes. Underline links, label keyboard-accessible controls and pair color cues with text or symbols. Use JavaScript only for useful interactions.",
+].join("\n");
+
 const getSiteUrl = () =>
   (process.env.NEXT_PUBLIC_SITE_URL || "https://latitibabu.com").replace(/\/+$/, "");
 
@@ -2061,8 +2070,10 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     "create_note",
     {
       title: "Create note",
-      description:
+      description: [
         "Create a private Markdown or interactive HTML note. Start a full HTML document with <!DOCTYPE html>, or start a fragment with a block tag such as <div>. HTML, CSS, and JavaScript run in a sandboxed iframe. Markdown supports GFM and Mermaid.",
+        HTML_NOTE_GUIDELINES,
+      ].join("\n\n"),
       inputSchema: {
         title: z.string().min(1),
         content: z.string().describe("Markdown body, or a full HTML document / HTML fragment (starting with a tag) for an interactive note"),
@@ -2100,8 +2111,10 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     "update_note",
     {
       title: "Update note",
-      description:
-        "Update a private note by slug or id. Only provided fields change. Use content to replace the body, or appendContent to add to the end without resending it.",
+      description: [
+        "Update a private note by slug or id. Only provided fields change. Use content to replace the body, or appendContent to add to the end without resending it. When editing a full HTML document, use content to keep edits inside the document.",
+        HTML_NOTE_GUIDELINES,
+      ].join("\n\n"),
       inputSchema: {
         slug: z.string().optional(),
         id: z.string().uuid().optional(),

@@ -23,6 +23,10 @@ const readTheme = () => {
   return { vars, scheme };
 };
 
+const syncFrameTheme = (frame: HTMLIFrameElement | null) => {
+  frame?.contentWindow?.postMessage({ type: "note-theme", ...readTheme() }, "*");
+};
+
 const BASE_CSS = `
 :root{--font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--font-heading:"Geist","Inter",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 *,*::before,*::after{box-sizing:border-box}
@@ -156,7 +160,7 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
-      frameRef.current?.contentWindow?.postMessage({ type: "note-theme", ...readTheme() }, "*");
+      syncFrameTheme(frameRef.current);
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
     return () => observer.disconnect();
@@ -170,6 +174,7 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
         ref={frameRef}
         title={title ? `Interactive note: ${title}` : "Interactive note"}
         srcDoc={srcDoc}
+        onLoad={(event) => syncFrameTheme(event.currentTarget)}
         data-note-ready={height === null ? undefined : ""}
         sandbox="allow-scripts allow-popups"
         referrerPolicy="no-referrer"

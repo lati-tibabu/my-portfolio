@@ -366,6 +366,7 @@ section[id] { scroll-margin-top: 6rem; }
 
 /* Portfolio navigation and editorial project trail. */
 .site-header { background: color-mix(in srgb, var(--color-background) 92%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--color-surface-border); }
+body:has(.note-print-page) > .site-header { position: static; }
 .header-links { padding: 5px; border: 1px solid var(--color-surface-border); border-radius: 999px; background: var(--color-surface-container-low); }
 .header-links a { padding: 9px 20px; border-radius: 999px; font-size: 13px; transition: background 180ms, color 180ms; }
 .header-links a:hover, .header-links a[aria-current="page"] { background: var(--color-on-surface); color: var(--color-background); }
