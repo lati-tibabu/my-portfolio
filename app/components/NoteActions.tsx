@@ -13,8 +13,6 @@ type NoteActionsProps = {
   slug: string;
   title: string;
   content: string;
-  tags: string[];
-  updatedAt: string;
   shareToken: string | null;
 };
 
@@ -24,7 +22,7 @@ const newToken = () => {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-export default function NoteActions({ id, slug, title, content, tags, updatedAt, shareToken }: NoteActionsProps) {
+export default function NoteActions({ id, slug, title, content, shareToken }: NoteActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"md" | "link" | null>(null);
@@ -80,7 +78,7 @@ export default function NoteActions({ id, slug, title, content, tags, updatedAt,
         >
           {copied === "md" ? <FiCheck aria-hidden /> : <FiCopy aria-hidden />}
         </IconButton>
-        <NoteDownloads title={title} slug={slug} content={content} tags={tags} updatedAt={updatedAt} url={link || undefined} />
+        <NoteDownloads title={title} slug={slug} content={content} />
         <IconButton label="Delete" danger onClick={() => void remove()} disabled={busy}>
           <FiTrash2 aria-hidden />
         </IconButton>

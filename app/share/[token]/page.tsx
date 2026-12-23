@@ -70,9 +70,6 @@ export default async function SharedNotePage({ params }: PageProps) {
                 title={note.title}
                 slug={note.slug}
                 content={note.content}
-                tags={note.tags}
-                updatedAt={note.updatedAt}
-                url={noteShareUrl(token)}
               />
             </div>
             {note.coverImageUrl && <NoteCover src={note.coverImageUrl} title={note.title} />}

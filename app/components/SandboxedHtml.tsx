@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 
 /** Theme tokens mirrored into the sandbox so notes blend with the page. */
-const TOKENS = [
+const COLOR_TOKENS = [
   "background", "on-background", "surface", "on-surface", "on-surface-variant",
   "surface-container-lowest", "surface-container-low", "surface-container",
   "surface-container-high", "surface-container-highest", "surface-border",
@@ -12,12 +12,17 @@ const TOKENS = [
   "electric-blue", "success-teal", "error", "on-error",
 ];
 
+const THEME_PROPERTIES = [
+  ...COLOR_TOKENS.map((token) => `--color-${token}`),
+  "--portfolio-indigo-text", "--portfolio-accent", "--portfolio-accent-ink",
+];
+
 const readTheme = () => {
   const style = getComputedStyle(document.documentElement);
   const vars: Record<string, string> = {};
-  for (const token of TOKENS) {
-    const value = style.getPropertyValue(`--color-${token}`).trim();
-    if (value) vars[`--color-${token}`] = value;
+  for (const property of THEME_PROPERTIES) {
+    const value = style.getPropertyValue(property).trim();
+    if (value) vars[property] = value;
   }
   const scheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   return { vars, scheme };
@@ -55,6 +60,34 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
   function apply(v,s){var r=document.documentElement;for(var k in v)r.style.setProperty(k,v[k]);r.style.colorScheme=s;r.setAttribute("data-theme",s);}
   apply(${JSON.stringify(vars)},${JSON.stringify(scheme)});
   window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.type==="note-theme")apply(e.data.vars,e.data.scheme);});
+  window.addEventListener("message",function(event){
+    if(event.source!==parent || event.data?.type!=="note-print" || !event.ports[0])return;
+    const port=event.ports[0];
+    try {
+      const copy=document.documentElement.cloneNode(true);
+      const originals=document.querySelectorAll("canvas,input,textarea,option");
+      copy.querySelectorAll("canvas,input,textarea,option").forEach((node,index)=>{
+        const live=originals[index];
+        if(node instanceof HTMLCanvasElement){
+          const image=document.createElement("img");
+          image.src=live.toDataURL();
+          image.style.cssText=live.style.cssText;
+          image.style.width=live.clientWidth+"px";
+          image.className=live.className;
+          node.replaceWith(image);
+        } else if(node instanceof HTMLInputElement){
+          node.toggleAttribute("checked",live.checked);
+          if(["password","file","hidden"].includes(node.type))node.removeAttribute("value");
+          else node.setAttribute("value",live.value);
+        } else if(node instanceof HTMLTextAreaElement)node.textContent=live.value;
+        else node.toggleAttribute("selected",live.selected);
+      });
+      copy.querySelectorAll("script,base,meta[http-equiv],iframe,object,embed").forEach(node=>node.remove());
+      port.postMessage(copy.outerHTML);
+    } catch {
+      port.postMessage(null);
+    }
+  });
   var interactive="a,button,[role='button'],[contenteditable='true']";
   function prepareImages(){
     for(var img of document.querySelectorAll("img:not([data-note-image-preview])")){

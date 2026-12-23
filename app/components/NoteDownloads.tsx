@@ -2,20 +2,17 @@
 
 import { useState, type MouseEvent } from "react";
 import { FiDownload, FiFileText } from "react-icons/fi";
-import { exportBlogPostToPdf } from "../lib/blogPdf";
+import { printNote } from "../lib/notePrint";
 import { IconButton } from "./IconAction";
-import { detectNoteFormat, readingMinutes } from "../lib/notesShared";
+import { detectNoteFormat } from "../lib/notesShared";
 
 type NoteDownloadsProps = {
   title: string;
   slug: string;
   content: string;
-  tags: string[];
-  updatedAt: string;
-  url?: string;
 };
 
-export default function NoteDownloads({ title, slug, content, tags, updatedAt, url }: NoteDownloadsProps) {
+export default function NoteDownloads({ title, slug, content }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
 
   const isHtml = detectNoteFormat(content) === "html";
@@ -39,38 +36,9 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
     const button = event.currentTarget;
     setPdfState("busy");
     try {
-      if (isHtml) {
-        if (!button.closest(".note-print-page")?.querySelector("iframe[data-note-ready]")) {
-          throw new Error("The HTML note is still loading");
-        }
-        const pageTitle = document.title;
-        try {
-          document.title = slug;
-          window.print();
-        } finally {
-          document.title = pageTitle;
-        }
-      } else {
-        await exportBlogPostToPdf(
-          {
-            title,
-            excerpt: "",
-            authorName: "Lati Tibabu",
-            publishedAt: new Intl.DateTimeFormat("en-US", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            }).format(new Date(updatedAt)),
-            readingTime: readingMinutes(content),
-            tags,
-            content,
-            contentFormat: "md",
-            kind: "note",
-            url: url ?? "",
-          },
-          slug,
-        );
-      }
+      const page = button.closest<HTMLElement>(".note-print-page");
+      if (!page) throw new Error("Note unavailable");
+      await printNote(page, slug, isHtml);
       setPdfState("idle");
     } catch {
       setPdfState("error");
@@ -81,7 +49,7 @@ export default function NoteDownloads({ title, slug, content, tags, updatedAt, u
   const pdfLabel =
     pdfState === "busy" ? "Exporting PDF…" :
     pdfState === "error" ? "PDF failed — retry" :
-    isHtml ? "Save as PDF" : "Download PDF";
+    "Save as PDF";
 
   return (
     <>

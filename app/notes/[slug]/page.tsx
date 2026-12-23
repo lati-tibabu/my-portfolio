@@ -32,8 +32,6 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
                 slug={note.slug}
                 title={note.title}
                 content={note.content}
-                tags={note.tags}
-                updatedAt={note.updatedAt}
                 shareToken={note.shareToken}
               />
             </div>
