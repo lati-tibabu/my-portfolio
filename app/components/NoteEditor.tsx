@@ -41,6 +41,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   const [tagsText, setTagsText] = useState(note?.tags.join(", ") ?? "");
   const [isPinned, setIsPinned] = useState(note?.isPinned ?? false);
   const [coverUrl, setCoverUrl] = useState(note?.coverImageUrl ?? "");
+  const [showCoverOnNote, setShowCoverOnNote] = useState(note?.showCoverOnNote ?? true);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -91,7 +92,14 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
         setCoverUrl(coverImageUrl);
         setCoverFile(null);
       }
-      const payload = { title: cleanTitle, content, tags, is_pinned: isPinned, cover_image_url: coverImageUrl };
+      const payload = {
+        title: cleanTitle,
+        content,
+        tags,
+        is_pinned: isPinned,
+        cover_image_url: coverImageUrl,
+        show_cover_on_note: showCoverOnNote,
+      };
       const columns = NOTE_COLUMNS;
       const result = note
         ? await supabaseBrowser.from("notes").update(payload).eq("id", note.id).select(columns).single()
@@ -115,7 +123,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [title, content, tagsText, isPinned, coverUrl, coverFile, note, onSaved, router]);
+  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, note, onSaved, router]);
 
   saveRef.current = () => void save();
 
@@ -174,8 +182,25 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
           onImageUrlChange={touch(setCoverUrl)}
           title={title || "Note cover"}
           accept={COVER_IMAGE_TYPES.join(",")}
-          description="Used in shared link previews. Uploaded covers are publicly accessible by their image URL."
+          description="Uploaded covers are publicly accessible by their image URL."
         />
+        {(coverFile || coverUrl.trim()) && (
+          <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              role="switch"
+              className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
+              checked={showCoverOnNote}
+              onChange={(event) => touch(setShowCoverOnNote)(event.target.checked)}
+            />
+            <span>
+              Show cover on the note
+              <span className="block text-xs text-[var(--color-on-surface-variant)]">
+                Shared link previews still use the cover when this is off.
+              </span>
+            </span>
+          </label>
+        )}
       </fieldset>
 
       <div className="flex items-center justify-between gap-3 lg:hidden">

@@ -52,7 +52,9 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
                 ))}
               </div>
             ) : null}
-            {note.coverImageUrl && <NoteCover src={note.coverImageUrl} title={note.title} />}
+            {note.showCoverOnNote && note.coverImageUrl && (
+              <NoteCover src={note.coverImageUrl} title={note.title} />
+            )}
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">

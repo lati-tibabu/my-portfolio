@@ -796,6 +796,7 @@ create table if not exists public.notes (
 
 alter table public.notes add column if not exists share_token text unique;
 alter table public.notes add column if not exists cover_image_url text;
+alter table public.notes add column if not exists show_cover_on_note boolean not null default true;
 
 create index if not exists notes_updated_at_idx on public.notes (is_pinned desc, updated_at desc);
 

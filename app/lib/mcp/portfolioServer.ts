@@ -2000,6 +2000,8 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     .refine((url) => parseNoteCoverImageUrl(url) !== null, "Use a public HTTPS image URL.")
     .nullable()
     .describe("Public HTTPS image URL for the shared link preview. Set to null to remove the cover.");
+  const showCoverOnNote = z.boolean().optional()
+    .describe("Show the cover on private and shared note pages. Link previews always use the cover.");
   const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
   const resolveNote = async (client: SupabaseClient, id?: string, slug?: string) => {
@@ -2031,7 +2033,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         const client = getServiceClient();
         let request = client
           .from("notes")
-          .select("id,slug,title,tags,is_pinned,share_token,cover_image_url,created_at,updated_at", { count: "exact" })
+          .select("id,slug,title,tags,is_pinned,share_token,cover_image_url,show_cover_on_note,created_at,updated_at", { count: "exact" })
           .order("is_pinned", { ascending: false })
           .order("updated_at", { ascending: false })
           .range(offset, offset + limit - 1);
@@ -2081,6 +2083,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         title: z.string().min(1),
         content: z.string().describe("Markdown body, or a full HTML document / HTML fragment (starting with a tag) for an interactive note"),
         coverImageUrl: noteCoverUrl.optional(),
+        showCoverOnNote,
         tags: z.array(z.string()).optional().default([]),
         isPinned: z.boolean().optional().default(false),
         slug: z.string().optional(),
@@ -2097,6 +2100,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
             title: args.title.trim(),
             content: args.content,
             cover_image_url: args.coverImageUrl ?? null,
+            show_cover_on_note: args.showCoverOnNote ?? true,
             tags: args.tags,
             is_pinned: args.isPinned,
           })
@@ -2125,6 +2129,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         content: z.string().optional(),
         appendContent: z.string().optional().describe("Source appended after a blank line. For full HTML documents, use content to edit markup inside the document."),
         coverImageUrl: noteCoverUrl.optional(),
+        showCoverOnNote,
         tags: z.array(z.string()).optional(),
         isPinned: z.boolean().optional(),
         newSlug: z.string().optional(),
@@ -2140,6 +2145,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         if (args.isPinned !== undefined) patch.is_pinned = args.isPinned;
         if (args.content !== undefined) patch.content = args.content;
         if (args.coverImageUrl !== undefined) patch.cover_image_url = args.coverImageUrl;
+        if (args.showCoverOnNote !== undefined) patch.show_cover_on_note = args.showCoverOnNote;
         if (args.appendContent) {
           const base = (patch.content as string | undefined) ?? existing.content ?? "";
           patch.content = `${base.replace(/\s+$/, "")}\n\n${args.appendContent}`;
@@ -2172,18 +2178,19 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         slug: z.string().trim().min(1).optional(),
         id: z.string().uuid().optional(),
         coverImageUrl: noteCoverUrl,
+        showCoverOnNote,
       },
     },
-    async ({ slug, id, coverImageUrl }) => {
+    async ({ slug, id, coverImageUrl, showCoverOnNote }) => {
       try {
         const identifier = id ?? slug;
         if (!identifier || (id && slug)) throw new Error("Provide exactly one note ID or slug.");
         const client = getServiceClient();
         const cover = coverImageUrl === null ? null : parseNoteCoverImageUrl(coverImageUrl);
         const { data, error } = await client.from("notes")
-          .update({ cover_image_url: cover })
+          .update({ cover_image_url: cover, show_cover_on_note: showCoverOnNote })
           .eq(id ? "id" : "slug", identifier)
-          .select("id,slug,cover_image_url,share_token")
+          .select("id,slug,cover_image_url,show_cover_on_note,share_token")
           .maybeSingle();
         if (error) throw error;
         if (!data) throw new Error(`Note not found (${identifier}).`);
@@ -2192,6 +2199,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
           id: data.id,
           slug: data.slug,
           coverImageUrl: data.cover_image_url,
+          showCoverOnNote: data.show_cover_on_note,
           url: noteUrl(data.slug),
           shareUrl: shareUrlOf(data.share_token),
         });

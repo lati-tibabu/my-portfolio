@@ -6,6 +6,7 @@ export type Note = {
   tags: string[];
   isPinned: boolean;
   shareToken: string | null;
+  showCoverOnNote: boolean;
   coverImageUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -21,12 +22,13 @@ export type NoteRow = {
   tags: string[] | string | null;
   is_pinned: boolean | null;
   share_token?: string | null;
+  show_cover_on_note?: boolean;
   cover_image_url?: string | null;
   created_at: string;
   updated_at: string;
 };
 
-export const NOTE_COLUMNS = "id,slug,title,content,tags,is_pinned,share_token,cover_image_url,created_at,updated_at";
+export const NOTE_COLUMNS = "id,slug,title,content,tags,is_pinned,share_token,cover_image_url,show_cover_on_note,created_at,updated_at";
 
 export const parseNoteCoverImageUrl = (value: string): string | null => {
   try {
@@ -49,6 +51,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
       : [],
   isPinned: Boolean(row.is_pinned),
   shareToken: row.share_token ?? null,
+  showCoverOnNote: row.show_cover_on_note ?? true,
   coverImageUrl: parseNoteCoverImageUrl(row.cover_image_url ?? ""),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
