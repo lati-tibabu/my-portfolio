@@ -54,13 +54,8 @@ th,td{border:1px solid var(--color-surface-border);padding:.5rem .75rem}
 @media print{:root{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 
-const buildBridge = (id: string, vars: Record<string, string>, scheme: string) => `
-(function(){
-  var ID=${JSON.stringify(id)};
-  function apply(v,s){var r=document.documentElement;for(var k in v)r.style.setProperty(k,v[k]);r.style.colorScheme=s;r.setAttribute("data-theme",s);}
-  apply(${JSON.stringify(vars)},${JSON.stringify(scheme)});
-  window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.type==="note-theme")apply(e.data.vars,e.data.scheme);});
-  window.addEventListener("message",function(event){
+/** Answers the page's request for a printable snapshot of the note. */
+const PRINT_BRIDGE = `  window.addEventListener("message",function(event){
     if(event.source!==parent || event.data?.type!=="note-print" || !event.ports[0])return;
     const port=event.ports[0];
     try {
@@ -88,7 +83,15 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
       port.postMessage(null);
     }
   });
-  var interactive="a,button,[role='button'],[contenteditable='true']";
+`;
+
+const buildBridge = (id: string, vars: Record<string, string>, scheme: string) => `
+(function(){
+  var ID=${JSON.stringify(id)};
+  function apply(v,s){var r=document.documentElement;for(var k in v)r.style.setProperty(k,v[k]);r.style.colorScheme=s;r.setAttribute("data-theme",s);}
+  apply(${JSON.stringify(vars)},${JSON.stringify(scheme)});
+  window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.type==="note-theme")apply(e.data.vars,e.data.scheme);});
+${PRINT_BRIDGE}  var interactive="a,button,[role='button'],[contenteditable='true']";
   function prepareImages(){
     for(var img of document.querySelectorAll("img:not([data-note-image-preview])")){
       if(img.closest(interactive))continue;
@@ -145,24 +148,32 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
 /** Escape "</script" so the bridge can live inside an inline script tag. */
 const safeScript = (code: string) => code.replace(/<\/script/gi, "<\\/script");
 
+const SAFETY_HEAD = `<meta http-equiv="Content-Security-Policy" content="object-src 'none'; frame-src 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<base href="about:srcdoc" target="_blank">`;
+
+// Start the document head before the author's markup and let the browser
+// handle explicit or implicit head and body tags.
+const withHead = (source: string, head: string) =>
+  `<!DOCTYPE html>\n${head}\n${source.replace(/^((?:\s|<!--[\s\S]*?-->)*)<!doctype\s+html\s*>/i, "$1")}`;
+
+/** The author's document untouched apart from the safety tags and print support. */
+export const buildRawSrcDoc = (source: string) =>
+  withHead(source, `<meta charset="utf-8">\n${SAFETY_HEAD}\n<script>(function(){${safeScript(PRINT_BRIDGE)}})();</script>`);
+
 export const buildSrcDoc = (
   source: string,
   id: string,
   theme: { vars: Record<string, string>; scheme: string },
 ) => {
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; frame-src 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<base href="about:srcdoc" target="_blank">
+${SAFETY_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
 <style>${BASE_CSS}</style>
 <script>${safeScript(buildBridge(id, theme.vars, theme.scheme))}</script>`;
 
-  // Start the document head before the author's markup and let the browser
-  // handle explicit or implicit head and body tags.
-  const markup = source.replace(/^((?:\s|<!--[\s\S]*?-->)*)<!doctype\s+html\s*>/i, "$1");
-  return `<!DOCTYPE html>\n${head}\n${markup}`;
+  return withHead(source, head);
 };
 
 /**

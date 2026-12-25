@@ -1788,6 +1788,14 @@ html, body { overflow-x: clip; }
 .blog-prose .md-mermaid-source { margin: 0; overflow-x: auto; text-align: left; white-space: pre; font-family: var(--font-mono), monospace; font-size: .8rem; }
 .blog-prose .md-mermaid[data-mermaid-state="error"]::after { content: "Diagram error: " attr(data-mermaid-error); display: block; margin-top: .5rem; text-align: left; color: var(--color-error); font-size: .75rem; }
 
+/* An HTML note shown as it is: nothing from the site above, below or over it. */
+body:has([data-full-page-note]) > :is(.site-header, footer) {
+  display: none;
+}
+body:has([data-full-page-note])::after {
+  content: none;
+}
+
 /* Custom 404 page: replace global header/footer with logo-only top bar */
 body:has([data-not-found-page]) > .site-header,
 body:has([data-not-found-page]) > #shared-note-top,

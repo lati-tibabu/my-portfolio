@@ -8,6 +8,8 @@ import { uploadContentImage } from "../admin/lib/crud";
 import { supabaseBrowser } from "../lib/supabase/browser";
 import { NOTE_COLUMNS, noteFromRow, detectNoteFormat, noteSlugify, parseNoteCoverImageUrl, type Note } from "../lib/notesShared";
 import { readNoteHtmlFile } from "../lib/noteHtmlFile";
+import FullPageHtml from "./FullPageHtml";
+import HtmlLayoutDialog from "./HtmlLayoutDialog";
 import NoteContent from "./NoteContent";
 
 type NoteEditorProps = {
@@ -43,6 +45,8 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   const [isPinned, setIsPinned] = useState(note?.isPinned ?? false);
   const [coverUrl, setCoverUrl] = useState(note?.coverImageUrl ?? "");
   const [showCoverOnNote, setShowCoverOnNote] = useState(note?.showCoverOnNote ?? true);
+  const [htmlFullPage, setHtmlFullPage] = useState(note?.htmlFullPage ?? false);
+  const [pendingHtml, setPendingHtml] = useState<{ fileName: string; title: string; content: string } | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -67,8 +71,8 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  /** `imported` overrides the title and content state, which has not re-rendered yet. */
-  const save = useCallback(async (imported?: { title: string; content: string }) => {
+  /** `imported` overrides the editor state, which has not re-rendered yet. */
+  const save = useCallback(async (imported?: { title: string; content: string; htmlFullPage: boolean }) => {
     if (saveInProgress.current) return;
     const cleanTitle = (imported?.title ?? title).trim();
     if (!cleanTitle) {
@@ -95,6 +99,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
         setCoverUrl(coverImageUrl);
         setCoverFile(null);
       }
+      const fullPage = imported?.htmlFullPage ?? htmlFullPage;
       const payload = {
         title: cleanTitle,
         content: imported?.content ?? content,
@@ -102,6 +107,8 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
         is_pinned: isPinned,
         cover_image_url: coverImageUrl,
         show_cover_on_note: showCoverOnNote,
+        // Sent only when changed, so saving works before this column's migration has been run.
+        ...(fullPage !== (note?.htmlFullPage ?? false) && { html_full_page: fullPage }),
       };
       const columns = NOTE_COLUMNS;
       const result = note
@@ -111,7 +118,12 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
             .insert({ ...payload, slug: await ensureUniqueSlug(cleanTitle) })
             .select(columns)
             .single();
-      if (result.error) throw result.error;
+      if (result.error) {
+        if (result.error.code === "PGRST204" && result.error.message.includes("html_full_page")) {
+          throw new Error("Showing HTML as it is needs a database update first: run 20261225_note_html_full_page.sql in Supabase.");
+        }
+        throw result.error;
+      }
       const row = result.data;
       const saved = noteFromRow(row);
       setDirty(false);
@@ -126,7 +138,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, note, onSaved, router]);
+  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, htmlFullPage, note, onSaved, router]);
 
   saveRef.current = () => void save();
 
@@ -135,17 +147,26 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
     setError("");
     try {
       const parsed = await readNoteHtmlFile(file);
-      const hasDraft = content !== STARTER && content.trim() !== "";
-      if (hasDraft && !window.confirm("Replace what you've written with this HTML file and create the note?")) return;
-      const imported = { title: title.trim() || parsed.title, content: parsed.content };
-      // Fill the editor too, so nothing is lost if saving fails.
-      setTitle(imported.title);
-      setContent(imported.content);
-      setDirty(true);
-      await save(imported);
+      setPendingHtml({ fileName: file.name, ...parsed });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read that HTML file.");
     }
+  };
+
+  const createFromHtml = (fullPage: boolean) => {
+    if (!pendingHtml) return;
+    const imported = {
+      title: title.trim() || pendingHtml.title,
+      content: pendingHtml.content,
+      htmlFullPage: fullPage,
+    };
+    setPendingHtml(null);
+    // Fill the editor too, so nothing is lost if saving fails.
+    setTitle(imported.title);
+    setContent(imported.content);
+    setHtmlFullPage(fullPage);
+    setDirty(true);
+    void save(imported);
   };
 
   useEffect(() => {
@@ -160,10 +181,15 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   }, []);
 
   const preview = useMemo(
-    () => (
-      <NoteContent content={debouncedContent} title={title} variant="default" showToc={false} />
-    ),
-    [debouncedContent, title],
+    () =>
+      htmlFullPage && detectNoteFormat(debouncedContent) === "html" ? (
+        <div className="h-[65vh]">
+          <FullPageHtml source={debouncedContent} title={title} />
+        </div>
+      ) : (
+        <NoteContent content={debouncedContent} title={title} variant="default" showToc={false} />
+      ),
+    [debouncedContent, title, htmlFullPage],
   );
 
   const format = detectNoteFormat(content);
@@ -201,9 +227,17 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
             Upload HTML file
           </button>
           <p className="text-xs text-[var(--color-on-surface-variant)]">
-            Creates the note right away. The title comes from the file unless you enter one below.
+            You choose how it looks, then the note is created. The title comes from the file unless you enter one below.
           </p>
         </div>
+      )}
+      {pendingHtml && (
+        <HtmlLayoutDialog
+          fileName={pendingHtml.fileName}
+          replacesDraft={content !== STARTER && content.trim() !== ""}
+          onChoose={createFromHtml}
+          onCancel={() => setPendingHtml(null)}
+        />
       )}
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
@@ -252,6 +286,24 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
           </label>
         )}
       </fieldset>
+
+      {format === "html" && (
+        <label className="flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            role="switch"
+            className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
+            checked={htmlFullPage}
+            onChange={(event) => touch(setHtmlFullPage)(event.target.checked)}
+          />
+          <span>
+            Show the HTML as it is
+            <span className="block text-xs text-[var(--color-on-surface-variant)]">
+              Fills the whole window with its own styles, without the note&apos;s title, cover or theme.
+            </span>
+          </span>
+        </label>
+      )}
 
       <div className="flex items-center justify-between gap-3 lg:hidden">
         <div className="inline-flex rounded-full border border-[var(--color-surface-border)] p-1 text-xs font-semibold">

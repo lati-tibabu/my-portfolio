@@ -18,6 +18,8 @@ type NoteActionsProps = {
   shareToken: string | null;
   shareName: string | null;
   shareShowHeader: boolean;
+  /** The note fills the window, so the public link never has a header. */
+  fullPage?: boolean;
 };
 
 const newToken = () => {
@@ -37,7 +39,7 @@ const sharingError = ({ code, message }: { code: string; message: string }) => {
   return message;
 };
 
-export default function NoteActions({ id, slug, title, content, shareToken, shareName, shareShowHeader }: NoteActionsProps) {
+export default function NoteActions({ id, slug, title, content, shareToken, shareName, shareShowHeader, fullPage = false }: NoteActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"md" | "link" | null>(null);
@@ -165,6 +167,7 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
         open={sharingOpen}
         isShared={token !== null}
         options={options}
+        fullPage={fullPage}
         suggestedName={noteSlugify(title).slice(0, 60).replace(/-$/, "")}
         busy={busy}
         error={error}

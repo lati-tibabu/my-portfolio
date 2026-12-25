@@ -11,6 +11,8 @@ export type Note = {
   /** When false, the public link shows only the note: no title section, site bar or footer. */
   shareShowHeader: boolean;
   showCoverOnNote: boolean;
+  /** HTML notes only: fill the whole window instead of sitting in the note layout. */
+  htmlFullPage: boolean;
   coverImageUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -29,6 +31,7 @@ export type NoteRow = {
   share_name?: string | null;
   share_show_header?: boolean;
   show_cover_on_note?: boolean;
+  html_full_page?: boolean;
   cover_image_url?: string | null;
   created_at: string;
   updated_at: string;
@@ -61,6 +64,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
   shareName: row.share_name ?? null,
   shareShowHeader: row.share_show_header ?? true,
   showCoverOnNote: row.show_cover_on_note ?? true,
+  htmlFullPage: row.html_full_page ?? false,
   coverImageUrl: parseNoteCoverImageUrl(row.cover_image_url ?? ""),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -90,6 +94,9 @@ export const detectNoteFormat = (content: string): NoteFormat => {
     ? "html"
     : "md";
 };
+
+export const isFullPageNote = (note: Pick<Note, "content" | "htmlFullPage">) =>
+  note.htmlFullPage && detectNoteFormat(note.content) === "html";
 
 const HTML_ENTITIES: Record<string, string> = {
   nbsp: " ",

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import FullPageHtml from "../../components/FullPageHtml";
 import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
 import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
 import ThemeFold from "../../components/ThemeFold";
 import { getServiceRoleClient } from "../../admin/lib/server";
-import { NOTE_COLUMNS, noteFromRow, readingMinutes } from "../../lib/notesShared";
+import { NOTE_COLUMNS, isFullPageNote, noteFromRow, readingMinutes } from "../../lib/notesShared";
 import { noteShareUrl, shareLinkColumn } from "../../lib/noteLinks";
 import "./note-only.css";
 
@@ -48,6 +49,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SharedNotePage({ params }: PageProps) {
   const { token } = await params;
   const note = await loadShared(token);
+
+  if (isFullPageNote(note)) {
+    return (
+      <div data-full-page-note className="fixed inset-0">
+        <FullPageHtml source={note.content} title={note.title} />
+      </div>
+    );
+  }
 
   if (!note.shareShowHeader) {
     return (

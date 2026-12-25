@@ -14,6 +14,8 @@ type ShareNoteDialogProps = {
   /** The note already has a public link, so this only changes how it looks. */
   isShared: boolean;
   options: ShareOptions;
+  /** The note fills the window, so there is no header to show or hide. */
+  fullPage: boolean;
   suggestedName: string;
   busy: boolean;
   error: string;
@@ -23,7 +25,7 @@ type ShareNoteDialogProps = {
 
 const button = "rounded-full px-5 py-2.5 text-sm font-semibold disabled:opacity-60";
 
-export default function ShareNoteDialog({ open, isShared, options, suggestedName, busy, error, onClose, onConfirm }: ShareNoteDialogProps) {
+export default function ShareNoteDialog({ open, isShared, options, fullPage, suggestedName, busy, error, onClose, onConfirm }: ShareNoteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState(options.showHeader);
   const [custom, setCustom] = useState(options.shareName !== null);
@@ -113,7 +115,7 @@ export default function ShareNoteDialog({ open, isShared, options, suggestedName
           )}
         </fieldset>
 
-        <label className="mt-3 flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[var(--color-surface-border)] p-4">
+        {!fullPage && <label className="mt-3 flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[var(--color-surface-border)] p-4">
           <span className="text-sm font-semibold">
             Show header
             <span className="mt-1 block text-xs font-normal leading-relaxed text-[var(--color-on-surface-variant)]">
@@ -131,7 +133,7 @@ export default function ShareNoteDialog({ open, isShared, options, suggestedName
             disabled={busy}
             onChange={(event) => setChoice(event.target.checked)}
           />
-        </label>
+        </label>}
 
         {error ? <p role="alert" className="mt-4 text-xs text-[var(--color-error)]">{error}</p> : null}
 
