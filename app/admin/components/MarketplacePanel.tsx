@@ -3,6 +3,8 @@
 import ImageUploader from "./ImageUploader";
 import ListInput from "./ListInput";
 import ContentEditor from "./ContentEditor";
+import FeaturedProducts from "./FeaturedProducts";
+import { featuredInOrder, MAX_FEATURED, saveFeatured, supportsFeatured } from "../lib/featured";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -67,6 +69,26 @@ export default function MarketplacePanel({
     pageSize: PAGE_SIZE,
   });
 
+  const canFeature = supportsFeatured(records);
+  const featured = featuredInOrder(records);
+  const featuredIds = featured.map((item) => item.id);
+  // A product that is not yet featured can only take a slot if one is free.
+  const slotsFull = featured.length >= MAX_FEATURED && !featuredIds.includes(form.id ?? "");
+  const positions = Math.min(MAX_FEATURED, featuredIds.filter((id) => id !== form.id).length + 1);
+
+  const changeFeatured = async (ids: string[]) => {
+    setBusy(true);
+    try {
+      await saveFeatured(featuredIds, ids);
+      setMessage("Home page products updated.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Failed to update featured products.");
+    } finally {
+      await reload();
+      setBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (slugManuallyEdited) {
       return;
@@ -115,6 +137,8 @@ export default function MarketplacePanel({
       upgradeUrl: textValue(item.upgrade_url),
       highlightsText: (item.highlights ?? []).join("\n"),
       screenshotsText: (item.screenshots ?? []).join("\n"),
+      isFeatured: Boolean(item.is_featured),
+      featuredPosition: item.is_featured ? featuredIds.indexOf(item.id) + 1 : MAX_FEATURED,
     });
     setSlugManuallyEdited(true);
     list.clearSelection();
@@ -148,6 +172,8 @@ export default function MarketplacePanel({
       upgradeUrl: textValue(item.upgrade_url),
       highlightsText: (item.highlights ?? []).join("\n"),
       screenshotsText: (item.screenshots ?? []).join("\n"),
+      isFeatured: false,
+      featuredPosition: MAX_FEATURED,
     });
     setSlugManuallyEdited(false);
     list.clearSelection();
@@ -209,9 +235,20 @@ export default function MarketplacePanel({
             .eq("id", form.id)
         : supabaseBrowser.from("marketplace_items").insert(payload);
 
-      const { error } = await query;
+      const { data: saved, error } = await query.select("id").single();
       if (error) {
-        throw error;
+        throw new Error(error.message);
+      }
+
+      if (canFeature) {
+        const next = featuredIds.filter((id) => id !== saved.id);
+        if (form.isFeatured) {
+          if (next.length >= MAX_FEATURED) {
+            throw new Error(`Saved, but not featured: ${MAX_FEATURED} products are already featured.`);
+          }
+          next.splice(form.featuredPosition - 1, 0, saved.id);
+        }
+        if (next.join() !== featuredIds.join()) await saveFeatured(featuredIds, next);
       }
 
       setMessage(
@@ -310,6 +347,14 @@ export default function MarketplacePanel({
             </label>
           </Toolbar>
 
+          {canFeature ? (
+            <FeaturedProducts items={featured} busy={busy} onChange={changeFeatured} />
+          ) : records.length > 0 ? (
+            <p role="note" className="rounded-xl border border-[var(--color-surface-border)] p-4 text-xs">
+              To choose which products appear on the home page, run <code>supabase/migrations/20261225_featured_products.sql</code> in the Supabase SQL editor.
+            </p>
+          ) : null}
+
           <BulkActionBar
             selectedCount={list.selectedCount}
             onClear={list.clearSelection}
@@ -339,7 +384,12 @@ export default function MarketplacePanel({
                   key={item.id}
                   title={item.name}
                   meta={`${item.slug} · ${item.price}`}
-                  pills={<StatusPill tone="info">{item.category}</StatusPill>}
+                  pills={
+                    <>
+                      <StatusPill tone="info">{item.category}</StatusPill>
+                      {item.is_featured && <StatusPill tone="success">Featured #{featuredIds.indexOf(item.id) + 1}</StatusPill>}
+                    </>
+                  }
                   thumbnail={
                     item.cover_image_url?.trim() &&
                     item.cover_image_url.trim() !== DEFAULT_PLACEHOLDER_IMAGE &&
@@ -370,6 +420,17 @@ export default function MarketplacePanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
+                      {canFeature && (
+                        <Button
+                          size="sm"
+                          aria-pressed={Boolean(item.is_featured)}
+                          disabled={busy || (!item.is_featured && featured.length >= MAX_FEATURED)}
+                          title={!item.is_featured && featured.length >= MAX_FEATURED ? `${MAX_FEATURED} products are already featured` : undefined}
+                          onClick={() => changeFeatured(item.is_featured ? featuredIds.filter((id) => id !== item.id) : [...featuredIds, item.id])}
+                        >
+                          {item.is_featured ? "Unfeature" : "Feature"}
+                        </Button>
+                      )}
                       <Button size="sm" onClick={() => duplicateRecord(item)}>
                         Duplicate
                       </Button>
@@ -434,6 +495,43 @@ export default function MarketplacePanel({
               <ContentEditor key={form.id ?? "new"} value={form.detailsHtml} onChange={(detailsHtml) => setForm({ ...form, detailsHtml })} />
             </FormField>
           </FormSection>
+
+          {canFeature && (
+            <FormSection
+              title="Home page"
+              columns={2}
+              description={`Up to ${MAX_FEATURED} products can be featured.`}
+            >
+              <label className="flex items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="h-5 w-5 accent-[var(--color-electric-blue)]"
+                  checked={form.isFeatured}
+                  disabled={slotsFull}
+                  onChange={(event) =>
+                    setForm({ ...form, isFeatured: event.target.checked })
+                  }
+                />
+                {slotsFull ? `All ${MAX_FEATURED} slots are taken. Unfeature one first.` : "Feature on the home page"}
+              </label>
+              {form.isFeatured && (
+                <FormField label="Position" hint="1 is shown first. Others shift to make room.">
+                  <select
+                    className={inputClass}
+                    value={Math.min(form.featuredPosition, positions)}
+                    onChange={(event) =>
+                      setForm({ ...form, featuredPosition: Number(event.target.value) })
+                    }
+                  >
+                    {Array.from({ length: positions }, (_, index) => (
+                      <option key={index} value={index + 1}>{index + 1}</option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
+            </FormSection>
+          )}
 
           <FormSection
             title="Pricing & category"

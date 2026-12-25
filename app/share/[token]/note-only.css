@@ -1,0 +1,5 @@
+/* A note shared without its header: the note is all that shows. */
+body:has([data-note-only]) > #shared-note-top,
+body:has([data-note-only]) > footer {
+  display: none;
+}

@@ -69,77 +69,37 @@ html {
 body {
   background: var(--color-background);
   color: var(--color-on-background);
-  font-family: var(--font-body), "Lexend", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-body), "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
   overflow-x: hidden;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
 }
 
-/* A quiet construction grid gives the page a tactile, editorial backdrop. */
+/* Soft, still noise over the whole site. */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  opacity: 0.22;
-  background-image:
-    linear-gradient(rgba(0, 0, 0, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.055) 1px, transparent 1px);
-  background-size: 32px 32px;
+  opacity: 0.064;
+  /* The mask holds the noise, so it takes the theme's text colour. */
+  background: var(--color-on-background);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'220'%20height%3D'220'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.8'%20numOctaves%3D'3'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%203%200%200%200%20-1.1'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E") 0 0 / 220px 220px;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'220'%20height%3D'220'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.8'%20numOctaves%3D'3'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%203%200%200%200%20-1.1'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E") 0 0 / 220px 220px;
 }
 
-/* Grainy noise overlay — fixed, non-interactive, sits above the grid and
-   content. Tunable via the custom properties below. */
-:root {
-  --grain-opacity: 0.022;
-  --grain-blend: multiply;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: -20%;
-  z-index: 3;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  mix-blend-mode: var(--grain-blend);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-  /* Slow drift so the grain never looks like a frozen tile. */
-  animation: grainShift 12s steps(8) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body::before {
-    animation: none;
-  }
-}
-
-@keyframes grainShift {
-  0% { transform: translate(0, 0); }
-  10% { transform: translate(-5%, -5%); }
-  20% { transform: translate(-10%, 5%); }
-  30% { transform: translate(5%, -10%); }
-  40% { transform: translate(-5%, 15%); }
-  50% { transform: translate(-10%, 5%); }
-  60% { transform: translate(15%, 0); }
-  70% { transform: translate(0, 10%); }
-  80% { transform: translate(-15%, 0); }
-  90% { transform: translate(10%, 5%); }
-  100% { transform: translate(0, 0); }
-}
-
-/* Keep content above the grain layer. */
+/* The faint noise (z-index 2) sits over the content. */
 main,
 footer {
   position: relative;
   z-index: 1;
 }
 
-.font-heading {
-  font-family: var(--font-body), "Lexend", "Segoe UI", Arial, sans-serif;
+/* :where keeps this weak enough for the personal space to use its own heading font. */
+:where(h1, h2, h3, h4), .font-heading {
+  font-family: var(--font-heading), Georgia, serif;
 }
 
 .font-logo {
@@ -147,11 +107,11 @@ footer {
 }
 
 .font-body {
-  font-family: var(--font-body), "Lexend", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-body), "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
 }
 
 .font-label {
-  font-family: var(--font-body), "Lexend", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-body), "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
 }
 
 .hand-drawn-icon {
@@ -365,11 +325,7 @@ section[id] { scroll-margin-top: 6rem; }
 }
 
 /* Portfolio navigation and editorial project trail. */
-.site-header { background: color-mix(in srgb, var(--color-background) 92%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--color-surface-border); }
-body:has(.note-print-page) > .site-header { position: static; }
-.header-links { padding: 5px; border: 1px solid var(--color-surface-border); border-radius: 999px; background: var(--color-surface-container-low); }
-.header-links a { padding: 9px 20px; border-radius: 999px; font-size: 13px; transition: background 180ms, color 180ms; }
-.header-links a:hover, .header-links a[aria-current="page"] { background: var(--color-on-surface); color: var(--color-background); }
+body:has(.note-print-page) > .site-header.site-header { position: static; }
 .header-contact { background: var(--color-on-surface); color: var(--color-background); transition: opacity 180ms; }
 .header-contact:hover { opacity: .8; }
 .section-kicker { font-family: var(--font-mono), monospace; font-size: 10px; text-transform: uppercase; letter-spacing: .15em; }
@@ -446,7 +402,6 @@ body:has(.note-print-page) > .site-header { position: static; }
   --color-electric-blue: #b8bcc8;
   --color-surface-border: #36383b;
   --color-success-teal: #b7c7bd;
-  --grain-blend: screen;
 }
 .theme-toggle { font-size: 23px; cursor: pointer; }
 .theme-toggle:hover { background: var(--color-surface-container); }
@@ -473,84 +428,11 @@ html, body { overflow-x: clip; }
 .footer-contact h2 { margin-top: 24px; font-size: clamp(36px, 5vw, 68px); line-height: 1.12; letter-spacing: -.055em; }
 .footer-contact h2 span { color: var(--color-outline); }
 #contact { scroll-margin-top: 6rem; }
-.journey-section { border-block: 1px solid var(--color-surface-border); background: var(--color-surface-container-low); }
-.journey-stage { max-width: 1400px; margin-inline: auto; padding: 32px 48px; }
-.journey-topline, .journey-bottomline { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.journey-topline { padding-bottom: 24px; border-bottom: 1px solid var(--color-surface-border); }
-.journey-topline a { font-size: 12px; }
-.journey-slide { display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: clamp(32px, 5vw, 80px); min-height: calc(100svh - 240px); padding-block: 32px; }
-.journey-art { position: relative; display: grid; place-content: center; aspect-ratio: 1; overflow: hidden; border-radius: 50% 50% 12px 12px; border: 1px solid var(--color-surface-border); background: radial-gradient(ellipse at 30% 20%, var(--color-surface-container-highest), var(--color-surface-container-lowest) 75%); }
-.journey-art > span { position: relative; font-size: clamp(120px, 18vw, 250px); letter-spacing: -.1em; line-height: 1; font-weight: 300; }
-.journey-art > p { position: absolute; bottom: 24px; width: 100%; text-align: center; font: 9px var(--font-mono), monospace; letter-spacing: .15em; }
-.journey-orbit { position: absolute; inset: 12%; border: 1px solid var(--color-outline); border-radius: 50%; transform: rotate(-35deg) scaleX(.65); opacity: .35; }
-.journey-orbit-inner { inset: 4%; transform: rotate(40deg) scaleX(.65); }
-.journey-slide:nth-child(even) .journey-art { border-radius: 12px 50% 50% 12px; }
-.journey-copy h2 { margin-top: 24px; font-size: clamp(30px, 3.7vw, 56px); line-height: 1.12; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.journey-description { margin-top: 24px; max-width: 600px; font-size: clamp(13px, 1.1vw, 16px); line-height: 1.8; color: var(--color-on-surface-variant); }
-.journey-copy a { font-size: 13px; }
-.journey-bottomline { padding-top: 20px; border-top: 1px solid var(--color-surface-border); }
-.journey-progress { flex: 1; max-width: 280px; height: 2px; background: var(--color-surface-border); }
-.journey-progress span { display: block; height: 100%; background: var(--color-on-surface); transform: scaleX(var(--journey-progress, 0)); transform-origin: left; }
-.journey-section[data-pinned="true"] { height: min(calc(100svh + (var(--project-count) - 1) * 42svh), 460svh); }
-[data-pinned="true"] .journey-stage { position: sticky; top: 80px; height: calc(100dvh - 80px); display: flex; flex-direction: column; }
-[data-pinned="true"] .journey-slides { position: relative; flex: 1; min-height: 0; }
-[data-pinned="true"] .journey-slide { position: absolute; inset: 0; min-height: 0; will-change: transform, opacity; }
-[data-pinned="true"] .journey-slide[inert] { pointer-events: none; }
-[data-pinned="true"] .journey-art { max-height: 100%; width: min(100%, 48vh); justify-self: center; }
 @media (max-width: 767px) {
   .footer-contact { grid-template-columns: 1fr; gap: 32px; }
-  .journey-section { scroll-margin-top: 80px; }
-  .journey-stage { padding: 24px clamp(16px, 5vw, 24px); }
-  .journey-topline { flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 16px; }
-  .journey-topline a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
-  .journey-slide { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; min-height: 0; padding-block: 22px; border-bottom: 1px solid var(--color-surface-border); }
-  .journey-slide:last-child { border-bottom: 0; padding-bottom: 8px; }
-  .journey-art { width: min(50%, 168px); justify-self: center; }
-  .journey-art > span { font-size: clamp(56px, 16vw, 88px); }
-  .journey-art > p { bottom: 16px; padding-inline: 12px; font-size: 8px; letter-spacing: .08em; }
-  .journey-copy { min-width: 0; }
-  .journey-copy h2 { margin-top: 12px; font-size: clamp(28px, 7vw, 36px); }
-  .journey-description { margin-top: 16px; font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
-  .journey-copy > div { margin-top: 20px; gap: 8px 20px; }
-  .journey-copy .project-link { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; padding-block: 10px; font-size: 14px; overflow-wrap: anywhere; }
-  .journey-bottomline { display: none; }
 }
 
 [data-theme="dark"] [class*="bg-[var(--color-electric-blue)]"] { color: var(--color-on-primary); }
-[data-pinned="true"] .journey-copy { max-height: 100%; overflow-y: auto; padding: 5px; }
-.journey-controls { display: flex; align-items: center; gap: 10px; }
-.journey-controls button { width: 34px; height: 34px; border: 1px solid var(--color-surface-border); border-radius: 50%; cursor: pointer; transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease; }
-.journey-controls button:hover:not(:disabled) { border-color: var(--color-on-surface); }
-.journey-controls button:active:not(:disabled) { transform: scale(0.93); }
-.journey-controls button:disabled { opacity: .3; cursor: default; }
-.journey-controls .journey-pill-btn { width: 8px; height: 8px; padding: 0; border-radius: 999px; }
-.journey-controls .journey-pill-btn.is-active { width: 24px; }
-
-@media (max-width: 767px) {
-  [data-pinned="true"] .journey-stage { padding-block: 12px; }
-  [data-pinned="true"] .journey-topline { flex: none; gap: 0; padding-bottom: 8px; }
-  [data-pinned="true"] .journey-slide {
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 12px;
-    padding-block: 16px;
-    border-bottom: 0;
-  }
-  [data-pinned="true"] .journey-art { width: min(45%, 180px, 24dvh); }
-  [data-pinned="true"] .journey-art > span { font-size: clamp(48px, 12dvh, 100px); }
-  [data-pinned="true"] .journey-art > p { bottom: 10px; font-size: 6px; }
-  [data-pinned="true"] .journey-copy { min-height: 0; align-self: stretch; }
-  [data-pinned="true"] .journey-copy h2 { font-size: clamp(24px, 6vw, 32px); }
-  [data-pinned="true"] .journey-description { margin-top: 12px; font-size: 14px; line-height: 1.6; }
-  [data-pinned="true"] .journey-copy > div { margin-top: 12px; }
-  [data-pinned="true"] .journey-bottomline { display: flex; flex: none; gap: 16px; padding-top: 8px; }
-  [data-pinned="true"] .journey-bottomline > .section-kicker { display: none; }
-  [data-pinned="true"] .journey-controls button { width: 44px; height: 44px; }
-}
-
-@media (max-width: 767px) and (max-height: 500px) {
-  [data-pinned="true"] .journey-art { display: none; }
-  [data-pinned="true"] .journey-slide { grid-template-rows: minmax(0, 1fr); }
-}
 
 /* Scoped color and surface system for the content studio and product catalog. */
 .admin-workspace, .product-space {
@@ -1185,7 +1067,6 @@ html, body { overflow-x: clip; }
   .md-copy-btn,
   .blog-actions-bar,
   .blog-comments-section,
-  body::before,
   body::after {
     display: none !important;
   }
@@ -1610,16 +1491,7 @@ html, body { overflow-x: clip; }
 .portfolio-ui-toggle:focus-visible .portfolio-ui-tip { opacity: 1; }
 
 @media (max-width: 639px) {
-  .site-header .public-header-row { gap: 8px; padding-inline: 12px; }
-  .public-header-row .font-logo { font-size: clamp(1rem, 5vw, 1.5rem); }
-  .public-header-row .header-actions { gap: 6px; }
-  .public-header-row .header-actions > button { width: 40px; padding-inline: 0; justify-content: center; }
   .portfolio-ui-toggle { width: 40px; }
-}
-
-@media (max-width: 360px) {
-  .public-header-row .header-actions { gap: 4px; }
-  .public-header-row .header-actions > button { width: 36px; }
 }
 
 /* Current public pages */
@@ -1659,7 +1531,7 @@ html, body { overflow-x: clip; }
   font-size: .875rem;
 }
 
-[data-portfolio-ui="current"] :is([data-public-header], .site-footer) .header-contact,
+[data-portfolio-ui="current"] .site-footer .header-contact,
 [data-portfolio-ui="current"] .portfolio-intro .portfolio-button-primary,
 [data-portfolio-ui="current"] .product-detail .studio-primary {
   border-color: var(--portfolio-accent);
@@ -1667,17 +1539,13 @@ html, body { overflow-x: clip; }
   color: var(--portfolio-accent-ink);
 }
 
-[data-portfolio-ui="current"] :is([data-public-header], .site-footer) .header-contact:hover,
+[data-portfolio-ui="current"] .site-footer .header-contact:hover,
 [data-portfolio-ui="current"] .portfolio-intro .portfolio-button-primary:hover,
 [data-portfolio-ui="current"] .product-detail .studio-primary:hover {
   background: var(--portfolio-accent-hover);
   opacity: 1;
 }
 
-[data-portfolio-ui="current"] [data-public-header] .header-links a:is(:hover, [aria-current="page"]) {
-  background: var(--portfolio-indigo);
-  color: #fff;
-}
 [data-portfolio-ui="current"] .site-footer { background: var(--portfolio-paper); }
 [data-portfolio-ui="current"] .footer-contact h2 { color: var(--portfolio-ink); }
 [data-portfolio-ui="current"] .footer-contact h2 span { color: var(--portfolio-accent); }
@@ -1933,12 +1801,6 @@ body:has([data-not-found-page]) > footer {
   flex-direction: column;
 }
 
-.not-found-header {
-  border-bottom: 1px solid color-mix(in srgb, var(--color-surface-border) 75%, transparent);
-  background: color-mix(in srgb, var(--color-background) 92%, transparent);
-  backdrop-filter: blur(16px);
-}
-
 .not-found-eyebrow {
   border-inline-start: 3px solid var(--portfolio-accent);
   padding-inline-start: 12px;
@@ -1980,3 +1842,37 @@ body:has([data-not-found-page]) > footer {
   border-color: color-mix(in srgb, var(--portfolio-ink) 35%, var(--portfolio-paper));
   font-size: .875rem;
 }
+
+/* Custom scrollbar: slim rounded thumb, no arrow buttons, coloured from the
+   theme tokens so it follows light, dark and the personal space. */
+:root {
+  --scrollbar-thumb: color-mix(in srgb, var(--color-on-background) 28%, var(--color-background));
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--color-on-background) 50%, var(--color-background));
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* The transparent border insets the thumb from the edge of the track. */
+::-webkit-scrollbar-thumb { min-height: 48px; border: 2px solid transparent; border-radius: 999px; background: var(--scrollbar-thumb) padding-box; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-hover); }
+/* The track shows the root background, which daisyUI otherwise paints blue-grey. */
+html { background-color: var(--color-background); }
+
+/* The page scrollbar belongs to <html>, outside .personal-space, so match it here. */
+:root:has(.personal-space) { --color-background: #171218; --color-on-background: #eadfe8; color-scheme: dark; }
+:root[data-personal-theme="light"]:has(.personal-space) { --color-background: #fff7fb; --color-on-background: #1f1a20; color-scheme: light; }
+
+/* Firefox has no ::-webkit-scrollbar. Chrome is excluded because these
+   properties would override the rules above. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+  html { scrollbar-color: var(--scrollbar-thumb) var(--color-background); }
+}
+/* daisyUI sets scrollbar-color on :root, which makes Chrome ignore the
+   ::-webkit-scrollbar rules above. */
+@supports selector(::-webkit-scrollbar) {
+  :root { scrollbar-color: auto; }
+}
+
+/* Monochrome palette shared by the home services, products and project journey. */
+.mono-section { --deck-bg: #fafafa; --deck-card: #ffffff; --deck-art: #f6f6f6; --deck-line: #e8e8e8; --deck-ink: #171717; --deck-muted: #636363; --deck-dim: .05; --deck-shadow: rgb(0 0 0 / .1); }
+[data-theme="dark"] .mono-section { --deck-bg: #09090a; --deck-card: #0f0f10; --deck-art: #141416; --deck-line: #222225; --deck-ink: #ededed; --deck-muted: #98989d; --deck-dim: .4; --deck-shadow: rgb(0 0 0 / .6); }

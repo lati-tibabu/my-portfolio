@@ -81,6 +81,8 @@ export type MarketplaceRecord = {
   screenshots: string[] | null;
   author_name: string;
   created_at: string;
+  is_featured?: boolean;
+  featured_order?: number | null;
 };
 
 export type BlogRecord = {
@@ -200,6 +202,8 @@ export type MarketplaceForm = {
   upgradeUrl: string;
   highlightsText: string;
   screenshotsText: string;
+  isFeatured: boolean;
+  featuredPosition: number;
 };
 
 export type BlogForm = {

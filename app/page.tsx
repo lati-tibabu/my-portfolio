@@ -6,6 +6,7 @@ import Link from "next/link";
 import AnimatedStatValue from "./components/AnimatedStatValue";
 import MarkdownText from "./components/MarkdownText";
 import ProjectJourney from "./components/ProjectJourney";
+import { loadPublicRepos } from "./lib/githubRepos";
 import SelectedProjects from "./components/SelectedProjects";
 import ProjectBrief from "./components/ProjectBrief";
 import ClassicHomeSections from "./components/ClassicHomeSections";
@@ -81,6 +82,7 @@ export default async function Home() {
   const featuredProduct = aura ?? marketplaceItems[0];
   const devJourney: DevJourneyItem[] =
     devJourneyFromCms.length > 0 ? devJourneyFromCms : defaultDevJourneyItems;
+  const publicRepos = await loadPublicRepos(devJourney);
   const stats = statsFromCms.length > 0 ? statsFromCms : defaultStats;
   const graphicsGalleryPreview =
     graphicsFromCms.length > 0
@@ -228,8 +230,8 @@ export default async function Home() {
 
       {classic ? (
         <>
-          <ClassicHomeSections stats={stats} productCount={marketplaceItems.length} />
-          <ProjectJourney projects={devJourney} />
+          <ClassicHomeSections stats={stats} products={marketplaceItems} />
+          <ProjectJourney projects={devJourney} publicRepos={publicRepos} />
         </>
       ) : (
         <>

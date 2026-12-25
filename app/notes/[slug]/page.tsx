@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
 import NoteActions from "../../components/NoteActions";
 import NoteCover from "../../components/NoteCover";
@@ -33,6 +34,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
                 title={note.title}
                 content={note.content}
                 shareToken={note.shareToken}
+                shareShowHeader={note.shareShowHeader}
               />
             </div>
             <div className="portfolio-eyebrow mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
@@ -58,11 +60,12 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
-          <div className="mx-auto max-w-[820px]">
+          <div id="note-body" className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>
         </div>
       </article>
+      <HeadingRail targetId="note-body" />
     </div>
   );
 }

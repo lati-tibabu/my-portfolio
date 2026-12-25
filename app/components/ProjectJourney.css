@@ -1,0 +1,50 @@
+.deck { border-block: 1px solid var(--deck-line); background: var(--deck-bg); color: var(--deck-ink); scroll-margin-top: 64px; }
+.deck-frame { max-width: 1232px; margin-inline: auto; padding: 64px 24px 80px; }
+.deck-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 40px; font-size: 13px; }
+.deck-head h2 { margin-top: 12px; font-size: clamp(32px, 5vw, 60px); line-height: 1.05; letter-spacing: -.05em; }
+.deck li + li { margin-top: 32px; }
+
+.deck-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 48px; min-height: 500px; padding: 48px; overflow: hidden; border: 1px solid var(--deck-line); border-radius: 24px; background: var(--deck-card); transform-origin: 50% 0; transform: scale(calc(1 - var(--covered, 0) * .06)); filter: brightness(calc(1 - var(--covered, 0) * var(--deck-dim))); box-shadow: 0 -14px 32px -24px var(--deck-shadow); }
+.deck-copy { min-width: 0; }
+.deck-count { font: 12px var(--font-mono), monospace; color: var(--deck-muted); }
+.deck-count b { font-size: 40px; font-weight: 300; color: var(--deck-ink); }
+.deck h3 { margin-top: 16px; font-size: clamp(28px, 3.2vw, 44px); line-height: 1.1; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.deck-description { margin-top: 18px; font-size: 15px; line-height: 1.75; color: var(--deck-muted); overflow-wrap: anywhere; }
+.deck-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.deck-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 18px; border: 1px solid var(--deck-line); border-radius: 999px; font-size: 14px; transition: background-color 160ms, color 160ms, border-color 160ms; }
+.deck-links a:first-child { border-color: var(--deck-ink); background: var(--deck-ink); color: var(--deck-card); }
+.deck-links a:hover { border-color: var(--deck-ink); }
+.deck-links a:first-child:hover { opacity: .85; }
+.deck-card a:focus-visible { outline: 2px solid var(--deck-ink); outline-offset: 3px; }
+
+/* GitHub preview inside a tilted browser window. */
+.deck-window { display: block; overflow: hidden; border: 1px solid var(--deck-line); border-radius: 14px; background: #fff; box-shadow: 0 24px 48px -28px var(--deck-shadow); transform: perspective(1200px) rotateY(-11deg) rotateX(4deg) rotate(1deg); transition: transform 500ms cubic-bezier(.2, .8, .2, 1); }
+.deck-window:hover, .deck-window:focus-visible { transform: perspective(1200px) translateY(-6px) scale(1.02); }
+.deck-shot { position: relative; display: grid; place-items: center; aspect-ratio: 2; color: #6b6b72; font: 11px var(--font-mono), monospace; }
+[data-theme="dark"] .deck-shot img { filter: brightness(.86); }
+.deck-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.deck-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: var(--deck-art); color: var(--deck-muted); font: 11px var(--font-mono), monospace; }
+.deck-bar i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--deck-line); }
+.deck-bar span { overflow: hidden; margin-left: 10px; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Generated cover for projects without a public repository. */
+.deck-art { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 11; overflow: hidden; border: 1px solid var(--deck-line); border-radius: 16px; background: linear-gradient(160deg, var(--deck-card), var(--deck-art) 70%); }
+.deck-art strong { position: relative; font-size: clamp(72px, 10vw, 144px); font-weight: 500; letter-spacing: -.08em; line-height: 1; padding-right: .08em; }
+.deck-art small { position: absolute; bottom: 18px; font: 10px var(--font-mono), monospace; letter-spacing: .18em; color: var(--deck-muted); }
+.deck-ring { position: absolute; width: 62%; aspect-ratio: 1; border: 1px solid var(--deck-line); border-radius: 50%; transform: rotate(-30deg) scaleY(.42); animation: deck-spin 18s linear infinite; }
+.deck-ring:nth-child(2) { width: 80%; animation-duration: 26s; animation-direction: reverse; }
+.deck-ring:nth-child(3) { width: 98%; animation-duration: 34s; }
+@keyframes deck-spin { to { transform: rotate(330deg) scaleY(.42); } }
+@media (prefers-reduced-motion: reduce) { .deck-ring { animation: none; } }
+
+@media (min-width: 900px) and (min-height: 700px) {
+  .deck li { position: sticky; top: calc(84px + var(--offset) * 14px); }
+}
+
+@media (max-width: 899px) {
+  .deck-frame { padding: 40px 16px 48px; }
+  .deck-card { grid-template-columns: minmax(0, 1fr); gap: 24px; min-height: 0; padding: 22px; border-radius: 20px; }
+  .deck-card > :last-child { grid-row: 1; }
+  .deck-window { transform: none; }
+  .deck-art { aspect-ratio: 2; }
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Logo from "./components/Logo";
+import "./components/HeaderBar.css";
 
 export const metadata: Metadata = {
   title: "404 — Page Not Found",
@@ -22,13 +23,13 @@ export default function NotFound() {
       className="not-found-shell bg-[var(--color-background)] text-[var(--color-on-background)]"
     >
       <header className="not-found-header">
-        <div className="mx-auto flex h-20 w-full max-w-[1280px] items-center px-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center px-6">
           <Link
             href="/"
             aria-label="Lati Tibabu home"
             className="inline-flex min-h-11 items-center rounded-sm transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--portfolio-accent)]"
           >
-            <Logo size="medium" />
+            <Logo />
           </Link>
         </div>
       </header>

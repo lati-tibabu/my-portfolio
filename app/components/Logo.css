@@ -1,0 +1,4 @@
+.brand-name { font-size: 1.5rem; line-height: 2rem; white-space: nowrap; }
+@media (max-width: 639px) {
+  .brand-name { font-size: clamp(1rem, 5vw, 1.375rem); }
+}

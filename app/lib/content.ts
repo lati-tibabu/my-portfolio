@@ -49,6 +49,8 @@ type MarketplaceRow = {
   screenshots: string[] | string | null;
   author_name: string;
   created_at: string;
+  is_featured?: boolean;
+  featured_order?: number | null;
 };
 
 type BlogRow = {
@@ -262,6 +264,8 @@ export async function loadMarketplaceItems(): Promise<MarketplaceItem[]> {
     screenshots: normalizeArray(row.screenshots),
     authorName: row.author_name || "latitibabu",
     createdAt: row.created_at,
+    isFeatured: Boolean(row.is_featured),
+    featuredOrder: row.featured_order ?? undefined,
   }));
 }
 

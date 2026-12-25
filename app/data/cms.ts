@@ -37,6 +37,8 @@ export type MarketplaceItem = {
   screenshots?: string[];
   authorName?: string;
   createdAt?: string;
+  isFeatured?: boolean;
+  featuredOrder?: number;
 };
 
 export type BlogPost = {

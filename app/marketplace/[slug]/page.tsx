@@ -4,13 +4,13 @@ import {
   FiArrowLeft,
   FiArrowUpRight,
   FiCheck,
-  FiBox,
   FiExternalLink,
 } from "react-icons/fi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import RichHtml from "../../components/RichHtml";
 import { loadMarketplaceItems } from "../../lib/content";
+import "../../components/ClassicHomeSections.css";
 
 // CMS content lives in Supabase; always render fresh so admin edits appear immediately.
 export const revalidate = 0;
@@ -86,7 +86,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
   };
 
   return (
-    <div className="product-space product-detail min-h-screen bg-[var(--color-background)] px-5 py-10 text-[var(--color-on-surface)] sm:px-8">
+    <div className="home-block mono-section pd min-h-screen">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -96,36 +96,24 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
           ),
         }}
       />
-      <header className="portfolio-intro product-detail-intro">
-        <div className="portfolio-frame mx-auto max-w-[1200px]">
-          <Link
-            href="/marketplace"
-            className="mb-10 inline-flex items-center gap-2 text-sm text-[var(--color-on-surface-variant)]"
-          >
-            <FiArrowLeft aria-hidden /> All products
-          </Link>
-          <div className="mb-8 max-w-3xl">
-            <p className="portfolio-eyebrow product-eyebrow">
-              <FiBox aria-hidden />
-              {item.category}
-            </p>
-            <h1 className="portfolio-title mt-4 font-heading text-3xl leading-tight tracking-tight sm:text-5xl">
-              {item.name}
-            </h1>
-            <p className="mt-5 text-base leading-8 text-[var(--color-on-surface-variant)]">
-              {item.description}
-            </p>
-            <p className="mt-4 text-xs text-[var(--color-on-surface-variant)]">
+      <div className="home-block-frame">
+        <Link href="/marketplace" className="pd-back">
+          <FiArrowLeft aria-hidden /> All products
+        </Link>
+        <header className="home-block-head">
+          <div>
+            <p className="section-kicker">{item.category}</p>
+            <h1>{item.name}</h1>
+            <p>{item.description}</p>
+            <p className="pd-byline">
               Made by {item.authorName || "Lati Tibabu"}
               {item.version ? ` · Version ${item.version}` : ""}
             </p>
           </div>
-        </div>
-      </header>
-      <div className="portfolio-frame product-content mx-auto max-w-[1200px]">
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="order-2 min-w-0 space-y-8 lg:order-1">
-            <div className="product-image rounded-2xl border border-[var(--color-surface-border)]">
+        </header>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="order-2 min-w-0 space-y-4 lg:order-1">
+            <div className="prod-image pd-shot">
               <ProductImage
                 src={item.coverImage}
                 name={item.name}
@@ -133,8 +121,8 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
               />
             </div>
             {!!item.highlights?.length && (
-              <section className="product-panel">
-                <h2 className="font-heading text-xl">
+              <section className="pd-panel">
+                <h2 className="pd-title">
                   Built to make a difference
                 </h2>
                 <ul className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -144,7 +132,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                       className="flex items-start gap-3 text-sm leading-6"
                     >
                       <FiCheck
-                        className="mt-1 shrink-0 text-[var(--color-success-teal)]"
+                        className="mt-1 shrink-0"
                         aria-hidden
                       />
                       {highlight}
@@ -154,14 +142,14 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
               </section>
             )}
             {item.detailsHtml && (
-              <section className="product-panel">
-                <h2 className="mb-6 font-heading text-2xl">A closer look</h2>
+              <section className="pd-panel">
+                <h2 className="pd-title mb-6">A closer look</h2>
                 <RichHtml html={item.detailsHtml} />
               </section>
             )}
             {!!item.screenshots?.length && (
               <section>
-                <h2 className="mb-5 font-heading text-2xl">
+                <h2 className="pd-title mb-4 mt-12">
                   Inside the product
                 </h2>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -171,14 +159,14 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                       target="_blank"
                       rel="noopener noreferrer"
                       key={`${src}-${index}`}
-                      className="product-image block rounded-xl border border-[var(--color-surface-border)]"
+                      className="prod-image pd-shot block"
                       aria-label={`Open ${item.name} screenshot ${index + 1}`}
                     >
                       <ProductImage
                         src={src}
                         name={`${item.name} screenshot ${index + 1}`}
                       />
-                      <span className="absolute bottom-3 right-3 rounded-full bg-[var(--studio-card)] p-2">
+                      <span className="absolute bottom-3 right-3 rounded-full border border-[var(--deck-line)] bg-[var(--deck-card)] p-2">
                         <FiExternalLink size={14} aria-hidden />
                       </span>
                     </a>
@@ -187,11 +175,11 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
               </section>
             )}
           </div>
-          <aside className="product-panel order-1 space-y-6 lg:order-2 lg:sticky lg:top-28">
+          <aside className="pd-panel order-1 space-y-6 lg:order-2 lg:sticky lg:top-20">
             <div>
-              <p className="product-eyebrow">Make it yours</p>
-              <p className="mt-3 font-heading text-4xl">{item.price}</p>
-              <p className="mt-2 text-xs text-[var(--color-on-surface-variant)]">
+              <p className="home-label">Make it yours</p>
+              <p className="pd-price">{item.price}</p>
+              <p className="mt-2 text-xs text-[var(--deck-muted)]">
                 {item.license || "View licensing on the product website"}
               </p>
             </div>
@@ -201,7 +189,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                   href={item.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="studio-primary flex items-center justify-center gap-3 rounded-xl px-5 py-3.5 text-sm font-semibold"
+                  className="home-button w-full justify-center"
                 >
                   {item.price.toLowerCase() === "free"
                     ? "Get it for free"
@@ -214,13 +202,13 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                   href={item.livePreview}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-xl border border-[var(--color-surface-border)] px-5 py-3 text-sm"
+                  className="pd-outline"
                 >
                   Live preview <FiArrowUpRight aria-hidden />
                 </a>
               )}
             </div>
-            <dl className="space-y-4 border-t border-[var(--color-surface-border)] pt-6 text-sm">
+            <dl className="space-y-4 border-t border-[var(--deck-line)] pt-6 text-sm">
               {[
                 ["Version", item.version],
                 ["Works with", item.compatibility],
@@ -243,7 +231,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                     key={label}
                     className="flex flex-wrap justify-between gap-2"
                   >
-                    <dt className="text-[var(--color-on-surface-variant)]">
+                    <dt className="text-[var(--deck-muted)]">
                       {label}
                     </dt>
                     <dd className="max-w-full break-words font-medium">
@@ -253,16 +241,16 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                 ))}
             </dl>
             {item.warning && (
-              <p className="rounded-xl bg-[var(--studio-accent-soft)] p-4 text-sm leading-6 text-[var(--studio-accent-text)]">
+              <p className="rounded-xl border border-[var(--deck-line)] bg-[var(--deck-art)] p-4 text-sm leading-6">
                 {item.warning}
               </p>
             )}
-            <div className="space-y-3 border-t border-[var(--color-surface-border)] pt-5 text-sm">
+            <div className="space-y-3 border-t border-[var(--deck-line)] pt-5 text-sm">
               <p className="font-semibold">Have a question?</p>
               {item.contactEmail && (
                 <a
                   href={`mailto:${item.contactEmail}`}
-                  className="block break-all text-[var(--color-electric-blue)]"
+                  className="block break-all underline underline-offset-4"
                 >
                   {item.contactEmail}
                 </a>
@@ -279,7 +267,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between text-[var(--color-on-surface-variant)]"
+                    className="flex items-center justify-between text-[var(--deck-muted)]"
                   >
                     {label}
                     <FiArrowUpRight aria-hidden />
@@ -288,7 +276,7 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
               {!item.contactEmail && !item.supportUrl && (
                 <Link
                   href="/#contact"
-                  className="block text-[var(--color-electric-blue)]"
+                  className="block underline underline-offset-4"
                 >
                   Get in touch
                 </Link>

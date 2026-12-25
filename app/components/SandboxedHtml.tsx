@@ -114,6 +114,18 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
     var body=document.body;
     var h=Math.ceil(Math.max(document.documentElement.getBoundingClientRect().height,body.getBoundingClientRect().top+window.scrollY+body.scrollHeight));
     if(h!==last){last=h;parent.postMessage({type:"note-height",id:ID,height:h},"*");}
+    sendHeadings();
+  }
+  var lastHeadings="";
+  function sendHeadings(){
+    var list=[];
+    document.querySelectorAll("h1,h2,h3").forEach(function(node){
+      var text=node.textContent.replace(/\\s+/g," ").trim();
+      if(!text||!node.getClientRects().length)return;
+      list.push({text:text,level:Number(node.tagName[1]),top:Math.round(node.getBoundingClientRect().top+window.scrollY)});
+    });
+    var key=JSON.stringify(list);
+    if(key!==lastHeadings){lastHeadings=key;parent.postMessage({type:"note-headings",id:ID,headings:list},"*");}
   }
   function start(){
     prepareImages();

@@ -1,0 +1,82 @@
+.heading-rail { display: none; }
+
+/* Only where there is free space beside the article and its cover. */
+@media (min-width: 1120px) {
+  .heading-rail {
+    position: fixed;
+    top: calc(50% + 32px);
+    right: 10px;
+    z-index: 30;
+    display: block;
+    transform: translateY(-50%);
+  }
+}
+
+.heading-rail ol {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 160px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Rows shrink together when a post has many headings. */
+.heading-rail li { flex: 0 1 20px; height: 20px; min-height: 5px; }
+
+.heading-rail a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 28px;
+  height: 100%;
+}
+
+.heading-rail-line {
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-on-surface);
+  opacity: 0.3;
+  transition: width 0.2s ease, opacity 0.2s ease;
+}
+
+.heading-rail a[data-level="1"] .heading-rail-line { width: 21px; }
+.heading-rail a[data-level="3"] .heading-rail-line { width: 9px; }
+
+.heading-rail a:is(:hover, :focus-visible) .heading-rail-line { width: 24px; opacity: 0.75; }
+.heading-rail a[aria-current="location"] .heading-rail-line { width: 26px; opacity: 1; }
+
+.heading-rail-label {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(4px, -50%);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.heading-rail a:is(:hover, :focus-visible) .heading-rail-label { opacity: 1; transform: translate(0, -50%); }
+.heading-rail a:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .heading-rail-line, .heading-rail-label { transition: none; }
+}
+
+@media print {
+  .heading-rail { display: none; }
+}

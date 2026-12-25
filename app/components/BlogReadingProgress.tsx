@@ -39,7 +39,7 @@ export default function BlogReadingProgress() {
   return (
     <div
       aria-hidden="true"
-      className="blog-reading-progress pointer-events-none fixed left-0 right-0 top-20 z-40 h-[2px] bg-transparent"
+      className="blog-reading-progress pointer-events-none fixed left-0 right-0 top-16 z-40 h-[2px] bg-transparent"
     >
       <div
         className="h-full bg-[var(--color-on-surface)] transition-[width] duration-75 ease-out"

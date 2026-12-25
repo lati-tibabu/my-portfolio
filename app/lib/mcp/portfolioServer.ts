@@ -2214,15 +2214,17 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     {
       title: "Share or unshare note",
       description:
-        "Turn the public read-only share link for a note on or off. Enabling returns an unguessable public URL (anyone with the link can read it); disabling revokes the link. Notes are private by default — only enable when the user asks to share.",
+        "Turn the public read-only share link for a note on or off, and choose whether it shows the note's header. Enabling returns an unguessable public URL (anyone with the link can read it); disabling revokes the link. Notes are private by default — only enable when the user asks to share.",
       inputSchema: {
         slug: z.string().optional(),
         id: z.string().uuid().optional(),
         enabled: z.boolean(),
         regenerate: z.boolean().optional().default(false).describe("Issue a new link, invalidating the old one"),
+        showHeader: z.boolean().optional()
+          .describe("Show the title section, site bar and footer on the shared page. False shares only the note itself. Omit to keep the current setting."),
       },
     },
-    async ({ slug, id, enabled, regenerate }) => {
+    async ({ slug, id, enabled, regenerate, showHeader }) => {
       try {
         const client = getServiceClient();
         const existing = await resolveNote(client, id, slug);
@@ -2230,7 +2232,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         if (enabled) {
           token = (!regenerate && (existing.share_token as string | null)) || randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 8);
         }
-        const { error } = await client.from("notes").update({ share_token: token }).eq("id", existing.id);
+        const { error } = await client.from("notes").update({ share_token: token, share_show_header: showHeader }).eq("id", existing.id);
         if (error) throw error;
         return jsonResult({
           message: enabled ? "Note is now shared publicly." : "Sharing disabled; the link no longer works.",

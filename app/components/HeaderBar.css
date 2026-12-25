@@ -1,0 +1,64 @@
+/* The header is always dark, whatever theme the page uses, so it carries its
+   own token values instead of inheriting the page's. */
+.site-header, .not-found-header {
+  --color-background: #171717;
+  --color-on-surface: #ffffff;
+  --color-on-surface-variant: #c3c3c3;
+  --color-electric-blue: #c3c3c3;
+  --color-surface-border: #363636;
+  --color-surface-container: #333333;
+  background: var(--color-background);
+  color: var(--color-on-surface);
+  color-scheme: dark;
+}
+.site-header { position: sticky; top: 0; z-index: 50; }
+.hdr-bar { --hdr-width: 1280px; }
+[data-zone="admin"] .hdr-bar { --hdr-width: 1440px; }
+[data-zone="personal"] .hdr-bar, [data-zone="shared"] .hdr-bar { --hdr-width: 1088px; }
+.hdr-row { display: flex; align-items: center; gap: 28px; width: 100%; height: 64px; max-width: var(--hdr-width); margin-inline: auto; padding-inline: 24px; }
+.hdr-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hdr-logo { display: inline-flex; align-items: center; min-height: 44px; transition: opacity 160ms; }
+.hdr-logo:hover { opacity: .7; }
+.hdr-zone { padding-left: 14px; border-left: 1px solid var(--color-surface-border); color: var(--color-on-surface-variant); font-size: 13px; line-height: 20px; }
+.hdr-zone:hover { color: var(--color-on-surface); }
+.hdr-nav { display: flex; gap: 2px; margin-left: auto; }
+.hdr-nav a { display: inline-flex; align-items: center; height: 38px; padding-inline: 12px; border-radius: 8px; white-space: nowrap; color: var(--color-on-surface-variant); font-size: 14px; transition: color 160ms, background-color 160ms; }
+.hdr-nav a:hover, .hdr-nav a[aria-current="page"] { color: var(--color-on-surface); }
+.hdr-nav a[aria-current="page"] { background: var(--color-surface-container); }
+.hdr-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.hdr-icon-button, .site-header .theme-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; color: var(--color-on-surface); transition: background-color 160ms; }
+.hdr-icon-button:hover, .site-header .theme-toggle:hover { background: var(--color-surface-container); }
+.hdr-search { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding-inline: 12px; border-radius: 8px; color: var(--color-on-surface-variant); font-size: 13px; transition: background-color 160ms, color 160ms; }
+.hdr-search:hover { background: var(--color-surface-container); color: var(--color-on-surface); }
+.hdr-search kbd { font-family: var(--font-mono), monospace; font-size: 11px; opacity: .75; }
+.hdr-contact { display: inline-flex; align-items: center; height: 40px; margin-left: 8px; padding-inline: 18px; border-radius: 8px; background: var(--color-on-surface); color: var(--color-background); font-size: 14px; white-space: nowrap; transition: opacity 160ms; }
+.hdr-contact:hover { opacity: .82; }
+.hdr-menu-button { display: none; }
+.hdr-menu { max-height: calc(100dvh - 88px); overflow-y: auto; padding: 8px 24px 20px; border-top: 1px solid var(--color-surface-border); }
+.hdr-menu a { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid var(--color-surface-border); font-size: 18px; }
+.hdr-menu a:last-child { border-bottom: 0; }
+.hdr-menu a[aria-current="page"] { font-weight: 600; }
+
+/* The personal theme button is styled for the page; match it to the bar here. */
+.site-header .hdr-actions .pw-theme-toggle.pw-theme-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 13px; border: 1px solid var(--color-surface-border); border-radius: 8px; background: transparent; color: var(--color-on-surface); font-family: inherit; font-size: 13px; }
+.site-header .hdr-actions .pw-theme-toggle.pw-theme-toggle:hover { background: var(--color-surface-container); }
+
+@media (min-width: 1024px) {
+  .hdr-nav + .hdr-actions { margin-left: 0; }
+}
+
+@media (max-width: 1023px) {
+  .hdr-search :is(span, kbd) { display: none; }
+  .hdr-search { width: 40px; padding: 0; justify-content: center; color: var(--color-on-surface); }
+  .hdr-nav { display: none; }
+  .hdr-menu-button { display: inline-flex; }
+}
+
+@media (max-width: 639px) {
+  .hdr-row { gap: 10px; padding-inline: 16px; }
+  .hdr-brand { gap: 9px; }
+  .hdr-zone { padding-left: 9px; font-size: 12px; }
+  .hdr-actions { gap: 0; }
+  .hdr-contact { display: none; }
+  .hdr-menu { padding-inline: 16px; }
+}

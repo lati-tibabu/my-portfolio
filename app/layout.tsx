@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Lexend, Playwrite_ID, JetBrains_Mono } from "next/font/google";
+import { DM_Serif_Display, Plus_Jakarta_Sans, Playwrite_ID, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import SiteHeader from "./components/SiteHeader";
@@ -9,7 +9,8 @@ import VisitorTracker from "./components/VisitorTracker";
 const playwrite = Playwrite_ID({
   variable: "--font-logo",
 });
-const lexend = Lexend({ subsets: ["latin"], variable: "--font-body" });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-body" });
+const dmSerif = DM_Serif_Display({ subsets: ["latin"], weight: "400", variable: "--font-heading" });
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
@@ -111,7 +112,7 @@ export default async function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className={`${playwrite.variable} ${lexend.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col bg-[var(--color-background)] text-[var(--color-on-background)] antialiased transition-colors duration-200`}
+        className={`${playwrite.variable} ${jakarta.variable} ${dmSerif.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col bg-[var(--color-background)] text-[var(--color-on-background)] antialiased transition-colors duration-200`}
       >
         <Script
           id="person-structured-data"

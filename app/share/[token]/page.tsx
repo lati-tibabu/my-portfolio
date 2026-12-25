@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
 import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
 import { getServiceRoleClient } from "../../admin/lib/server";
 import { NOTE_COLUMNS, noteFromRow, noteShareUrl, readingMinutes } from "../../lib/notesShared";
+import "./note-only.css";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SharedNotePage({ params }: PageProps) {
   const { token } = await params;
   const note = await loadShared(token);
+
+  if (!note.shareShowHeader) {
+    return (
+      <div data-note-only className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+        <article aria-label={note.title} className="note-print-content px-6 py-10 md:py-14">
+          <div id="note-body" className="mx-auto max-w-[820px]">
+            <NoteContent content={note.content} title={note.title} />
+          </div>
+        </article>
+        <HeadingRail targetId="note-body" />
+      </div>
+    );
+  }
+
   const updated = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric" }).format(
     new Date(note.updatedAt),
   );
@@ -78,11 +94,12 @@ export default async function SharedNotePage({ params }: PageProps) {
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
-          <div className="mx-auto max-w-[820px]">
+          <div id="note-body" className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>
         </div>
       </article>
+      <HeadingRail targetId="note-body" />
     </div>
   );
 }

@@ -3,47 +3,10 @@
    Public website styles and app/globals.css remain completely untouched.
    ============================================================================ */
 
-.personal-site-header.site-header {
-  --color-on-surface: #eadfe8;
-  --color-electric-blue: #e56b70;
-  background: #171218f2;
-  border-bottom: 1px solid #564241;
-  color: #eadfe8;
-  backdrop-filter: blur(10px);
-}
-
-:root[data-personal-theme="light"] .personal-site-header.site-header {
-  --color-on-surface: #1f1a20;
-  --color-electric-blue: #a43a41;
-  background: #fff7fbf2;
-  border-bottom: 1px solid #ddc0bf;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-site-header a {
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-site-header a:hover {
-  color: #a43a41;
-}
-
-.personal-site-header a {
-  color: #eadfe8;
-  transition: opacity 120ms ease-out, color 120ms ease-out;
-}
-
-.personal-site-header a:hover {
-  color: #ffb3b3;
-  opacity: 1;
-}
-
-.personal-site-header a:focus-visible {
-  outline: 2px solid #e56b70;
-  outline-offset: 4px;
-}
-
 .personal-space {
+  /* Headings without their own font keep the personal body font, not the site serif. */
+  --font-heading: var(--font-cinema-body);
+
   /* Cinema Dossier dark tokens */
   --cd-primary: #ffb3b3;
   --cd-on-primary: #650817;

@@ -96,6 +96,8 @@ export const emptyMarketplaceForm = (): MarketplaceForm => ({
   upgradeUrl: "",
   highlightsText: "",
   screenshotsText: "",
+  isFeatured: false,
+  featuredPosition: 6,
 });
 
 export const emptyBlogForm = (): BlogForm => ({

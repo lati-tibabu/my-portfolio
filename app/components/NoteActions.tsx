@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FiCheck, FiCopy, FiEdit2, FiLink, FiLock, FiRefreshCw, FiShare2, FiTrash2 } from "react-icons/fi";
+import { FiCheck, FiCopy, FiEdit2, FiLink, FiLock, FiRefreshCw, FiShare2, FiSliders, FiTrash2 } from "react-icons/fi";
 import { supabaseBrowser } from "../lib/supabase/browser";
 import { noteShareUrl } from "../lib/notesShared";
 import { IconButton, IconLink } from "./IconAction";
 import NoteDownloads from "./NoteDownloads";
+import ShareNoteDialog from "./ShareNoteDialog";
 
 type NoteActionsProps = {
   id: string;
@@ -14,6 +15,7 @@ type NoteActionsProps = {
   title: string;
   content: string;
   shareToken: string | null;
+  shareShowHeader: boolean;
 };
 
 const newToken = () => {
@@ -22,11 +24,13 @@ const newToken = () => {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-export default function NoteActions({ id, slug, title, content, shareToken }: NoteActionsProps) {
+export default function NoteActions({ id, slug, title, content, shareToken, shareShowHeader }: NoteActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"md" | "link" | null>(null);
   const [token, setToken] = useState(shareToken);
+  const [showHeader, setShowHeader] = useState(shareShowHeader);
+  const [sharingOpen, setSharingOpen] = useState(false);
   const [error, setError] = useState("");
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -37,17 +41,49 @@ export default function NoteActions({ id, slug, title, content, shareToken }: No
     window.setTimeout(() => setCopied(null), 1600);
   };
 
-  const setSharing = async (next: string | null) => {
+  const setSharing = async (next: string | null, nextShowHeader = showHeader) => {
     setBusy(true);
     setError("");
-    const { error: updateError } = await supabaseBrowser.from("notes").update({ share_token: next }).eq("id", id);
+    const { error: updateError } = await supabaseBrowser.from("notes").update({
+      share_token: next,
+      // Sent only when changed, so plain sharing works before the column's migration has been run.
+      ...(nextShowHeader !== showHeader && { share_show_header: nextShowHeader }),
+    }).eq("id", id);
     setBusy(false);
     if (updateError) {
-      setError(updateError.message);
-      return;
+      setError(
+        updateError.message.includes("share_show_header")
+          ? "Hiding the header needs a database update first: run 20261225_note_share_header.sql in Supabase."
+          : updateError.message,
+      );
+      return false;
     }
     setToken(next);
+    setShowHeader(nextShowHeader);
     router.refresh();
+    return true;
+  };
+
+  const openSharing = () => {
+    setError("");
+    setSharingOpen(true);
+  };
+  const closeSharing = () => {
+    setError("");
+    setSharingOpen(false);
+  };
+
+  const confirmSharing = async (nextShowHeader: boolean) => {
+    const next = token ?? newToken();
+    if (!(await setSharing(next, nextShowHeader))) return;
+    setSharingOpen(false);
+    if (token) return;
+    try {
+      await navigator.clipboard.writeText(noteShareUrl(next, origin));
+      flash("link");
+    } catch {
+      /* The copy button is still there if the browser blocks this. */
+    }
   };
 
   const remove = async () => {
@@ -97,6 +133,9 @@ export default function NoteActions({ id, slug, title, content, shareToken }: No
             >
               {copied === "link" ? <FiCheck aria-hidden /> : <FiLink aria-hidden />}
             </IconButton>
+            <IconButton label="Share settings" disabled={busy} onClick={openSharing}>
+              <FiSliders aria-hidden />
+            </IconButton>
             <IconButton label="Generate new link" disabled={busy} onClick={() => void setSharing(newToken())}>
               <FiRefreshCw aria-hidden />
             </IconButton>
@@ -105,12 +144,21 @@ export default function NoteActions({ id, slug, title, content, shareToken }: No
             </IconButton>
           </>
         ) : (
-          <IconButton label="Create public link (read-only)" disabled={busy} onClick={() => void setSharing(newToken())}>
+          <IconButton label="Create public link (read-only)" disabled={busy} onClick={openSharing}>
             <FiShare2 aria-hidden />
           </IconButton>
         )}
       </div>
-      {error ? <p role="alert" className="text-xs text-[var(--color-error)]">{error}</p> : null}
+      <ShareNoteDialog
+        open={sharingOpen}
+        isShared={token !== null}
+        showHeader={showHeader}
+        busy={busy}
+        error={error}
+        onClose={closeSharing}
+        onConfirm={(next) => void confirmSharing(next)}
+      />
+      {error && !sharingOpen ? <p role="alert" className="text-xs text-[var(--color-error)]">{error}</p> : null}
     </div>
   );
 }

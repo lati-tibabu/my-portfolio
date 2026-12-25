@@ -6,6 +6,7 @@ import Icon from "../../components/Icon";
 import BlogContent from "../../components/BlogContent";
 import BlogComments from "../../components/BlogComments";
 import BlogPdfButton from "../../components/BlogPdfButton";
+import HeadingRail from "../../components/HeadingRail";
 import BlogReadingProgress from "../../components/BlogReadingProgress";
 import BlogShareButton from "../../components/BlogShareButton";
 import HighlightQuote from "../../components/HighlightQuote";
@@ -230,11 +231,13 @@ export default async function BlogDetailPage({ params }: PageProps) {
               title={post.title}
               author={post.authorName || "latitibabu"}
             >
-              <BlogContent
-                content={post.detailsHtml}
-                format={post.contentFormat ?? "html"}
-                articleTitle={post.title}
-              />
+              <div id="article-body">
+                <BlogContent
+                  content={post.detailsHtml}
+                  format={post.contentFormat ?? "html"}
+                  articleTitle={post.title}
+                />
+              </div>
             </HighlightQuote>
 
             <BlogComments postId={post.id} />
@@ -292,6 +295,8 @@ export default async function BlogDetailPage({ params }: PageProps) {
           </div>
         </section>
       </article>
+      {/* After the article, so its content is in place when the rail reads it. */}
+      <HeadingRail targetId="article-body" />
     </div>
   );
 }
