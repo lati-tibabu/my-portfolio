@@ -6,6 +6,8 @@ export type Note = {
   tags: string[];
   isPinned: boolean;
   shareToken: string | null;
+  /** Readable name used in the public link instead of the token. */
+  shareName: string | null;
   /** When false, the public link shows only the note: no title section, site bar or footer. */
   shareShowHeader: boolean;
   showCoverOnNote: boolean;
@@ -24,6 +26,7 @@ export type NoteRow = {
   tags: string[] | string | null;
   is_pinned: boolean | null;
   share_token?: string | null;
+  share_name?: string | null;
   share_show_header?: boolean;
   show_cover_on_note?: boolean;
   cover_image_url?: string | null;
@@ -55,6 +58,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
       : [],
   isPinned: Boolean(row.is_pinned),
   shareToken: row.share_token ?? null,
+  shareName: row.share_name ?? null,
   shareShowHeader: row.share_show_header ?? true,
   showCoverOnNote: row.show_cover_on_note ?? true,
   coverImageUrl: parseNoteCoverImageUrl(row.cover_image_url ?? ""),
@@ -70,11 +74,6 @@ export const noteSlugify = (value: string) =>
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "") || "note";
-
-export const noteShareUrl = (token: string, origin = "") =>
-  `${origin || (process.env.NEXT_PUBLIC_SITE_URL || "https://latitibabu.com").replace(/\/+$/, "")}/share/${token}`;
-
-export const isSharedNotePath = (pathname: string | null) => pathname?.startsWith("/share/") ?? false;
 
 export type NoteFormat = "md" | "html";
 

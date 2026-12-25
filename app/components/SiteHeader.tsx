@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { isSharedNotePath } from "../lib/notesShared";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { isPersonalPath } from "../lib/personalRoutes";
 import PersonalThemeToggle from "../personal/components/PersonalThemeToggle";
 import CommandPalette from "./CommandPalette";
@@ -19,6 +18,8 @@ const personalLinks: HeaderLink[] = [
 
 export default function SiteHeader() {
   const pathname = usePathname();
+  // The route, not the address: on the notes subdomain /share is not in the path.
+  const [section, subsection] = useSelectedLayoutSegments();
 
   if (isPersonalPath(pathname)) {
     const cinema = pathname === "/personal" || pathname.startsWith("/personal/");
@@ -32,8 +33,8 @@ export default function SiteHeader() {
     );
   }
 
-  if (isSharedNotePath(pathname)) {
-    const cinema = pathname.startsWith("/share/playlist/");
+  if (section === "share") {
+    const cinema = subsection === "playlist";
     return (
       <HeaderBar
         id="shared-note-top"

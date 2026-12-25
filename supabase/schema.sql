@@ -798,6 +798,15 @@ alter table public.notes add column if not exists share_token text unique;
 alter table public.notes add column if not exists cover_image_url text;
 alter table public.notes add column if not exists show_cover_on_note boolean not null default true;
 alter table public.notes add column if not exists share_show_header boolean not null default true;
+-- Optional readable name for a shared note, e.g. notes.latitibabu.com/exam-schedule.
+-- A note is public only while share_token is set; the name alone never exposes it.
+alter table public.notes add column if not exists share_name text unique;
+alter table public.notes drop constraint if exists notes_share_name_format;
+alter table public.notes add constraint notes_share_name_format check (
+  char_length(share_name) between 2 and 60
+  and share_name ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+  and share_name !~ '^[a-f0-9]{16,}$'
+);
 
 create index if not exists notes_updated_at_idx on public.notes (is_pinned desc, updated_at desc);
 

@@ -6,7 +6,8 @@ import NoteContent from "../../components/NoteContent";
 import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
 import { getServiceRoleClient } from "../../admin/lib/server";
-import { NOTE_COLUMNS, noteFromRow, noteShareUrl, readingMinutes } from "../../lib/notesShared";
+import { NOTE_COLUMNS, noteFromRow, readingMinutes } from "../../lib/notesShared";
+import { noteShareUrl, shareLinkColumn } from "../../lib/noteLinks";
 import "./note-only.css";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +15,14 @@ export const dynamic = "force-dynamic";
 type PageProps = { params: Promise<{ token: string }> };
 
 const loadShared = cache(async (token: string) => {
-  if (!/^[a-f0-9]{16,64}$/i.test(token)) notFound();
+  const value = token.toLowerCase();
+  const column = shareLinkColumn(value);
+  if (!column) notFound();
   const { data, error } = await getServiceRoleClient()
     .from("notes")
     .select(NOTE_COLUMNS)
-    .eq("share_token", token)
+    .eq(column, value)
+    .not("share_token", "is", null)
     .maybeSingle();
   if (error || !data) notFound();
   return noteFromRow(data);
@@ -29,7 +33,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const note = await loadShared(token);
   const title = note.title;
   const description = "A note shared by Lati Tibabu.";
-  const url = noteShareUrl(token);
+  const url = noteShareUrl(token, note.shareName);
   const images = note.coverImageUrl ? [{ url: note.coverImageUrl, alt: title }] : [];
   return {
     title,

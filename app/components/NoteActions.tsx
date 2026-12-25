@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FiCheck, FiCopy, FiEdit2, FiLink, FiLock, FiRefreshCw, FiShare2, FiSliders, FiTrash2 } from "react-icons/fi";
 import { supabaseBrowser } from "../lib/supabase/browser";
-import { noteShareUrl } from "../lib/notesShared";
+import { noteShareUrl } from "../lib/noteLinks";
+import { noteSlugify } from "../lib/notesShared";
 import { IconButton, IconLink } from "./IconAction";
 import NoteDownloads from "./NoteDownloads";
-import ShareNoteDialog from "./ShareNoteDialog";
+import ShareNoteDialog, { type ShareOptions } from "./ShareNoteDialog";
 
 type NoteActionsProps = {
   id: string;
@@ -15,6 +16,7 @@ type NoteActionsProps = {
   title: string;
   content: string;
   shareToken: string | null;
+  shareName: string | null;
   shareShowHeader: boolean;
 };
 
@@ -24,42 +26,48 @@ const newToken = () => {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-export default function NoteActions({ id, slug, title, content, shareToken, shareShowHeader }: NoteActionsProps) {
+const sharingError = ({ code, message }: { code: string; message: string }) => {
+  if (code === "23505" && message.includes("share_name")) return "Another note already uses that name. Try another.";
+  if (code === "PGRST204" && message.includes("share_name")) {
+    return "Custom names need a database update first: run 20261225_note_share_name.sql in Supabase.";
+  }
+  if (code === "PGRST204" && message.includes("share_show_header")) {
+    return "Hiding the header needs a database update first: run 20261225_note_share_header.sql in Supabase.";
+  }
+  return message;
+};
+
+export default function NoteActions({ id, slug, title, content, shareToken, shareName, shareShowHeader }: NoteActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"md" | "link" | null>(null);
   const [token, setToken] = useState(shareToken);
-  const [showHeader, setShowHeader] = useState(shareShowHeader);
+  const [options, setOptions] = useState<ShareOptions>({ showHeader: shareShowHeader, shareName });
   const [sharingOpen, setSharingOpen] = useState(false);
   const [error, setError] = useState("");
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const link = token ? noteShareUrl(token, origin) : "";
+  const link = token ? noteShareUrl(token, options.shareName) : "";
 
   const flash = (kind: "md" | "link") => {
     setCopied(kind);
     window.setTimeout(() => setCopied(null), 1600);
   };
 
-  const setSharing = async (next: string | null, nextShowHeader = showHeader) => {
+  const setSharing = async (next: string | null, nextOptions = options) => {
     setBusy(true);
     setError("");
     const { error: updateError } = await supabaseBrowser.from("notes").update({
       share_token: next,
-      // Sent only when changed, so plain sharing works before the column's migration has been run.
-      ...(nextShowHeader !== showHeader && { share_show_header: nextShowHeader }),
+      // Sent only when changed, so plain sharing works before these columns' migrations have been run.
+      ...(nextOptions.showHeader !== options.showHeader && { share_show_header: nextOptions.showHeader }),
+      ...(nextOptions.shareName !== options.shareName && { share_name: nextOptions.shareName }),
     }).eq("id", id);
     setBusy(false);
     if (updateError) {
-      setError(
-        updateError.message.includes("share_show_header")
-          ? "Hiding the header needs a database update first: run 20261225_note_share_header.sql in Supabase."
-          : updateError.message,
-      );
+      setError(sharingError(updateError));
       return false;
     }
     setToken(next);
-    setShowHeader(nextShowHeader);
+    setOptions(nextOptions);
     router.refresh();
     return true;
   };
@@ -73,13 +81,14 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
     setSharingOpen(false);
   };
 
-  const confirmSharing = async (nextShowHeader: boolean) => {
+  const confirmSharing = async (nextOptions: ShareOptions) => {
     const next = token ?? newToken();
-    if (!(await setSharing(next, nextShowHeader))) return;
+    if (!(await setSharing(next, nextOptions))) return;
     setSharingOpen(false);
-    if (token) return;
+    const nextLink = noteShareUrl(next, nextOptions.shareName);
+    if (nextLink === link) return;
     try {
-      await navigator.clipboard.writeText(noteShareUrl(next, origin));
+      await navigator.clipboard.writeText(nextLink);
       flash("link");
     } catch {
       /* The copy button is still there if the browser blocks this. */
@@ -136,9 +145,12 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
             <IconButton label="Share settings" disabled={busy} onClick={openSharing}>
               <FiSliders aria-hidden />
             </IconButton>
-            <IconButton label="Generate new link" disabled={busy} onClick={() => void setSharing(newToken())}>
-              <FiRefreshCw aria-hidden />
-            </IconButton>
+            {/* A new code would leave a custom name working, so only offer it for private links. */}
+            {!options.shareName && (
+              <IconButton label="Generate new link" disabled={busy} onClick={() => void setSharing(newToken())}>
+                <FiRefreshCw aria-hidden />
+              </IconButton>
+            )}
             <IconButton label="Stop sharing" disabled={busy} onClick={() => void setSharing(null)}>
               <FiLock aria-hidden />
             </IconButton>
@@ -152,7 +164,8 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
       <ShareNoteDialog
         open={sharingOpen}
         isShared={token !== null}
-        showHeader={showHeader}
+        options={options}
+        suggestedName={noteSlugify(title).slice(0, 60).replace(/-$/, "")}
         busy={busy}
         error={error}
         onClose={closeSharing}

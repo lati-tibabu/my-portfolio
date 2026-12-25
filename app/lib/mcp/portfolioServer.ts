@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
+import { noteShareUrl, shareNameProblem } from "../noteLinks";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
@@ -2002,7 +2003,8 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     .describe("Public HTTPS image URL for the shared link preview. Set to null to remove the cover.");
   const showCoverOnNote = z.boolean().optional()
     .describe("Show the cover on private and shared note pages. Link previews always use the cover.");
-  const shareUrlOf = (token: unknown) => (token ? `${getSiteUrl()}/share/${token}` : null);
+  const shareUrlOf = (token: unknown, name?: unknown) =>
+    token ? noteShareUrl(String(token), name ? String(name) : null) : null;
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
   const resolveNote = async (client: SupabaseClient, id?: string, slug?: string) => {
     if (!id && !slug) throw new Error("Provide either id or slug.");
@@ -2064,7 +2066,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     async ({ slug, id }) => {
       try {
         const note = await resolveNote(getServiceClient(), id, slug);
-        return jsonResult({ ...note, url: noteUrl(note.slug), shareUrl: shareUrlOf(note.share_token) });
+        return jsonResult({ ...note, url: noteUrl(note.slug), shareUrl: shareUrlOf(note.share_token, note.share_name) });
       } catch (err) {
         return errorResult(err);
       }
@@ -2222,21 +2224,26 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         regenerate: z.boolean().optional().default(false).describe("Issue a new link, invalidating the old one"),
         showHeader: z.boolean().optional()
           .describe("Show the title section, site bar and footer on the shared page. False shares only the note itself. Omit to keep the current setting."),
+        customName: z.string().trim().nullable().optional()
+          .describe("Readable link name such as exam-schedule (lowercase letters, numbers, dashes). Easy to guess, so only for notes the user is happy for anyone to find. Null returns to a random private link; omit to keep the current setting."),
       },
     },
-    async ({ slug, id, enabled, regenerate, showHeader }) => {
+    async ({ slug, id, enabled, regenerate, showHeader, customName }) => {
       try {
+        const problem = customName ? shareNameProblem(customName) : null;
+        if (problem) throw new Error(`Custom name: ${problem}`);
+        const nextName = customName === undefined ? undefined : customName || null;
         const client = getServiceClient();
         const existing = await resolveNote(client, id, slug);
         let token: string | null = null;
         if (enabled) {
           token = (!regenerate && (existing.share_token as string | null)) || randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 8);
         }
-        const { error } = await client.from("notes").update({ share_token: token, share_show_header: showHeader }).eq("id", existing.id);
+        const { error } = await client.from("notes").update({ share_token: token, share_show_header: showHeader, share_name: nextName }).eq("id", existing.id);
         if (error) throw error;
         return jsonResult({
           message: enabled ? "Note is now shared publicly." : "Sharing disabled; the link no longer works.",
-          shareUrl: shareUrlOf(token),
+          shareUrl: shareUrlOf(token, nextName === undefined ? existing.share_name : nextName),
         });
       } catch (err) {
         return errorResult(err);

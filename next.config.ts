@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { SITE_SECTIONS } from "./app/lib/noteLinks";
+
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://latitibabu.com").replace(/\/+$/, "");
+const onNotesSubdomain = [{ type: "host" as const, value: "notes\\..+" }];
 
 const nextConfig: NextConfig = {
   // Keep Next.js 15's default HTML-only crawlers and include Telegram previews.
@@ -16,11 +20,22 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{ source: "/LatiTibabu_CV.pdf", destination: "/cv", permanent: false }];
+    return [
+      { source: "/LatiTibabu_CV.pdf", destination: "/cv", permanent: false },
+      { source: "/", has: onNotesSubdomain, destination: siteUrl, permanent: false },
+      {
+        source: `/:section(${SITE_SECTIONS.join("|")})/:path*`,
+        has: onNotesSubdomain,
+        destination: `${siteUrl}/:section/:path*`,
+        permanent: false,
+      },
+    ];
   },
   async rewrites() {
     return {
       beforeFiles: [
+        // notes.latitibabu.com/exam-schedule shows /share/exam-schedule.
+        { source: "/:name([A-Za-z0-9-]+)", has: onNotesSubdomain, destination: "/share/:name" },
         {
           source: "/.well-known/oauth-authorization-server/api/mcp",
           destination: "/api/mcp/oauth/metadata/authorization-server",

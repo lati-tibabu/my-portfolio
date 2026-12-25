@@ -1,16 +1,16 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import Link from "next/link";
-import { isSharedNotePath } from "../lib/notesShared";
 import { isPersonalPath } from "../lib/personalRoutes";
 import CopyEmailButton from "./CopyEmailButton";
 
 export default function Footer() {
   const pathname = usePathname();
+  const section = useSelectedLayoutSegment();
   if (isPersonalPath(pathname) || pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
 
-  if (isSharedNotePath(pathname)) {
+  if (section === "share") {
     return (
       <footer className="px-6 pb-6 pt-8 print:hidden">
         <div className="mx-auto max-w-[1280px]">
