@@ -798,6 +798,7 @@ alter table public.notes add column if not exists share_token text unique;
 alter table public.notes add column if not exists cover_image_url text;
 alter table public.notes add column if not exists show_cover_on_note boolean not null default true;
 alter table public.notes add column if not exists share_show_header boolean not null default true;
+alter table public.notes add column if not exists share_reader_options jsonb not null default '{}'::jsonb;
 -- When true, an HTML note fills the whole window as its own page instead of sitting inside the note layout.
 alter table public.notes add column if not exists html_full_page boolean not null default false;
 -- Optional readable name for a shared note, e.g. notes.latitibabu.com/exam-schedule.

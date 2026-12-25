@@ -8,7 +8,7 @@ import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
 import ThemeFold from "../../components/ThemeFold";
 import { getServiceRoleClient } from "../../admin/lib/server";
-import { NOTE_COLUMNS, isFullPageNote, noteFromRow, readingMinutes } from "../../lib/notesShared";
+import { NOTE_COLUMNS, detectNoteFormat, isFullPageNote, noteFromRow, readingMinutes } from "../../lib/notesShared";
 import { noteShareUrl, shareLinkColumn } from "../../lib/noteLinks";
 import "./note-only.css";
 
@@ -49,25 +49,47 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SharedNotePage({ params }: PageProps) {
   const { token } = await params;
   const note = await loadShared(token);
+  const fullPage = isFullPageNote(note);
+  const reader = note.shareReaderOptions;
+  const pdfButton = reader.pdfPlacement !== "hidden" && (
+    <div className="shared-note-pdf print:hidden">
+      <NoteDownloads title={note.title} slug={note.slug} content={note.content} pdfOnly />
+    </div>
+  );
 
-  if (isFullPageNote(note)) {
+  if (fullPage && !reader.useReaderLayout) {
     return (
-      <div data-full-page-note className="fixed inset-0">
-        <FullPageHtml source={note.content} title={note.title} />
+      <div data-full-page-note data-note-only className="note-print-page fixed inset-0 flex flex-col bg-[var(--color-background)]">
+        {reader.pdfPlacement === "top" && pdfButton}
+        <div className="min-h-0 flex-1">
+          <FullPageHtml source={note.content} title={note.title} allowSelection={reader.allowSelection}
+            responsive={reader.htmlMobileLayout === "responsive"} />
+        </div>
+        {reader.pdfPlacement === "bottom" && pdfButton}
       </div>
     );
   }
 
-  if (!note.shareShowHeader) {
+  if (fullPage || !note.shareShowHeader) {
+    const desktopWidth = detectNoteFormat(note.content) === "html" && reader.htmlMobileLayout === "original";
     return (
       <div data-note-only className="note-print-page relative min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
-        <ThemeFold />
+        {reader.showThemeToggle && <ThemeFold />}
         <article aria-label={note.title} className="note-print-content px-6 pb-10 pt-16 md:pb-14">
-          <div id="note-body" className="mx-auto max-w-[820px]">
-            <NoteContent content={note.content} title={note.title} />
+          <div className="mx-auto max-w-[820px]">
+            {reader.pdfPlacement === "top" && pdfButton}
+            <div id="note-body" data-note-selection={reader.allowSelection ? undefined : "off"}
+              className={desktopWidth ? "shared-note-desktop" : undefined}
+              role={desktopWidth ? "region" : undefined}
+              aria-label={desktopWidth ? "Note in desktop layout" : undefined}
+              tabIndex={desktopWidth ? 0 : undefined}>
+              <NoteContent content={note.content} title={note.title} allowSelection={reader.allowSelection}
+                responsiveHtml={!desktopWidth} eagerHtml />
+            </div>
+            {reader.pdfPlacement === "bottom" && pdfButton}
           </div>
         </article>
-        <HeadingRail targetId="note-body" />
+        {reader.showOutline && <HeadingRail targetId="note-body" />}
       </div>
     );
   }

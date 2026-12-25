@@ -28,6 +28,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
       shareToken={note.shareToken}
       shareName={note.shareName}
       shareShowHeader={note.shareShowHeader}
+      shareReaderOptions={note.shareReaderOptions}
       fullPage={fullPage}
     />
   );

@@ -1,3 +1,26 @@
+export type NoteReaderOptions = {
+  showThemeToggle: boolean;
+  allowSelection: boolean;
+  pdfPlacement: "hidden" | "top" | "bottom";
+  htmlMobileLayout: "responsive" | "original";
+  showOutline: boolean;
+  useReaderLayout: boolean;
+};
+
+function noteReaderOptions(input: unknown, fullPage: boolean): NoteReaderOptions {
+  const options = input && typeof input === "object" ? input as Partial<NoteReaderOptions> : {};
+  return {
+    showThemeToggle: options.showThemeToggle !== false,
+    allowSelection: options.allowSelection !== false,
+    pdfPlacement: options.pdfPlacement === "top" || options.pdfPlacement === "bottom" ? options.pdfPlacement : "hidden",
+    htmlMobileLayout: options.htmlMobileLayout === "original" || options.htmlMobileLayout === "responsive"
+      ? options.htmlMobileLayout
+      : fullPage ? "original" : "responsive",
+    showOutline: options.showOutline !== false,
+    useReaderLayout: options.useReaderLayout === true,
+  };
+}
+
 export type Note = {
   id: string;
   slug: string;
@@ -10,6 +33,7 @@ export type Note = {
   shareName: string | null;
   /** When false, the public link shows only the note: no title section, site bar or footer. */
   shareShowHeader: boolean;
+  shareReaderOptions: NoteReaderOptions;
   showCoverOnNote: boolean;
   /** HTML notes only: fill the whole window instead of sitting in the note layout. */
   htmlFullPage: boolean;
@@ -30,6 +54,7 @@ export type NoteRow = {
   share_token?: string | null;
   share_name?: string | null;
   share_show_header?: boolean;
+  share_reader_options?: unknown;
   show_cover_on_note?: boolean;
   html_full_page?: boolean;
   cover_image_url?: string | null;
@@ -63,6 +88,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
   shareToken: row.share_token ?? null,
   shareName: row.share_name ?? null,
   shareShowHeader: row.share_show_header ?? true,
+  shareReaderOptions: noteReaderOptions(row.share_reader_options, row.html_full_page === true),
   showCoverOnNote: row.show_cover_on_note ?? true,
   htmlFullPage: row.html_full_page ?? false,
   coverImageUrl: parseNoteCoverImageUrl(row.cover_image_url ?? ""),

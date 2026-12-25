@@ -10,11 +10,17 @@ type NoteContentProps = {
   title: string;
   variant?: "default" | "article";
   showToc?: boolean;
+  allowSelection?: boolean;
+  responsiveHtml?: boolean;
+  eagerHtml?: boolean;
 };
 
 /** Renders a note as markdown or sandboxed interactive HTML, auto-detected. */
-export default function NoteContent({ content, title, variant, showToc }: NoteContentProps) {
+export default function NoteContent({ content, title, variant, showToc, allowSelection, responsiveHtml, eagerHtml }: NoteContentProps) {
   const format = useMemo(() => detectNoteFormat(content), [content]);
-  if (format === "html") return <SandboxedHtml source={content} title={title} eager={variant !== "default"} />;
+  if (format === "html") return (
+    <SandboxedHtml source={content} title={title} eager={eagerHtml ?? variant !== "default"}
+      allowSelection={allowSelection} responsive={responsiveHtml} />
+  );
   return <BlogContent content={content} format="md" articleTitle={title} variant={variant} showToc={showToc} zoomInlineImages />;
 }

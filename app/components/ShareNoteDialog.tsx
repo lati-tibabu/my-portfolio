@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { NOTES_URL, shareNameProblem } from "../lib/noteLinks";
+import type { NoteReaderOptions } from "../lib/notesShared";
 
 export type ShareOptions = {
   showHeader: boolean;
   /** Readable link name, or null for a private link with a random code. */
   shareName: string | null;
+  reader: NoteReaderOptions;
 };
 
 type ShareNoteDialogProps = {
@@ -16,6 +18,7 @@ type ShareNoteDialogProps = {
   options: ShareOptions;
   /** The note fills the window, so there is no header to show or hide. */
   fullPage: boolean;
+  isHtml: boolean;
   suggestedName: string;
   busy: boolean;
   error: string;
@@ -24,14 +27,29 @@ type ShareNoteDialogProps = {
 };
 
 const button = "rounded-full px-5 py-2.5 text-sm font-semibold disabled:opacity-60";
+const select = "mt-1 block w-full rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-2 text-sm";
 
-export default function ShareNoteDialog({ open, isShared, options, fullPage, suggestedName, busy, error, onClose, onConfirm }: ShareNoteDialogProps) {
+function ReaderToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+      {label}
+      <input type="checkbox" role="switch" className="toggle toggle-sm shrink-0 checked:bg-[var(--color-electric-blue)]"
+        checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    </label>
+  );
+}
+
+export default function ShareNoteDialog({ open, isShared, options, fullPage, isHtml, suggestedName, busy, error, onClose, onConfirm }: ShareNoteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState(options.showHeader);
   const [custom, setCustom] = useState(options.shareName !== null);
   const [name, setName] = useState(options.shareName ?? suggestedName);
+  const [reader, setReader] = useState(options.reader);
   const problem = custom ? shareNameProblem(name) : null;
   const linkChanges = !isShared || (custom ? name : null) !== options.shareName;
+  const standalone = fullPage && !reader.useReaderLayout;
+  const updateReader = <K extends keyof NoteReaderOptions>(key: K, value: NoteReaderOptions[K]) =>
+    setReader((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -40,6 +58,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, sug
       setChoice(options.showHeader);
       setCustom(options.shareName !== null);
       setName(options.shareName ?? suggestedName);
+      setReader(options.reader);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -50,7 +69,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, sug
     <dialog
       ref={dialogRef}
       aria-labelledby="share-note-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-0 text-[var(--color-on-surface)] shadow-xl backdrop:bg-black/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-0 text-[var(--color-on-surface)] shadow-xl backdrop:bg-black/50"
       onClose={onClose}
       onCancel={(event) => {
         if (busy) event.preventDefault();
@@ -63,7 +82,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, sug
         className="p-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!problem) onConfirm({ showHeader: choice, shareName: custom ? name : null });
+          if (!busy && !problem) onConfirm({ showHeader: choice, shareName: custom ? name : null, reader });
         }}
       >
         <h2 id="share-note-title" className="font-heading text-2xl">
@@ -121,7 +140,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, sug
             <span className="mt-1 block text-xs font-normal leading-relaxed text-[var(--color-on-surface-variant)]">
               {choice
                 ? "Readers see the title, date, tags, cover and download buttons, with the site bar and footer."
-                : "Readers see only the note itself: no title section, site bar or footer."}
+                : "Hide the title section, site bar and footer. Choose which reader controls to show below."}
             </span>
           </span>
           <input
@@ -134,6 +153,58 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, sug
             onChange={(event) => setChoice(event.target.checked)}
           />
         </label>}
+
+        {(fullPage || !choice) && (
+          <fieldset disabled={busy} className="mt-4 space-y-3 rounded-xl border border-[var(--color-surface-border)] p-4">
+            <legend className="px-1 text-sm font-semibold">Headerless reader</legend>
+            {fullPage && (
+              <label className="block text-sm">
+                Shared HTML view
+                <select className={select} value={reader.useReaderLayout ? "reader" : "standalone"}
+                  onChange={(event) => updateReader("useReaderLayout", event.target.value === "reader")}>
+                  <option value="standalone">Full-page HTML</option>
+                  <option value="reader">Reader with optional theme and section controls</option>
+                </select>
+              </label>
+            )}
+            {!standalone && (
+              <>
+                <ReaderToggle label="Show theme switch" checked={reader.showThemeToggle}
+                  onChange={(value) => updateReader("showThemeToggle", value)} />
+                <ReaderToggle label="Show section navigation" checked={reader.showOutline}
+                  onChange={(value) => updateReader("showOutline", value)} />
+              </>
+            )}
+            <ReaderToggle label="Allow text selection" checked={reader.allowSelection}
+              onChange={(value) => updateReader("allowSelection", value)} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                Save as PDF button
+                <select className={select} value={reader.pdfPlacement} onChange={(event) => {
+                  const value = event.target.value;
+                  updateReader("pdfPlacement", value === "top" || value === "bottom" ? value : "hidden");
+                }}>
+                  <option value="hidden">Hidden</option>
+                  <option value="top">Above the note</option>
+                  <option value="bottom">Below the note</option>
+                </select>
+              </label>
+              {isHtml && (
+                <label className="block text-sm">
+                  HTML on small screens
+                  <select className={select} value={reader.htmlMobileLayout}
+                    onChange={(event) => updateReader("htmlMobileLayout", event.target.value === "original" ? "original" : "responsive")}>
+                    <option value="responsive">Use the available width</option>
+                    <option value="original">{standalone ? "Use the HTML’s viewport" : "Keep desktop width"}</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            {isHtml && !standalone && reader.htmlMobileLayout === "original" && (
+              <p className="text-xs text-[var(--color-on-surface-variant)]">Readers can scroll sideways on narrow screens.</p>
+            )}
+          </fieldset>
+        )}
 
         {error ? <p role="alert" className="mt-4 text-xs text-[var(--color-error)]">{error}</p> : null}
 

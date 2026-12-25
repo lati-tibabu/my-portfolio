@@ -171,26 +171,47 @@ const SAFETY_HEAD = `<meta http-equiv="Content-Security-Policy" content="object-
 <meta name="referrer" content="no-referrer">
 <base href="about:srcdoc" target="_blank">`;
 
+const VIEWPORT = '<meta name="viewport" content="width=device-width,initial-scale=1">';
+const RESPONSIVE_VIEWPORT = `document.addEventListener("DOMContentLoaded",function(){
+  document.querySelectorAll('meta[name="viewport" i]').forEach(function(meta){
+    meta.content="width=device-width,initial-scale=1";
+  });
+});`;
+const READER_SELECTION = `<style>
+  html, body, body * { -webkit-user-select: none !important; user-select: none !important; }
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"])), [contenteditable]:not([contenteditable="false"]) * {
+    -webkit-user-select: text !important; user-select: text !important;
+  }
+</style>`;
+
+type FrameReaderOptions = { allowSelection?: boolean; responsive?: boolean };
+
 // Start the document head before the author's markup and let the browser
 // handle explicit or implicit head and body tags.
 const withHead = (source: string, head: string) =>
   `<!DOCTYPE html>\n${head}\n${source.replace(/^((?:\s|<!--[\s\S]*?-->)*)<!doctype\s+html\s*>/i, "$1")}`;
 
 /** The author's document untouched apart from the safety tags and print support. */
-export const buildRawSrcDoc = (source: string) =>
-  withHead(source, `<meta charset="utf-8">\n${SAFETY_HEAD}\n<script>(function(){${safeScript(printBridge())}})();</script>`);
+export const buildRawSrcDoc = (source: string, { allowSelection = true, responsive = false }: FrameReaderOptions = {}) =>
+  withHead(source, `<meta charset="utf-8">
+${SAFETY_HEAD}
+${responsive ? VIEWPORT : ""}
+${allowSelection ? "" : READER_SELECTION}
+<script>(function(){${safeScript(printBridge())}${responsive ? RESPONSIVE_VIEWPORT : ""}})();</script>`);
 
 export const buildSrcDoc = (
   source: string,
   id: string,
   theme: { vars: Record<string, string>; scheme: string },
+  { allowSelection = true, responsive = false }: FrameReaderOptions = {},
 ) => {
-  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const head = `<meta charset="utf-8">${VIEWPORT}
 ${SAFETY_HEAD}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
 <style>${BASE_CSS}</style>
-<script>${safeScript(buildBridge(id, theme.vars, theme.scheme))}</script>`;
+${allowSelection ? "" : READER_SELECTION}
+<script>${safeScript(buildBridge(id, theme.vars, theme.scheme))}${responsive ? RESPONSIVE_VIEWPORT : ""}</script>`;
 
   return withHead(source, head);
 };
@@ -201,7 +222,9 @@ ${SAFETY_HEAD}
  * The iframe is borderless/transparent, auto-sizes to its content and mirrors
  * the site's theme tokens so it blends with the surrounding page.
  */
-export default function SandboxedHtml({ source, title, eager }: { source: string; title?: string; eager?: boolean }) {
+export default function SandboxedHtml({ source, title, eager, allowSelection, responsive }: FrameReaderOptions & {
+  source: string; title?: string; eager?: boolean;
+}) {
   const id = useId();
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
@@ -210,8 +233,8 @@ export default function SandboxedHtml({ source, title, eager }: { source: string
 
   useEffect(() => {
     setHeight(null);
-    setSrcDoc(buildSrcDoc(source, id, readTheme()));
-  }, [source, id]);
+    setSrcDoc(buildSrcDoc(source, id, readTheme(), { allowSelection, responsive }));
+  }, [source, id, allowSelection, responsive]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

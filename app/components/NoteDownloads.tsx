@@ -10,9 +10,10 @@ type NoteDownloadsProps = {
   title: string;
   slug: string;
   content: string;
+  pdfOnly?: boolean;
 };
 
-export default function NoteDownloads({ title, slug, content }: NoteDownloadsProps) {
+export default function NoteDownloads({ title, slug, content, pdfOnly = false }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
 
   const isHtml = detectNoteFormat(content) === "html";
@@ -50,6 +51,16 @@ export default function NoteDownloads({ title, slug, content }: NoteDownloadsPro
     pdfState === "busy" ? "Exporting PDF…" :
     pdfState === "error" ? "PDF failed — retry" :
     "Save as PDF";
+
+  if (pdfOnly) {
+    return (
+      <button type="button" onClick={downloadPdf} disabled={pdfState === "busy"}
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--color-surface-border)] px-3 text-sm font-medium hover:bg-[var(--color-surface-container-low)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">
+        <FiFileText aria-hidden="true" />
+        <span aria-live="polite">{pdfLabel}</span>
+      </button>
+    );
+  }
 
   return (
     <>

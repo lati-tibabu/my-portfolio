@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FiCheck, FiCopy, FiEdit2, FiLink, FiLock, FiRefreshCw, FiShare2, FiSliders, FiTrash2 } from "react-icons/fi";
 import { supabaseBrowser } from "../lib/supabase/browser";
 import { noteShareUrl } from "../lib/noteLinks";
-import { noteSlugify } from "../lib/notesShared";
+import { detectNoteFormat, noteSlugify, type NoteReaderOptions } from "../lib/notesShared";
 import { IconButton, IconLink } from "./IconAction";
 import NoteDownloads from "./NoteDownloads";
 import ShareNoteDialog, { type ShareOptions } from "./ShareNoteDialog";
@@ -18,6 +18,7 @@ type NoteActionsProps = {
   shareToken: string | null;
   shareName: string | null;
   shareShowHeader: boolean;
+  shareReaderOptions: NoteReaderOptions;
   /** The note fills the window, so the public link never has a header. */
   fullPage?: boolean;
 };
@@ -36,15 +37,18 @@ const sharingError = ({ code, message }: { code: string; message: string }) => {
   if (code === "PGRST204" && message.includes("share_show_header")) {
     return "Hiding the header needs a database update first: run 20261225_note_share_header.sql in Supabase.";
   }
+  if (code === "PGRST204" && message.includes("share_reader_options")) {
+    return "Reader settings need a database update first. Apply 20261225_note_share_reader_options.sql in Supabase.";
+  }
   return message;
 };
 
-export default function NoteActions({ id, slug, title, content, shareToken, shareName, shareShowHeader, fullPage = false }: NoteActionsProps) {
+export default function NoteActions({ id, slug, title, content, shareToken, shareName, shareShowHeader, shareReaderOptions, fullPage = false }: NoteActionsProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"md" | "link" | null>(null);
   const [token, setToken] = useState(shareToken);
-  const [options, setOptions] = useState<ShareOptions>({ showHeader: shareShowHeader, shareName });
+  const [options, setOptions] = useState<ShareOptions>({ showHeader: shareShowHeader, shareName, reader: shareReaderOptions });
   const [sharingOpen, setSharingOpen] = useState(false);
   const [error, setError] = useState("");
   const link = token ? noteShareUrl(token, options.shareName) : "";
@@ -62,6 +66,7 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
       // Sent only when changed, so plain sharing works before these columns' migrations have been run.
       ...(nextOptions.showHeader !== options.showHeader && { share_show_header: nextOptions.showHeader }),
       ...(nextOptions.shareName !== options.shareName && { share_name: nextOptions.shareName }),
+      ...(JSON.stringify(nextOptions.reader) !== JSON.stringify(options.reader) && { share_reader_options: nextOptions.reader }),
     }).eq("id", id);
     setBusy(false);
     if (updateError) {
@@ -168,6 +173,7 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
         isShared={token !== null}
         options={options}
         fullPage={fullPage}
+        isHtml={detectNoteFormat(content) === "html"}
         suggestedName={noteSlugify(title).slice(0, 60).replace(/-$/, "")}
         busy={busy}
         error={error}

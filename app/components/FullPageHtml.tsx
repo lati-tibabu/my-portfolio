@@ -13,8 +13,10 @@ const focusFrame = (frame: HTMLIFrameElement | null) => {
  * theme or auto-sizing. Like SandboxedHtml, the frame has an opaque origin, so
  * its scripts cannot reach the parent page, cookies, storage or session.
  */
-export default function FullPageHtml({ source, title }: { source: string; title: string }) {
-  const srcDoc = useMemo(() => buildRawSrcDoc(source), [source]);
+export default function FullPageHtml({ source, title, allowSelection, responsive }: {
+  source: string; title: string; allowSelection?: boolean; responsive?: boolean;
+}) {
+  const srcDoc = useMemo(() => buildRawSrcDoc(source, { allowSelection, responsive }), [source, allowSelection, responsive]);
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   // A server-rendered frame can finish loading before onLoad is attached.
