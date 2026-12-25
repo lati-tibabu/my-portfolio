@@ -3,24 +3,37 @@
 import { useEffect, useId, useRef, useState } from "react";
 import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 
-/** Theme tokens mirrored into the sandbox so notes blend with the page. */
-const COLOR_TOKENS = [
-  "background", "on-background", "surface", "on-surface", "on-surface-variant",
-  "surface-container-lowest", "surface-container-low", "surface-container",
-  "surface-container-high", "surface-container-highest", "surface-border",
-  "outline", "outline-variant", "primary", "on-primary", "secondary",
-  "electric-blue", "success-teal", "error", "on-error",
-];
-
-const THEME_PROPERTIES = [
-  ...COLOR_TOKENS.map((token) => `--color-${token}`),
-  "--portfolio-indigo-text", "--portfolio-accent", "--portfolio-accent-ink",
-];
+/** Theme tokens mirrored into embedded notes, with light values for PDF export. */
+const PRINT_THEME = {
+  "--color-background": "#fff",
+  "--color-on-background": "#171717",
+  "--color-surface": "#fafafa",
+  "--color-on-surface": "#171717",
+  "--color-on-surface-variant": "#595959",
+  "--color-surface-container-lowest": "#fff",
+  "--color-surface-container-low": "#f5f5f5",
+  "--color-surface-container": "#ededed",
+  "--color-surface-container-high": "#e5e5e5",
+  "--color-surface-container-highest": "#dedede",
+  "--color-surface-border": "#dedede",
+  "--color-outline": "#767676",
+  "--color-outline-variant": "#dedede",
+  "--color-primary": "#171717",
+  "--color-on-primary": "#fff",
+  "--color-secondary": "#595959",
+  "--color-electric-blue": "#171717",
+  "--color-success-teal": "#454545",
+  "--color-error": "#171717",
+  "--color-on-error": "#fff",
+  "--portfolio-indigo-text": "#26348f",
+  "--portfolio-accent": "#fa794a",
+  "--portfolio-accent-ink": "#151926",
+};
 
 const readTheme = () => {
   const style = getComputedStyle(document.documentElement);
   const vars: Record<string, string> = {};
-  for (const property of THEME_PROPERTIES) {
+  for (const property of Object.keys(PRINT_THEME)) {
     const value = style.getPropertyValue(property).trim();
     if (value) vars[property] = value;
   }
@@ -55,11 +68,17 @@ th,td{border:1px solid var(--color-surface-border);padding:.5rem .75rem}
 `;
 
 /** Answers the page's request for a printable snapshot of the note. */
-const PRINT_BRIDGE = `  window.addEventListener("message",function(event){
+const printBridge = (themed = false) => `  window.addEventListener("message",function(event){
     if(event.source!==parent || event.data?.type!=="note-print" || !event.ports[0])return;
     const port=event.ports[0];
     try {
       const copy=document.documentElement.cloneNode(true);
+      ${themed ? `
+      const colors=${JSON.stringify(PRINT_THEME)};
+      for(const [token,color] of Object.entries(colors))copy.style.setProperty(token,color);
+      copy.style.colorScheme="light";
+      copy.setAttribute("data-theme","light");
+      ` : ""}
       const originals=document.querySelectorAll("canvas,input,textarea,option");
       copy.querySelectorAll("canvas,input,textarea,option").forEach((node,index)=>{
         const live=originals[index];
@@ -91,7 +110,7 @@ const buildBridge = (id: string, vars: Record<string, string>, scheme: string) =
   function apply(v,s){var r=document.documentElement;for(var k in v)r.style.setProperty(k,v[k]);r.style.colorScheme=s;r.setAttribute("data-theme",s);}
   apply(${JSON.stringify(vars)},${JSON.stringify(scheme)});
   window.addEventListener("message",function(e){if(e.source===parent&&e.data&&e.data.type==="note-theme")apply(e.data.vars,e.data.scheme);});
-${PRINT_BRIDGE}  var interactive="a,button,[role='button'],[contenteditable='true']";
+${printBridge(true)}  var interactive="a,button,[role='button'],[contenteditable='true']";
   function prepareImages(){
     for(var img of document.querySelectorAll("img:not([data-note-image-preview])")){
       if(img.closest(interactive))continue;
@@ -159,7 +178,7 @@ const withHead = (source: string, head: string) =>
 
 /** The author's document untouched apart from the safety tags and print support. */
 export const buildRawSrcDoc = (source: string) =>
-  withHead(source, `<meta charset="utf-8">\n${SAFETY_HEAD}\n<script>(function(){${safeScript(PRINT_BRIDGE)}})();</script>`);
+  withHead(source, `<meta charset="utf-8">\n${SAFETY_HEAD}\n<script>(function(){${safeScript(printBridge())}})();</script>`);
 
 export const buildSrcDoc = (
   source: string,

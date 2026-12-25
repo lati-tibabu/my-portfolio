@@ -13,7 +13,6 @@ const printStyles = `
   :root {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
-    background-color: var(--color-background);
   }
   html, body {
     display: block !important;
@@ -90,6 +89,7 @@ function snapshotHtml(frame: HTMLIFrameElement): Promise<string> {
 
 function snapshotMarkdown(page: HTMLElement) {
   const root = document.documentElement.cloneNode(false) as HTMLElement;
+  root.dataset.theme = "light";
   const head = document.createElement("head");
   for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) {
     head.append(style.cloneNode(true));
