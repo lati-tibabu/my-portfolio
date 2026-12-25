@@ -83,7 +83,6 @@ export const noteSharingPresets = [
   {
     id: "textbook",
     label: "Textbook",
-    description: "Section navigation, a theme switch, and a numbered A4 PDF with wide margins.",
     htmlOnly: false,
     reader: {
       ...defaultReader,
@@ -95,7 +94,6 @@ export const noteSharingPresets = [
   {
     id: "app",
     label: "Simple app",
-    description: "Full-page HTML with the desktop layout scaled to fit phones.",
     htmlOnly: true,
     reader: {
       ...defaultReader, htmlView: "standalone", htmlMobileLayout: "original",
@@ -105,14 +103,12 @@ export const noteSharingPresets = [
   {
     id: "website",
     label: "Website",
-    description: "Full-page HTML that uses the available screen width.",
     htmlOnly: true,
     reader: { ...defaultReader, htmlView: "standalone", showThemeToggle: false, showOutline: false, showAccessibility: false },
   },
   {
     id: "handout",
     label: "Handout",
-    description: "A reader with a compact PDF and page numbers turned off.",
     htmlOnly: false,
     reader: {
       ...defaultReader,
@@ -123,4 +119,4 @@ export const noteSharingPresets = [
       pdf: { ...defaultNotePdfOptions, margins: "narrow", pageNumbers: false },
     },
   },
-] satisfies ReadonlyArray<{ id: string; label: string; description: string; htmlOnly: boolean; reader: NoteReaderOptions }>;
+] satisfies ReadonlyArray<{ id: string; label: string; htmlOnly: boolean; reader: NoteReaderOptions }>;

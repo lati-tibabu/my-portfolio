@@ -108,26 +108,21 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
             {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
           </select>
         </label>
-        {selectedPreset && <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">{selectedPreset.description}</p>}
-
         <fieldset disabled={busy} className="mt-5 rounded-xl border border-[var(--color-surface-border)] p-4">
           <legend className="sr-only">Link type</legend>
           {[
-            { value: false, label: "Private link", hint: "Ends in a random code, so nobody can guess it." },
-            { value: true, label: "Custom name", hint: "Easy to read and share, but people could guess it." },
-          ].map(({ value, label, hint }) => (
-            <label key={label} className="flex cursor-pointer items-start gap-3 text-sm font-semibold [&+label]:mt-3">
+            { value: false, label: "Random link" },
+            { value: true, label: "Custom name" },
+          ].map(({ value, label }) => (
+            <label key={label} className="flex cursor-pointer items-center gap-3 text-sm font-semibold [&+label]:mt-3">
               <input
                 type="radio"
                 name="link-type"
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-electric-blue)]"
+                className="h-4 w-4 shrink-0 accent-[var(--color-electric-blue)]"
                 checked={custom === value}
                 onChange={() => setCustom(value)}
               />
-              <span>
-                {label}
-                <span className="mt-0.5 block text-xs font-normal text-[var(--color-on-surface-variant)]">{hint}</span>
-              </span>
+              {label}
             </label>
           ))}
           {custom && (
@@ -154,32 +149,11 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
           )}
         </fieldset>
 
-        {!fullPage && <label className="mt-3 flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[var(--color-surface-border)] p-4">
-          <span className="text-sm font-semibold">
-            Show header
-            <span className="mt-1 block text-xs font-normal leading-relaxed text-[var(--color-on-surface-variant)]">
-              {choice
-                ? "Readers see the title, date, tags, cover and download buttons, with the site bar and footer."
-                : "Hide the title section, site bar and footer. Choose which reader controls to show below."}
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Show header"
-            className="share-note-switch mt-0.5"
-            checked={choice}
-            disabled={busy}
-            onChange={(event) => setChoice(event.target.checked)}
-          />
-        </label>}
-
-        <fieldset disabled={busy} className="mt-3 rounded-xl border border-[var(--color-surface-border)] p-4">
+        <fieldset disabled={busy} className="mt-3 space-y-3 rounded-xl border border-[var(--color-surface-border)] p-4">
+          <legend className="sr-only">Page controls</legend>
+          {!fullPage && <ReaderToggle label="Show header" checked={choice} onChange={setChoice} />}
           <ReaderToggle label="Show accessibility menu" checked={reader.showAccessibility}
             onChange={(value) => updateReader("showAccessibility", value)} />
-          <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
-            Opens from the left edge with reading tools and PDF download when available.
-          </p>
         </fieldset>
 
         {(fullPage || !choice) && (
@@ -195,7 +169,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
                   }}>
                   <option value="default">Follow the note’s layout</option>
                   <option value="standalone">Full-page HTML</option>
-                  <option value="reader">Reader with optional theme and section controls</option>
+                  <option value="reader">Reader layout</option>
                 </select>
               </label>
             )}
@@ -226,15 +200,12 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
                   HTML on small screens
                   <select className={select} value={reader.htmlMobileLayout}
                     onChange={(event) => updateReader("htmlMobileLayout", event.target.value === "original" ? "original" : "responsive")}>
-                    <option value="responsive">Use the available width</option>
-                    <option value="original">Scale desktop layout to fit</option>
+                    <option value="responsive">Responsive</option>
+                    <option value="original">Fit desktop layout</option>
                   </select>
                 </label>
               )}
             </div>
-            {isHtml && reader.htmlMobileLayout === "original" && (
-              <p className="text-xs text-[var(--color-on-surface-variant)]">The desktop layout scales down as a whole on narrow screens.</p>
-            )}
           </fieldset>
         )}
 
