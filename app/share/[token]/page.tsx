@@ -5,6 +5,7 @@ import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
 import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
+import ThemeFold from "../../components/ThemeFold";
 import { getServiceRoleClient } from "../../admin/lib/server";
 import { NOTE_COLUMNS, noteFromRow, readingMinutes } from "../../lib/notesShared";
 import { noteShareUrl, shareLinkColumn } from "../../lib/noteLinks";
@@ -50,8 +51,9 @@ export default async function SharedNotePage({ params }: PageProps) {
 
   if (!note.shareShowHeader) {
     return (
-      <div data-note-only className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
-        <article aria-label={note.title} className="note-print-content px-6 py-10 md:py-14">
+      <div data-note-only className="note-print-page relative min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+        <ThemeFold />
+        <article aria-label={note.title} className="note-print-content px-6 pb-10 pt-16 md:pb-14">
           <div id="note-body" className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>

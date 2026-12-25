@@ -1,0 +1,76 @@
+.theme-fold-root {
+  --fold-under: #111213;
+  --fold-ink: #f1f1ed;
+  --fold-flap: linear-gradient(45deg, #fff 20%, #ececea 42%, #d4d4d1 50%);
+}
+
+/* Peels across the page in the other theme's colour while the theme changes underneath. */
+.theme-fold-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: none;
+  background-color: var(--fold-under);
+}
+
+.theme-fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 40;
+  width: 52px;
+  height: 52px;
+  cursor: pointer;
+  transition: width 0.25s ease, height 0.25s ease;
+}
+
+:root[data-theme="dark"] .theme-fold-root {
+  --fold-under: #fff;
+  --fold-ink: #171717;
+  --fold-flap: linear-gradient(45deg, #18191b 20%, #2b2d30 42%, #43464a 50%);
+}
+
+/* The other theme, showing where the corner is turned over. */
+.theme-fold-under {
+  position: absolute;
+  inset: 0;
+  background: var(--fold-under);
+  color: var(--fold-ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.theme-fold-under > span {
+  position: absolute;
+  top: 14%;
+  right: 14%;
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* The back of the turned corner. The shadow is on the page below it. */
+.theme-fold-flap {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(-2px 3px 3px rgb(0 0 0 / 0.22));
+}
+
+.theme-fold-flap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-bottom-left-radius: 8px;
+  background: var(--fold-flap);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.theme-fold:is(:hover, :focus-visible) { width: 68px; height: 68px; }
+.theme-fold:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: -2px; }
+
+/* Stays in reach while scrolling where there is room beside the note. */
+@media (min-width: 1000px) {
+  .theme-fold { position: fixed; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-fold { transition: none; }
+}

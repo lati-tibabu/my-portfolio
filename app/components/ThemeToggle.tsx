@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { toggleTheme } from "../lib/toggleTheme";
 
 export default function ThemeToggle() {
   useEffect(() => {
@@ -20,11 +21,7 @@ export default function ThemeToggle() {
   }, []);
 
   return (
-    <button type="button" className="theme-toggle flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-surface-border)]" onClick={() => {
-      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-      document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem("portfolio-theme", theme); } catch { /* The toggle still works without persistence. */ }
-    }}>
+    <button type="button" className="theme-toggle flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-surface-border)]" onClick={toggleTheme}>
       <span className="theme-to-dark"><span aria-hidden="true">☾</span><span className="sr-only">Switch to dark mode</span></span>
       <span className="theme-to-light"><span aria-hidden="true">☀</span><span className="sr-only">Switch to light mode</span></span>
     </button>
