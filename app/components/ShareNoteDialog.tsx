@@ -196,13 +196,13 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
                   <select className={select} value={reader.htmlMobileLayout}
                     onChange={(event) => updateReader("htmlMobileLayout", event.target.value === "original" ? "original" : "responsive")}>
                     <option value="responsive">Use the available width</option>
-                    <option value="original">{standalone ? "Use the HTML’s viewport" : "Keep desktop width"}</option>
+                    <option value="original">Scale desktop layout to fit</option>
                   </select>
                 </label>
               )}
             </div>
-            {isHtml && !standalone && reader.htmlMobileLayout === "original" && (
-              <p className="text-xs text-[var(--color-on-surface-variant)]">Readers can scroll sideways on narrow screens.</p>
+            {isHtml && reader.htmlMobileLayout === "original" && (
+              <p className="text-xs text-[var(--color-on-surface-variant)]">The desktop layout scales down as a whole on narrow screens.</p>
             )}
           </fieldset>
         )}

@@ -51,6 +51,7 @@ export default async function SharedNotePage({ params }: PageProps) {
   const note = await loadShared(token);
   const fullPage = isFullPageNote(note);
   const reader = note.shareReaderOptions;
+  const desktopLayout = detectNoteFormat(note.content) === "html" && reader.htmlMobileLayout === "original";
   const pdfButton = reader.pdfPlacement !== "hidden" && (
     <div className="shared-note-pdf print:hidden">
       <NoteDownloads title={note.title} slug={note.slug} content={note.content} pdfOnly />
@@ -61,7 +62,7 @@ export default async function SharedNotePage({ params }: PageProps) {
     return (
       <div data-full-page-note data-note-only className="note-print-page fixed inset-0 flex flex-col bg-[var(--color-background)]">
         {reader.pdfPlacement === "top" && pdfButton}
-        <div className="min-h-0 flex-1">
+        <div className={`min-h-0 flex-1${desktopLayout ? " shared-note-desktop" : ""}`}>
           <FullPageHtml source={note.content} title={note.title} allowSelection={reader.allowSelection}
             responsive={reader.htmlMobileLayout === "responsive"} />
         </div>
@@ -71,7 +72,6 @@ export default async function SharedNotePage({ params }: PageProps) {
   }
 
   if (fullPage || !note.shareShowHeader) {
-    const desktopWidth = detectNoteFormat(note.content) === "html" && reader.htmlMobileLayout === "original";
     return (
       <div data-note-only className="note-print-page relative min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
         {reader.showThemeToggle && <ThemeFold />}
@@ -79,12 +79,9 @@ export default async function SharedNotePage({ params }: PageProps) {
           <div className="mx-auto max-w-[820px]">
             {reader.pdfPlacement === "top" && pdfButton}
             <div id="note-body" data-note-selection={reader.allowSelection ? undefined : "off"}
-              className={desktopWidth ? "shared-note-desktop" : undefined}
-              role={desktopWidth ? "region" : undefined}
-              aria-label={desktopWidth ? "Note in desktop layout" : undefined}
-              tabIndex={desktopWidth ? 0 : undefined}>
+              className={desktopLayout ? "shared-note-desktop" : undefined}>
               <NoteContent content={note.content} title={note.title} allowSelection={reader.allowSelection}
-                responsiveHtml={!desktopWidth} eagerHtml />
+                responsiveHtml={!desktopLayout} eagerHtml />
             </div>
             {reader.pdfPlacement === "bottom" && pdfButton}
           </div>

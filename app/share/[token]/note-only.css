@@ -15,9 +15,17 @@ body:has([data-note-only]) > footer {
   padding-inline: 16px;
 }
 
-.shared-note-desktop { overflow-x: auto; }
-.shared-note-desktop > iframe { min-width: 820px; }
-.shared-note-desktop:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+.shared-note-desktop {
+  --note-desktop-width: 820px;
+  container-type: inline-size;
+}
+
+.shared-note-desktop > iframe {
+  min-width: var(--note-desktop-width);
+  /* Keep the iframe's desktop viewport and scale its layout footprint with it.
+     tan(atan2(y, x)) gives y / x in browsers without CSS length division. */
+  zoom: min(1, tan(atan2(100cqw, var(--note-desktop-width))));
+}
 
 [data-note-selection="off"], [data-note-selection="off"] * {
   -webkit-user-select: none;

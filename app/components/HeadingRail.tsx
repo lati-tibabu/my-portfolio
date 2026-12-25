@@ -15,7 +15,14 @@ type RailHeading = {
 
 const MAX_FRAME_HEADINGS = 200;
 
-const viewportTop = ({ element, offset }: RailHeading) => element.getBoundingClientRect().top + offset;
+function viewportTop({ element, offset }: RailHeading) {
+  const bounds = element.getBoundingClientRect();
+  // An HTML iframe reports heading offsets in its own unscaled viewport.
+  const scale = element instanceof HTMLIFrameElement && element.offsetWidth
+    ? bounds.width / element.offsetWidth
+    : 1;
+  return bounds.top + offset * scale;
+}
 
 /** A heading counts as "current" once it is this close to the top of the window. */
 const READING_LINE = 140;
