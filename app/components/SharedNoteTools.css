@@ -1,0 +1,132 @@
+.shared-note-tools {
+  position: fixed;
+  inset: clamp(5rem, 24vh, 12rem) auto auto 0;
+  z-index: 35;
+  width: 3rem;
+  max-width: calc(100vw - 1rem);
+  color: #fff;
+  background: #171717;
+  border: 1px solid #484848;
+  border-inline-start: 0;
+  border-radius: 0 1.45rem 1.45rem 0;
+  box-shadow: 0 9px 24px rgb(0 0 0 / .24);
+  transition: width 240ms cubic-bezier(.2,.85,.25,1), border-radius 240ms ease;
+}
+
+.shared-note-tools[data-expanded] {
+  width: 16rem;
+  border-radius: 0 1.15rem 1.15rem 0;
+}
+
+.shared-note-tools-trigger {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 3rem;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: .85rem;
+  border-radius: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.shared-note-tools-trigger > span {
+  opacity: 0;
+  white-space: nowrap;
+  font-size: .9rem;
+  font-weight: 650;
+  transition: opacity 160ms ease;
+}
+
+.shared-note-tools svg { flex: none; width: 1rem; height: 1rem; }
+.shared-note-tools-trigger .shared-note-tools-glyph { width: 1.25rem; height: 1.25rem; }
+.shared-note-tools-chevron { margin-inline-start: auto; opacity: 0; rotate: 180deg; transition: opacity 160ms ease; }
+.shared-note-tools[data-expanded] .shared-note-tools-trigger > span,
+.shared-note-tools[data-expanded] .shared-note-tools-chevron { opacity: 1; }
+
+.shared-note-tools-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 260ms cubic-bezier(.2,.85,.25,1), opacity 160ms ease;
+}
+
+.shared-note-tools[data-expanded] .shared-note-tools-panel { grid-template-rows: 1fr; opacity: 1; }
+.shared-note-tools-panel-inner { min-height: 0; overflow: hidden; }
+
+.shared-note-tools-actions {
+  display: grid;
+  gap: .2rem;
+  max-height: 58dvh;
+  overflow-y: auto;
+  padding: .35rem .45rem .5rem;
+  border-top: 1px solid #383838;
+}
+
+.shared-note-tools-action {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  width: 100%;
+  padding: .35rem .55rem;
+  border-radius: .65rem;
+  color: inherit;
+  text-align: start;
+  font-size: .83rem;
+  cursor: pointer;
+}
+
+.shared-note-tools-action:is(:hover, [aria-pressed="true"]) { background: #383838; }
+.shared-note-tools-action[aria-pressed]::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  margin-inline-start: auto;
+  border: 1px solid #b3b3b3;
+  border-radius: 50%;
+}
+.shared-note-tools-action[aria-pressed="true"]::after { background: #fff; border-color: #fff; }
+.shared-note-tools-action:disabled { opacity: .65; cursor: wait; }
+.shared-note-tools :is(button, input):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+.shared-note-guide-position {
+  display: grid;
+  gap: .15rem;
+  padding: .2rem .55rem .4rem;
+  color: #ddd;
+  font-size: .75rem;
+}
+
+.shared-note-guide-position input { width: 100%; min-height: 1.5rem; accent-color: #fff; }
+.shared-note-tools-status { padding-inline: .55rem; color: #ddd; font-size: .75rem; }
+.shared-note-tools-status:empty { margin: 0; padding: 0; }
+
+.shared-note-reading-guide {
+  position: fixed;
+  inset-inline: 0;
+  z-index: 24;
+  height: clamp(3rem, 9vh, 5rem);
+  translate: 0 -50%;
+  border-block: 1px solid rgb(110 110 110 / .7);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / .2);
+  pointer-events: none;
+}
+
+@media screen {
+  .note-print-page:has(.shared-note-tools[data-contrast]) [data-shared-reading-content] {
+    --color-on-surface-variant: var(--color-on-surface);
+    filter: contrast(1.23);
+  }
+}
+
+@media (max-width: 640px), (max-height: 560px) {
+  .shared-note-tools { inset-block: auto max(1rem, env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shared-note-tools, .shared-note-tools * { transition: none; }
+}

@@ -25,6 +25,7 @@ export const defaultNotePdfOptions: NotePdfOptions = {
 
 export type NoteReaderOptions = {
   showThemeToggle: boolean;
+  showAccessibility: boolean;
   allowSelection: boolean;
   pdfPlacement: "hidden" | "top" | "bottom";
   htmlMobileLayout: "responsive" | "original";
@@ -35,6 +36,7 @@ export type NoteReaderOptions = {
 
 const defaultReader: NoteReaderOptions = {
   showThemeToggle: true,
+  showAccessibility: true,
   allowSelection: true,
   pdfPlacement: "hidden",
   htmlMobileLayout: "responsive",
@@ -59,17 +61,20 @@ export function parseNotePdfOptions(input: unknown): NotePdfOptions {
 
 export function parseNoteReaderOptions(input: unknown, fullPage: boolean): NoteReaderOptions {
   const options = input && typeof input === "object" ? input as Partial<NoteReaderOptions> & { useReaderLayout?: boolean } : {};
+  const htmlView = options.htmlView === "reader" || options.htmlView === "standalone" || options.htmlView === "default"
+    ? options.htmlView
+    : options.useReaderLayout === true ? "reader" : "default";
+  const standalone = htmlView === "standalone" || htmlView === "default" && fullPage;
   return {
     showThemeToggle: options.showThemeToggle !== false,
+    showAccessibility: typeof options.showAccessibility === "boolean" ? options.showAccessibility : !standalone,
     allowSelection: options.allowSelection !== false,
     pdfPlacement: options.pdfPlacement === "top" || options.pdfPlacement === "bottom" ? options.pdfPlacement : "hidden",
     htmlMobileLayout: options.htmlMobileLayout === "original" || options.htmlMobileLayout === "responsive"
       ? options.htmlMobileLayout
       : fullPage ? "original" : "responsive",
     showOutline: options.showOutline !== false,
-    htmlView: options.htmlView === "reader" || options.htmlView === "standalone" || options.htmlView === "default"
-      ? options.htmlView
-      : options.useReaderLayout === true ? "reader" : "default",
+    htmlView,
     pdf: parseNotePdfOptions(options.pdf),
   };
 }
@@ -93,7 +98,8 @@ export const noteSharingPresets = [
     description: "Full-page HTML with the desktop layout scaled to fit phones.",
     htmlOnly: true,
     reader: {
-      ...defaultReader, htmlView: "standalone", htmlMobileLayout: "original", showThemeToggle: false, showOutline: false,
+      ...defaultReader, htmlView: "standalone", htmlMobileLayout: "original",
+      showThemeToggle: false, showOutline: false, showAccessibility: false,
     },
   },
   {
@@ -101,7 +107,7 @@ export const noteSharingPresets = [
     label: "Website",
     description: "Full-page HTML that uses the available screen width.",
     htmlOnly: true,
-    reader: { ...defaultReader, htmlView: "standalone", showThemeToggle: false, showOutline: false },
+    reader: { ...defaultReader, htmlView: "standalone", showThemeToggle: false, showOutline: false, showAccessibility: false },
   },
   {
     id: "handout",

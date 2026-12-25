@@ -174,6 +174,14 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
           />
         </label>}
 
+        <fieldset disabled={busy} className="mt-3 rounded-xl border border-[var(--color-surface-border)] p-4">
+          <ReaderToggle label="Show accessibility menu" checked={reader.showAccessibility}
+            onChange={(value) => updateReader("showAccessibility", value)} />
+          <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
+            Opens from the left edge with reading tools and PDF download when available.
+          </p>
+        </fieldset>
+
         {(fullPage || !choice) && (
           <fieldset disabled={busy} className="mt-4 space-y-3 rounded-xl border border-[var(--color-surface-border)] p-4">
             <legend className="px-1 text-sm font-semibold">Headerless reader</legend>
@@ -204,13 +212,13 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 Save as PDF button
-                <select className={select} value={reader.pdfPlacement} onChange={(event) => {
+                <select className={select} value={reader.showAccessibility && reader.pdfPlacement === "bottom" ? "top" : reader.pdfPlacement} onChange={(event) => {
                   const value = event.target.value;
                   updateReader("pdfPlacement", value === "top" || value === "bottom" ? value : "hidden");
                 }}>
                   <option value="hidden">Hidden</option>
-                  <option value="top">Above the note</option>
-                  <option value="bottom">Below the note</option>
+                  <option value="top">{reader.showAccessibility ? "In the accessibility menu" : "Above the note"}</option>
+                  {!reader.showAccessibility && <option value="bottom">Below the note</option>}
                 </select>
               </label>
               {isHtml && (

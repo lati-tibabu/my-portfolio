@@ -6,6 +6,7 @@ import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
 import NoteCover from "../../components/NoteCover";
 import NoteDownloads from "../../components/NoteDownloads";
+import SharedNoteTools from "../../components/SharedNoteTools";
 import ThemeFold from "../../components/ThemeFold";
 import { getServiceRoleClient } from "../../admin/lib/server";
 import { NOTE_COLUMNS, detectNoteFormat, isFullPageNote, noteFromRow, readingMinutes } from "../../lib/notesShared";
@@ -53,19 +54,27 @@ export default async function SharedNotePage({ params }: PageProps) {
   const fullPage = isFullPageNote(note);
   const reader = note.shareReaderOptions;
   const headerless = fullPage || !note.shareShowHeader;
-  const standalone = isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
+  const standalone = headerless && isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
   const desktopLayout = isHtml && reader.htmlMobileLayout === "original";
-  const pdfButton = reader.pdfPlacement !== "hidden" && (
+  const downloads = { title: note.title, slug: note.slug, content: note.content, pdfOptions: reader.pdf };
+  const pdfAvailable = !headerless || reader.pdfPlacement !== "hidden";
+  const tools = reader.showAccessibility && (
+    <SharedNoteTools scrollsWithPage={!standalone} pdf={pdfAvailable && (
+      <NoteDownloads {...downloads} pdfOnly pdfButtonClassName="shared-note-tools-action" />
+    )} />
+  );
+  const pdfButton = !reader.showAccessibility && pdfAvailable && (
     <div className="shared-note-pdf print:hidden">
-      <NoteDownloads title={note.title} slug={note.slug} content={note.content} pdfOptions={reader.pdf} pdfOnly />
+      <NoteDownloads {...downloads} pdfOnly />
     </div>
   );
 
-  if (headerless && standalone) {
+  if (standalone) {
     return (
       <div data-full-page-note data-note-only className="note-print-page fixed inset-0 flex flex-col bg-[var(--color-background)]">
+        {tools}
         {reader.pdfPlacement === "top" && pdfButton}
-        <div className={`min-h-0 flex-1${desktopLayout ? " shared-note-desktop" : ""}`}>
+        <div data-shared-reading-content className={`min-h-0 flex-1${desktopLayout ? " shared-note-desktop" : ""}`}>
           <FullPageHtml source={note.content} title={note.title} allowSelection={reader.allowSelection}
             responsive={reader.htmlMobileLayout === "responsive"} />
         </div>
@@ -77,11 +86,12 @@ export default async function SharedNotePage({ params }: PageProps) {
   if (headerless) {
     return (
       <div data-note-only className="note-print-page relative min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+        {tools}
         {reader.showThemeToggle && <ThemeFold />}
         <article aria-label={note.title} className="note-print-content px-6 pb-10 pt-16 md:pb-14">
           <div className="mx-auto max-w-[820px]">
             {reader.pdfPlacement === "top" && pdfButton}
-            <div id="note-body" data-note-selection={reader.allowSelection ? undefined : "off"}
+            <div id="note-body" data-shared-reading-content data-note-selection={reader.allowSelection ? undefined : "off"}
               className={desktopLayout ? "shared-note-desktop" : undefined}>
               <NoteContent content={note.content} title={note.title} allowSelection={reader.allowSelection}
                 responsiveHtml={!desktopLayout} eagerHtml />
@@ -100,6 +110,7 @@ export default async function SharedNotePage({ params }: PageProps) {
 
   return (
     <div className="note-print-page bg-[var(--color-background)] text-[var(--color-on-background)]">
+      {tools}
       <article>
         <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
           <div className="mx-auto max-w-[820px]">
@@ -119,12 +130,7 @@ export default async function SharedNotePage({ params }: PageProps) {
               </div>
             ) : null}
             <div className="mt-6 flex flex-wrap gap-2 print:hidden">
-              <NoteDownloads
-                title={note.title}
-                slug={note.slug}
-                content={note.content}
-                pdfOptions={reader.pdf}
-              />
+              <NoteDownloads {...downloads} showPdf={!reader.showAccessibility} />
             </div>
             {note.showCoverOnNote && note.coverImageUrl && (
               <NoteCover src={note.coverImageUrl} title={note.title} />
@@ -132,7 +138,7 @@ export default async function SharedNotePage({ params }: PageProps) {
           </div>
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
-          <div id="note-body" className="mx-auto max-w-[820px]">
+          <div id="note-body" data-shared-reading-content className="mx-auto max-w-[820px]">
             <NoteContent content={note.content} title={note.title} />
           </div>
         </div>

@@ -12,10 +12,12 @@ type NoteDownloadsProps = {
   slug: string;
   content: string;
   pdfOnly?: boolean;
+  showPdf?: boolean;
+  pdfButtonClassName?: string;
   pdfOptions?: NotePdfOptions;
 };
 
-export default function NoteDownloads({ title, slug, content, pdfOnly = false, pdfOptions }: NoteDownloadsProps) {
+export default function NoteDownloads({ title, slug, content, pdfOnly = false, showPdf = true, pdfButtonClassName, pdfOptions }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
 
   const isHtml = detectNoteFormat(content) === "html";
@@ -57,7 +59,7 @@ export default function NoteDownloads({ title, slug, content, pdfOnly = false, p
   if (pdfOnly) {
     return (
       <button type="button" onClick={downloadPdf} disabled={pdfState === "busy"}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--color-surface-border)] px-3 text-sm font-medium hover:bg-[var(--color-surface-container-low)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">
+        className={pdfButtonClassName ?? "inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--color-surface-border)] px-3 text-sm font-medium hover:bg-[var(--color-surface-container-low)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"}>
         <FiFileText aria-hidden="true" />
         <span aria-live="polite">{pdfLabel}</span>
       </button>
@@ -69,9 +71,11 @@ export default function NoteDownloads({ title, slug, content, pdfOnly = false, p
       <IconButton label={isHtml ? "Download .html" : "Download .md"} onClick={downloadSource}>
         <FiDownload aria-hidden />
       </IconButton>
-      <IconButton label={pdfLabel} onClick={downloadPdf} disabled={pdfState === "busy"}>
-        <FiFileText aria-hidden />
-      </IconButton>
+      {showPdf && (
+        <IconButton label={pdfLabel} onClick={downloadPdf} disabled={pdfState === "busy"}>
+          <FiFileText aria-hidden />
+        </IconButton>
+      )}
     </>
   );
 }
