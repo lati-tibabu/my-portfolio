@@ -7,6 +7,7 @@ import ImageUploader from "../admin/components/ImageUploader";
 import { uploadContentImage } from "../admin/lib/crud";
 import { supabaseBrowser } from "../lib/supabase/browser";
 import { NOTE_COLUMNS, noteFromRow, detectNoteFormat, noteSlugify, parseNoteCoverImageUrl, type Note } from "../lib/notesShared";
+import { readNoteHtmlFile } from "../lib/noteHtmlFile";
 import NoteContent from "./NoteContent";
 
 type NoteEditorProps = {
@@ -50,6 +51,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
   const [debouncedContent, setDebouncedContent] = useState(content);
   const saveRef = useRef<() => void>(() => {});
   const saveInProgress = useRef(false);
+  const htmlInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedContent(content), 250);
@@ -65,9 +67,10 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const save = useCallback(async () => {
+  /** `imported` overrides the title and content state, which has not re-rendered yet. */
+  const save = useCallback(async (imported?: { title: string; content: string }) => {
     if (saveInProgress.current) return;
-    const cleanTitle = title.trim();
+    const cleanTitle = (imported?.title ?? title).trim();
     if (!cleanTitle) {
       setError("Give the note a title.");
       return;
@@ -94,7 +97,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
       }
       const payload = {
         title: cleanTitle,
-        content,
+        content: imported?.content ?? content,
         tags,
         is_pinned: isPinned,
         cover_image_url: coverImageUrl,
@@ -127,6 +130,24 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
 
   saveRef.current = () => void save();
 
+  const importHtml = async (file: File) => {
+    if (saveInProgress.current) return;
+    setError("");
+    try {
+      const parsed = await readNoteHtmlFile(file);
+      const hasDraft = content !== STARTER && content.trim() !== "";
+      if (hasDraft && !window.confirm("Replace what you've written with this HTML file and create the note?")) return;
+      const imported = { title: title.trim() || parsed.title, content: parsed.content };
+      // Fill the editor too, so nothing is lost if saving fails.
+      setTitle(imported.title);
+      setContent(imported.content);
+      setDirty(true);
+      await save(imported);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read that HTML file.");
+    }
+  };
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
@@ -156,6 +177,35 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
 
   return (
     <div className="space-y-4">
+      {!note && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <input
+            ref={htmlInputRef}
+            type="file"
+            accept=".html,.htm,text/html"
+            aria-label="HTML file"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              // Reset so the same file can be chosen again.
+              event.target.value = "";
+              if (file) void importHtml(file);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => htmlInputRef.current?.click()}
+            disabled={saving}
+            className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm font-semibold hover:bg-[var(--color-surface-container-low)] disabled:opacity-60"
+          >
+            Upload HTML file
+          </button>
+          <p className="text-xs text-[var(--color-on-surface-variant)]">
+            Creates the note right away. The title comes from the file unless you enter one below.
+          </p>
+        </div>
+      )}
+
       <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
         <input
           aria-label="Title"
