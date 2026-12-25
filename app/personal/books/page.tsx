@@ -41,6 +41,7 @@ export default async function PersonalBooksPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Library</p>
           <h1 className="pw-title">Books & Learning</h1>
           <p className="pw-subtitle">
             Reading queue for books, articles, and technical docs with practical takeaways.

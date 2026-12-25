@@ -43,6 +43,7 @@ export default async function PersonalProjectsPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Projects</h1>
           <p className="pw-subtitle">
             Lightweight tracking for client work, personal builds, and internal systems.

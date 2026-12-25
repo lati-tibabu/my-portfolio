@@ -49,6 +49,7 @@ export default async function PersonalFollowUpsPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Tasks & Follow-ups</h1>
           <p className="pw-subtitle">
             Track actionable tasks, appointments, and client threads waiting on you or them.

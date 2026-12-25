@@ -21,6 +21,7 @@ export default async function PersonalTodayPage() {
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Today</h1>
           <p className="pw-subtitle">{brief.today} · Addis Ababa</p>
         </div>

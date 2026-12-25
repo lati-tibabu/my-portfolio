@@ -22,7 +22,7 @@ import {
   FiSun,
   FiX,
 } from "react-icons/fi";
-import Flower from "./Flower";
+import Logo from "../../components/Logo";
 
 type NavItem = { href: string; label: string; Icon: IconType; exact?: boolean; count?: number };
 
@@ -120,8 +120,7 @@ export default function PersonalSidebar({ projects, inboxCount, tasksDueCount }:
         <div className="pa-sidebar-inner">
           <div className="pa-brand">
             <Link href="/personal" className="pa-brand-link" aria-label="Personal dashboard">
-              <Flower className="pa-brand-mark" />
-              <span className="pa-label">Personal</span>
+              <Logo />
             </Link>
             <button
               type="button"
@@ -142,7 +141,7 @@ export default function PersonalSidebar({ projects, inboxCount, tasksDueCount }:
           <nav className="pa-nav" aria-label="Personal">
             {groups.map(({ title, items }) => (
               <section key={title} className="pa-nav-group">
-                <h2 className="pa-nav-title">{title}</h2>
+                <h2 className="pa-nav-title pw-kicker">{title}</h2>
                 <ul>
                   {items.map(({ href, label, Icon, exact, count }) => (
                     <li key={href}>
@@ -158,7 +157,7 @@ export default function PersonalSidebar({ projects, inboxCount, tasksDueCount }:
             ))}
             {projects.length > 0 && (
               <section className="pa-nav-group pa-nav-projects">
-                <h2 className="pa-nav-title">Active projects</h2>
+                <h2 className="pa-nav-title pw-kicker">Active projects</h2>
                 <ul>
                   {projects.map((project) => (
                     <li key={project.id}>

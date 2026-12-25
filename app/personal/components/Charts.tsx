@@ -81,8 +81,9 @@ export function LineChart({ points, title, unit, variant }: ChartProps & { varia
   const left = (i: number) => (i / (points.length - 1)) * 100;
   const top = (value: number) => HEIGHT - 4 - (value / max) * (HEIGHT - 4);
   const line = smoothPath(points.map(({ value }, i) => [left(i), top(value)]));
+  const empty = points.every(({ value }) => value === 0);
   const peak = points.reduce((best, { value }, i) => (value >= points[best].value ? i : best), 0);
-  const marked = index ?? (variant === "area" || points[peak].value === 0 ? null : peak);
+  const marked = index ?? (variant === "area" || empty ? null : peak);
 
   return (
     <div className={`pa-chart pa-chart-${variant}`}>
@@ -91,13 +92,14 @@ export function LineChart({ points, title, unit, variant }: ChartProps & { varia
           {variant === "activity" && [0.25, 0.5, 0.75].map((ratio) => (
             <line key={ratio} className="pa-grid" x1="0" x2="100" y1={HEIGHT * ratio} y2={HEIGHT * ratio} />
           ))}
-          <path className="pa-area" d={`${line}V${HEIGHT}H0Z`} />
-          <path className="pa-line" d={line} />
+          {!empty && <path className="pa-area" d={`${line}V${HEIGHT}H0Z`} />}
+          {!empty && <path className="pa-line" d={line} />}
           {index !== null && <line className="pa-crosshair" x1={left(index)} x2={left(index)} y1="0" y2={HEIGHT} />}
         </svg>
         {marked !== null && (
           <span className="pa-dot" style={{ left: `${left(marked)}%`, top: `${top(points[marked].value)}%` }} />
         )}
+        {empty && <p className="pa-chart-empty">Nothing here yet</p>}
         {index !== null && <ChartTooltip point={points[index]} left={left(index)} unit={unit} />}
       </div>
       {variant === "activity" && (

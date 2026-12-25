@@ -39,6 +39,7 @@ export default async function PersonalReviewPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Weekly Review</h1>
           <p className="pw-subtitle">
             {context.week_start} to {context.week_end} · Deterministic stats computed live from your workspace.

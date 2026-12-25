@@ -32,6 +32,7 @@ export default async function PersonalPlaylistsPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Library</p>
           <h1 className="pw-title">Playlists</h1>
           <p className="pw-subtitle">
             Curate YouTube music collections by mood or purpose, tag them, play inline, and share read-only links.

@@ -45,6 +45,7 @@ export default async function PersonalInboxPage({
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Inbox</h1>
           <p className="pw-subtitle">
             Capture rough thoughts, links, or pasted client messages. Triage manually or let your agent suggest a destination.

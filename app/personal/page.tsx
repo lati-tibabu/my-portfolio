@@ -6,7 +6,6 @@ import { requirePersonalAdmin } from "../lib/personalAuth";
 import { formatDay, loadDashboard, type ChartPoint } from "../lib/personal/dashboard";
 import { personalTimezone } from "../lib/personal/model";
 import { BarChart, LineChart } from "./components/Charts";
-import Flower from "./components/Flower";
 import WorkspaceForm from "./components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -36,39 +35,42 @@ export default async function PersonalPage() {
   const waitingOnMe = brief.follow_ups_due.filter((item) => item.waiting_on === "me").length;
 
   return (
-    <div className="pw-shell pa-dashboard">
-      <Flower className="pa-hero-flower pa-hero-flower-peach" />
-      <Flower className="pa-hero-flower pa-hero-flower-teal" />
-
-      <header className="pa-greeting">
-        <h1 className="pw-title">{greeting()}, Lati</h1>
-        <p className="pw-subtitle">
-          {brief.tasks_due.length || brief.follow_ups_due.length
-            ? `${plural(brief.tasks_due.length, "task")} and ${plural(brief.follow_ups_due.length, "follow-up")} need you today.`
-            : "Nothing is due today. The day is yours."}
-        </p>
+    <div className="pw-shell">
+      <header className="pw-head">
+        <div>
+          <p className="pw-kicker">Dashboard</p>
+          <h1 className="pw-title">{greeting()}, Lati</h1>
+          <p className="pw-subtitle">
+            {brief.tasks_due.length || brief.follow_ups_due.length
+              ? `${plural(brief.tasks_due.length, "task")} and ${plural(brief.follow_ups_due.length, "follow-up")} need you today.`
+              : "Nothing is due today. The day is yours."}
+          </p>
+        </div>
       </header>
 
-      <section className="pa-stats" aria-label="At a glance">
-        <Stat href="/personal/today" label="Due today" value={brief.tasks_due.length} note={overdue ? `${overdue} overdue` : "Nothing overdue"} />
-        <Stat href="/personal/follow-ups" label="Follow-ups" value={brief.follow_ups_due.length} note={`${waitingOnMe} waiting on me`} />
-        <Stat href="/personal/projects?status=active" label="Active projects" value={data.activeProjects} note={`${brief.projects_needing_attention.length} need attention`} />
-        <div className="pa-stat pa-stat-week">
-          <div>
+      <section className="pa-panel" aria-labelledby="glance">
+        <h2 id="glance" className="pw-kicker">Right now, in numbers</h2>
+        <div className="pa-stats">
+          <Stat index={1} href="/personal/today" label="Due today" value={brief.tasks_due.length} note={overdue ? `${overdue} overdue` : "Nothing overdue"} />
+          <Stat index={2} href="/personal/follow-ups" label="Follow-ups" value={brief.follow_ups_due.length} note={`${waitingOnMe} waiting on me`} />
+          <Stat index={3} href="/personal/projects?status=active" label="Active projects" value={data.activeProjects} note={`${plural(brief.projects_needing_attention.length, "needs", "need")} attention`} />
+          <div className="pa-stat">
+            <p className="pw-kicker">/04</p>
+            <div className="pa-stat-week">
+              <p className="pa-stat-value">{data.doneTotal}</p>
+              <BarChart mini points={data.doneThisWeek} highlight={data.todayIndex} title="Tasks done each day this week" unit="done" />
+            </div>
             <p className="pa-stat-label">Done this week</p>
-            <p className="pa-stat-value">
-              {data.doneTotal}
-              {change !== 0 && <span className={`pa-delta ${change < 0 ? "pa-delta-down" : ""}`}>{change > 0 ? `+${change}` : `−${-change}`}</span>}
+            <p className="pa-stat-note">
+              {change === 0 ? "Same as last week" : `${Math.abs(change)} ${change > 0 ? "more" : "fewer"} than last week`}
             </p>
-            <p className="pa-stat-note">{data.doneLastWeek} last week</p>
           </div>
-          <BarChart mini points={data.doneThisWeek} highlight={data.todayIndex} title="Tasks done each day this week" unit="done" />
         </div>
       </section>
 
       <div className="pa-row pa-row-top">
         <section>
-          <SectionHead title="Quick overview" aside={<span className="pw-meta">Last 8 weeks</span>} />
+          <SectionHead index={1} kicker="Last 8 weeks" title="Overview" />
           <div className="pa-tiles">
             <Tile tone="mint" href="/personal/follow-ups" value={total(data.tasksByWeek)} label="Tasks done">
               <LineChart variant="area" points={data.tasksByWeek} title="Tasks done per week" unit="done" />
@@ -82,21 +84,20 @@ export default async function PersonalPage() {
           </div>
         </section>
         <section>
-          <SectionHead title="Up next" aside={<Link href="/personal/today" className="pa-more">See today</Link>} />
+          <SectionHead index={2} kicker="Focus" title="Up next" href="/personal/today" link="See today" />
           <UpNext brief={brief} />
         </section>
       </div>
 
       <div className="pa-row pa-row-bottom">
         <section>
-          <SectionHead title="Follow-ups due" aside={<Link href="/personal/follow-ups" className="pa-more">View all</Link>} />
-          <FollowUps items={brief.follow_ups_due.slice(0, 3)} />
+          <SectionHead index={3} kicker="People" title="Follow-ups due" href="/personal/follow-ups" link="View all" />
+          <FollowUps items={brief.follow_ups_due.slice(0, 4)} />
         </section>
         <section>
-          <SectionHead title="Last 30 days" aside={<Link href="/personal/review" className="pa-more">Weekly review</Link>} />
-          <div className="pa-activity">
-            <p className="pa-activity-value">{total(data.activity)}</p>
-            <p className="pw-meta">things done, captured, edited or watched</p>
+          <SectionHead index={4} kicker="Last 30 days" title="Activity" href="/personal/review" link="Weekly review" />
+          <div className="pa-card pa-activity">
+            <p><span className="pa-figure">{total(data.activity)}</span> things done, captured, edited or watched</p>
             <LineChart variant="activity" points={data.activity} title="Activity per day, last 30 days" unit="in total" />
           </div>
         </section>
@@ -105,15 +106,21 @@ export default async function PersonalPage() {
   );
 }
 
-function SectionHead({ title, aside }: { title: string; aside: ReactNode }) {
-  return <div className="pa-section-head"><h2>{title}</h2>{aside}</div>;
+function SectionHead({ index, kicker, title, href, link }: { index: number; kicker: string; title: string; href?: string; link?: string }) {
+  return (
+    <div className="pa-section-head">
+      <div><p className="pw-kicker">0{index} / {kicker}</p><h2>{title}</h2></div>
+      {href && <Link href={href} className="pa-more">{link} <span aria-hidden="true">↗</span></Link>}
+    </div>
+  );
 }
 
-function Stat({ href, label, value, note }: { href: string; label: string; value: number; note: string }) {
+function Stat({ index, href, label, value, note }: { index: number; href: string; label: string; value: number; note: string }) {
   return (
     <Link href={href} className="pa-stat">
-      <p className="pa-stat-label">{label}</p>
+      <p className="pw-kicker">/0{index}</p>
       <p className="pa-stat-value">{value}</p>
+      <p className="pa-stat-label">{label}</p>
       <p className="pa-stat-note">{note}</p>
     </Link>
   );
@@ -123,7 +130,7 @@ function Tile({ tone, href, value, label, children }: { tone: string; href: stri
   return (
     <div className="pa-tile" data-tone={tone}>
       <div className="pa-tile-head">
-        <div><p className="pa-tile-value">{value}</p><h3>{label}</h3></div>
+        <div><p className="pa-figure">{value}</p><h3>{label}</h3></div>
         <Link href={href} className="pa-arrow" aria-label={`Open ${label.split(" ")[0].toLowerCase()}`}><FiArrowUpRight size={17} aria-hidden="true" /></Link>
       </div>
       {children}
@@ -158,47 +165,48 @@ function pickNext(brief: Dashboard["brief"]) {
 
 function UpNext({ brief }: { brief: Dashboard["brief"] }) {
   const next = pickNext(brief);
-  return (
-    <div className="pa-next">
-      <div className="pa-next-card">
-        <Flower veins className="pa-next-flower" />
-        <Flower veins className="pa-next-flower pa-next-flower-small" />
-        {next ? (
-          <>
-            <div className="pa-next-top">
-              <span className="pa-next-kind">{next.kind}</span>
-              {next.taskId && (
-                <WorkspaceForm action="setTaskStatus" quiet>
-                  <input type="hidden" name="id" value={next.taskId} />
-                  <input type="hidden" name="status" value="done" />
-                  <button type="submit" className="pa-next-done"><FiCheck size={15} aria-hidden="true" /> Done</button>
-                </WorkspaceForm>
-              )}
-            </div>
-            <Link href={next.href} className="pa-next-title">{next.title}</Link>
-            <dl>
-              {[next.left, next.right].map(([term, detail]) => <div key={term}><dt>{term}</dt><dd>{detail}</dd></div>)}
-            </dl>
-          </>
-        ) : (
-          <>
-            <span className="pa-next-kind">All clear</span>
-            <p className="pa-next-title">Nothing lined up. Plan something good.</p>
-            <Link href="/personal/follow-ups" className="pa-next-done">Add a task</Link>
-          </>
-        )}
+  if (!next) {
+    return (
+      <div className="pa-card pa-next">
+        <p className="pw-kicker">All clear</p>
+        <p className="pa-next-title">Nothing lined up. Plan something good.</p>
+        <Link href="/personal/follow-ups" className="pw-btn pw-btn-primary">Add a task</Link>
       </div>
+    );
+  }
+  return (
+    <div className="pa-card pa-next">
+      <p className="pw-kicker">{next.kind}</p>
+      <Link href={next.href} className="pa-next-title">{next.title}</Link>
+      <dl>
+        {[next.left, next.right].map(([term, detail]) => <div key={term}><dt>{term}</dt><dd>{detail}</dd></div>)}
+      </dl>
+      {next.taskId ? (
+        <WorkspaceForm action="setTaskStatus" quiet>
+          <input type="hidden" name="id" value={next.taskId} />
+          <input type="hidden" name="status" value="done" />
+          <button type="submit" className="pw-btn pw-btn-primary w-full"><FiCheck size={15} aria-hidden="true" /> Mark done</button>
+        </WorkspaceForm>
+      ) : (
+        <Link href={next.href} className="pw-btn pw-btn-primary">Open movie <FiArrowUpRight size={15} aria-hidden="true" /></Link>
+      )}
     </div>
   );
 }
 
 function FollowUps({ items }: { items: Dashboard["brief"]["follow_ups_due"] }) {
-  if (!items.length) return <div className="pw-empty">Nobody is waiting on a reply.</div>;
+  if (!items.length) {
+    return (
+      <div className="pa-card pa-people-empty">
+        <p>Nobody is waiting on a reply.</p>
+        <Link href="/personal/follow-ups" className="pw-btn pw-btn-sm">Add a follow-up</Link>
+      </div>
+    );
+  }
   return (
-    <ul className="pa-people">
+    <ul className="pa-card pa-people">
       {items.map((item) => (
         <li key={item.id} className="pa-person">
-          <div className="pa-person-face">
             <span className="pa-avatar" aria-hidden="true">
               {item.contact_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
             </span>
@@ -208,7 +216,6 @@ function FollowUps({ items }: { items: Dashboard["brief"]["follow_ups_due"] }) {
                 {item.is_overdue && item.next_follow_up_date ? `Due ${formatDay(item.next_follow_up_date)}` : item.waiting_on === "me" ? "Waiting on me" : "Waiting on them"} · {item.topic}
               </small>
             </Link>
-          </div>
           <div className="pa-person-actions">
             <WorkspaceForm action="snoozeFollowUp" quiet>
               <input type="hidden" name="id" value={item.id} />

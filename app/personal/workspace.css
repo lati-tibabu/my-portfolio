@@ -5,8 +5,6 @@
    ============================================================================ */
 
 .personal-space {
-  --font-heading: var(--font-body);
-
   --cd-primary: #2f6b64;
   --cd-on-primary: #ffffff;
   --cd-primary-container: #3f7a73;
@@ -16,8 +14,8 @@
   --cd-error-container: #fdebe6;
   --cd-on-error-container: #ad3a2b;
 
-  --cd-surface: #ffffff;
-  --cd-surface-lowest: #fbfcfc;
+  --cd-surface: #fbfcfb;
+  --cd-surface-lowest: #ffffff;
   --cd-surface-low: #ffffff;
   --cd-surface-container: #f6f9f8;
   --cd-surface-high: #edf3f1;
@@ -26,24 +24,20 @@
   --cd-on-surface: #2a2f31;
   --cd-on-surface-variant: #636b6e;
   --cd-outline: #8b9596;
-  --cd-outline-variant: #e6ebea;
+  --cd-outline-variant: #e3e9e7;
   --cd-alert-surface: #fff8f3;
   --cd-ok-surface: #e4f4ed;
 
-  --pa-sidebar: linear-gradient(170deg, #fffaf4, #fffcfa 45%, #fdf2f1);
+  --pa-sidebar: #fffaf6;
   --pa-hover: #3f7a7314;
   --pa-chip: #e0efec;
-  --pa-card: #3f7a73;
+  --pa-panel: #2d5f59;
   --pa-mint: #e1fdf9;
   --pa-lime: #f5fed0;
   --pa-peach: #ffece2;
-  --pa-flower-peach: #fdf0e8;
-  --pa-flower-teal: #e6f1ef;
   --pa-teal-mark: #5f9790;
   --pa-ink-mark: #1d2224;
   --pa-orange-mark: #c77f4c;
-  --pa-bar-idle: #cfd8e6;
-  --pa-arrow: #4c8a1d;
   --pa-tooltip: #22302e;
 
   /* The site's own tokens, so shared components match inside the app. */
@@ -70,9 +64,6 @@
   background: var(--cd-surface);
   color: var(--cd-on-surface);
 }
-/* The app window has its own surface; around it is the page. */
-.personal-space.pa-shell { background: none; }
-
 :root[data-theme="dark"] .personal-space {
   --cd-primary: #93cbc3;
   --cd-on-primary: #0d211e;
@@ -97,20 +88,16 @@
   --cd-alert-surface: #271f1a;
   --cd-ok-surface: #17302a;
 
-  --pa-sidebar: linear-gradient(170deg, #1c1c1a, #191d1d 45%, #201a1b);
+  --pa-sidebar: #1b1b1a;
   --pa-hover: #93cbc31a;
   --pa-chip: #213735;
-  --pa-card: #316660;
+  --pa-panel: #254f4a;
   --pa-mint: #17322f;
   --pa-lime: #282e16;
   --pa-peach: #35251c;
-  --pa-flower-peach: #221d19;
-  --pa-flower-teal: #1a2726;
   --pa-teal-mark: #66a39b;
   --pa-ink-mark: #e4efb9;
   --pa-orange-mark: #d0905f;
-  --pa-bar-idle: #394549;
-  --pa-arrow: #b6e08c;
   --pa-tooltip: #35413f;
 }
 
@@ -120,8 +107,7 @@
 
 .pw-shell {
   margin: 0 auto;
-  max-width: 1240px;
-  padding: 16px 40px 72px;
+  padding: 32px 40px 72px;
 }
 
 @media (max-width: 640px) {
@@ -135,30 +121,41 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 20px;
+  margin-bottom: 32px;
 }
 
+/* The small mono label above a title. */
+.pw-kicker {
+  font: 400 0.69rem/1.5 var(--font-mono), monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cd-on-surface-variant);
+}
+.pw-kicker + .pw-title { margin-top: 10px; }
+
 .pw-title {
-  font-size: clamp(1.7rem, 3vw, 2.15rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  text-wrap: balance;
   color: var(--cd-on-surface);
 }
 
 .pw-subtitle {
-  margin-top: 6px;
-  font-size: 0.95rem;
-  line-height: 1.55;
+  margin-top: 12px;
+  max-width: 62ch;
+  font-size: 0.94rem;
+  line-height: 1.7;
   color: var(--cd-on-surface-variant);
 }
 
 .pw-card {
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-low);
-  padding: 20px 22px;
+  padding: 24px;
   transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
 
@@ -182,10 +179,11 @@ a.pw-card:hover {
 }
 
 .pw-section-title {
-  font-size: 1.12rem;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
   color: var(--cd-on-surface);
 }
 
@@ -201,15 +199,16 @@ a.pw-card:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px;
-  border-radius: 9999px;
+  padding: 4px 8px;
+  border-radius: 4px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-container);
   color: var(--cd-on-surface-variant);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.72rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.66rem;
   font-weight: 500;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -244,7 +243,7 @@ a.pw-badge:hover {
 .pw-textarea {
   width: 100%;
   min-height: 40px;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-lowest);
   color: var(--cd-on-surface);
@@ -288,9 +287,9 @@ a.pw-badge:hover {
   justify-content: center;
   gap: 6px;
   min-height: 38px;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid var(--cd-outline-variant);
-  background: var(--cd-surface-container);
+  background: var(--cd-surface-low);
   color: var(--cd-on-surface);
   padding: 7px 14px;
   font-size: 0.84rem;
@@ -325,9 +324,9 @@ a.pw-badge:hover {
 
 .pw-btn-sm {
   min-height: 32px;
-  padding: 4px 10px;
+  padding: 4px 13px;
   font-size: 0.78rem;
-  border-radius: 8px;
+  border-radius: 999px;
 }
 
 .pw-fields {
@@ -390,11 +389,8 @@ a.pw-badge:hover {
 }
 
 .pw-stat-value {
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.5px;
-  color: var(--cd-primary);
+  font: 300 2.25rem/1.15 var(--font-mono), monospace;
+  letter-spacing: -0.06em;
 }
 
 .pw-list {
@@ -456,7 +452,7 @@ a.pw-badge:hover {
 }
 
 .personal-space .font-heading {
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: -0.025em;
 }
 
@@ -653,7 +649,7 @@ a.pw-badge:hover {
 
 /* A closed "+ New …" card reads as one big button. */
 .pw-card.pw-details:not([open]) { padding: 0; }
-.pw-card.pw-details:not([open]) > summary { padding: 16px 22px; border-radius: 18px; font-weight: 600; }
+.pw-card.pw-details:not([open]) > summary { padding: 16px 24px; border-radius: 20px; font-weight: 600; }
 .pw-card.pw-details:not([open]):hover { border-color: var(--cd-primary-container); }
 
 .pw-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
@@ -663,4 +659,4 @@ a.pw-badge:hover {
 @media (max-width: 640px) { .pw-row > .flex-1 { flex-basis: 100%; } }
 
 /* Lines up with the header of shared pages. */
-.shared-playlist .pw-shell { max-width: 1120px; padding-top: 40px; }
+.shared-playlist .pw-shell { max-width: 1120px; padding-top: 48px; }

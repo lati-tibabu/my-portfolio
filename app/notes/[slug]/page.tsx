@@ -64,7 +64,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
               <span>Updated {formatDate(note.updatedAt)}</span>
               <span>{readingMinutes(note.content)} min read</span>
             </div>
-            <h1 className="portfolio-title mt-4 font-heading text-[30px] leading-[1.15] text-[var(--color-on-surface)] sm:text-[40px]">
+            <h1 className="portfolio-title mt-4 font-heading text-[36px] leading-[1.05] tracking-[-0.045em] text-[var(--color-on-surface)] sm:text-[52px]">
               {note.title}
             </h1>
             {note.tags.length > 0 ? (

@@ -34,6 +34,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
     <div className="pw-shell">
       <div className="pw-head">
         <div>
+          <p className="pw-kicker">Library</p>
           <h1 className="pw-title">Notes</h1>
           <p className="pw-subtitle">
             {total} {total === 1 ? "note" : "notes"}
