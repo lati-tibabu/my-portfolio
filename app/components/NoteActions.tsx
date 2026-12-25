@@ -138,9 +138,6 @@ export default function NoteActions({ id, slug, title, content, shareToken, shar
         <span className="mx-1 h-6 w-px bg-[var(--color-surface-border)]" aria-hidden />
         {token ? (
           <>
-            <span className="rounded-full bg-[var(--color-success-teal)]/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-success-teal)]">
-              Public
-            </span>
             <IconButton
               label={copied === "link" ? "Copied!" : "Copy public link"}
               onClick={async () => {

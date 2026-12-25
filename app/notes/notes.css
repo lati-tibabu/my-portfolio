@@ -80,6 +80,21 @@
 .notes-reader-title { margin-top: 12px; font-size: clamp(2.25rem, 5vw, 3.75rem); overflow-wrap: anywhere; }
 .notes-reader .note-print-content { padding-top: 20px; border-top: 1px solid var(--cd-outline-variant); }
 
+.notes-public-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--cd-primary);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+.notes-public-link:hover { text-decoration: underline; }
+.notes-public-link:focus-visible { outline: 2px solid var(--cd-primary); outline-offset: 3px; }
+.notes-public-link svg { width: .875rem; height: .875rem; }
+
 @media print {
   .notes-reader { width: 100%; padding: 0; }
   .notes-reader .note-print-content { border: 0; }
