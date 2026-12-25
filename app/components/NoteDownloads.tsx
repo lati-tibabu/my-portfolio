@@ -5,15 +5,17 @@ import { FiDownload, FiFileText } from "react-icons/fi";
 import { printNote } from "../lib/notePrint";
 import { IconButton } from "./IconAction";
 import { detectNoteFormat } from "../lib/notesShared";
+import type { NotePdfOptions } from "../lib/noteSharing";
 
 type NoteDownloadsProps = {
   title: string;
   slug: string;
   content: string;
   pdfOnly?: boolean;
+  pdfOptions?: NotePdfOptions;
 };
 
-export default function NoteDownloads({ title, slug, content, pdfOnly = false }: NoteDownloadsProps) {
+export default function NoteDownloads({ title, slug, content, pdfOnly = false, pdfOptions }: NoteDownloadsProps) {
   const [pdfState, setPdfState] = useState<"idle" | "busy" | "error">("idle");
 
   const isHtml = detectNoteFormat(content) === "html";
@@ -39,7 +41,7 @@ export default function NoteDownloads({ title, slug, content, pdfOnly = false }:
     try {
       const page = button.closest<HTMLElement>(".note-print-page");
       if (!page) throw new Error("Note unavailable");
-      await printNote(page, slug, isHtml);
+      await printNote(page, slug, isHtml, pdfOptions);
       setPdfState("idle");
     } catch {
       setPdfState("error");

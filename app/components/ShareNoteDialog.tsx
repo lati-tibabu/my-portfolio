@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { NOTES_URL, shareNameProblem } from "../lib/noteLinks";
-import type { NoteReaderOptions } from "../lib/notesShared";
+import { noteSharingPresets, parseNotePdfOptions, pdfMargins, pdfOrientations, pdfPaperSizes, type NoteReaderOptions } from "../lib/noteSharing";
 import "./ShareNoteDialog.css";
 
 export type ShareOptions = {
@@ -48,7 +48,11 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
   const [reader, setReader] = useState(options.reader);
   const problem = custom ? shareNameProblem(name) : null;
   const linkChanges = !isShared || (custom ? name : null) !== options.shareName;
-  const standalone = fullPage && !reader.useReaderLayout;
+  const standalone = isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
+  const presets = noteSharingPresets.filter((preset) => isHtml || !preset.htmlOnly);
+  const selectedPreset = (fullPage || !choice)
+    ? presets.find((preset) => JSON.stringify(preset.reader) === JSON.stringify(reader))
+    : undefined;
   const updateReader = <K extends keyof NoteReaderOptions>(key: K, value: NoteReaderOptions[K]) =>
     setReader((current) => ({ ...current, [key]: value }));
 
@@ -90,6 +94,21 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
           {isShared ? "Share settings" : "Share this note"}
         </h2>
         <p className="mt-2 text-sm text-[var(--color-on-surface-variant)]">Anyone with the link can read it.</p>
+
+        <label className="mt-5 block text-sm font-semibold">
+          Sharing preset
+          <select className={`${select} font-normal`} disabled={busy} value={selectedPreset?.id ?? ""}
+            onChange={(event) => {
+              const preset = presets.find((item) => item.id === event.target.value);
+              if (!preset) return;
+              setChoice(false);
+              setReader(preset.reader);
+            }}>
+            <option disabled value="">Custom settings</option>
+            {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+          </select>
+        </label>
+        {selectedPreset && <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">{selectedPreset.description}</p>}
 
         <fieldset disabled={busy} className="mt-5 rounded-xl border border-[var(--color-surface-border)] p-4">
           <legend className="sr-only">Link type</legend>
@@ -158,11 +177,15 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
         {(fullPage || !choice) && (
           <fieldset disabled={busy} className="mt-4 space-y-3 rounded-xl border border-[var(--color-surface-border)] p-4">
             <legend className="px-1 text-sm font-semibold">Headerless reader</legend>
-            {fullPage && (
+            {isHtml && (
               <label className="block text-sm">
                 Shared HTML view
-                <select className={select} value={reader.useReaderLayout ? "reader" : "standalone"}
-                  onChange={(event) => updateReader("useReaderLayout", event.target.value === "reader")}>
+                <select className={select} value={reader.htmlView}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateReader("htmlView", value === "standalone" || value === "reader" ? value : "default");
+                  }}>
+                  <option value="default">Follow the note’s layout</option>
                   <option value="standalone">Full-page HTML</option>
                   <option value="reader">Reader with optional theme and section controls</option>
                 </select>
@@ -205,6 +228,35 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
               <p className="text-xs text-[var(--color-on-surface-variant)]">The desktop layout scales down as a whole on narrow screens.</p>
             )}
           </fieldset>
+        )}
+
+        {((!fullPage && choice) || reader.pdfPlacement !== "hidden") && (
+          <details className="mt-4 rounded-xl border border-[var(--color-surface-border)] p-4">
+            <summary className="cursor-pointer text-sm font-semibold">PDF export settings</summary>
+            <fieldset disabled={busy} className="mt-3 space-y-3">
+              <legend className="sr-only">Page setup</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([
+                  ["margins", "Page margins", pdfMargins],
+                  ["paperSize", "Paper size", pdfPaperSizes],
+                  ["orientation", "Orientation", pdfOrientations],
+                ] as const).map(([key, label, values]) => (
+                  <label key={key} className="block text-sm">
+                    {label}
+                    <select className={select} value={reader.pdf[key]}
+                      onChange={(event) => updateReader("pdf", parseNotePdfOptions({ ...reader.pdf, [key]: event.target.value }))}>
+                      {Object.entries(values).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <ReaderToggle label="Add page numbers" checked={reader.pdf.pageNumbers}
+                onChange={(pageNumbers) => updateReader("pdf", { ...reader.pdf, pageNumbers })} />
+              {reader.pdf.margins === "none" && reader.pdf.pageNumbers && (
+                <p className="text-xs text-[var(--color-on-surface-variant)]">A small bottom margin is reserved for page numbers.</p>
+              )}
+            </fieldset>
+          </details>
         )}
 
         {error ? <p role="alert" className="mt-4 text-xs text-[var(--color-error)]">{error}</p> : null}

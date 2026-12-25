@@ -49,16 +49,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SharedNotePage({ params }: PageProps) {
   const { token } = await params;
   const note = await loadShared(token);
+  const isHtml = detectNoteFormat(note.content) === "html";
   const fullPage = isFullPageNote(note);
   const reader = note.shareReaderOptions;
-  const desktopLayout = detectNoteFormat(note.content) === "html" && reader.htmlMobileLayout === "original";
+  const headerless = fullPage || !note.shareShowHeader;
+  const standalone = isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
+  const desktopLayout = isHtml && reader.htmlMobileLayout === "original";
   const pdfButton = reader.pdfPlacement !== "hidden" && (
     <div className="shared-note-pdf print:hidden">
-      <NoteDownloads title={note.title} slug={note.slug} content={note.content} pdfOnly />
+      <NoteDownloads title={note.title} slug={note.slug} content={note.content} pdfOptions={reader.pdf} pdfOnly />
     </div>
   );
 
-  if (fullPage && !reader.useReaderLayout) {
+  if (headerless && standalone) {
     return (
       <div data-full-page-note data-note-only className="note-print-page fixed inset-0 flex flex-col bg-[var(--color-background)]">
         {reader.pdfPlacement === "top" && pdfButton}
@@ -71,7 +74,7 @@ export default async function SharedNotePage({ params }: PageProps) {
     );
   }
 
-  if (fullPage || !note.shareShowHeader) {
+  if (headerless) {
     return (
       <div data-note-only className="note-print-page relative min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
         {reader.showThemeToggle && <ThemeFold />}
@@ -120,6 +123,7 @@ export default async function SharedNotePage({ params }: PageProps) {
                 title={note.title}
                 slug={note.slug}
                 content={note.content}
+                pdfOptions={reader.pdf}
               />
             </div>
             {note.showCoverOnNote && note.coverImageUrl && (

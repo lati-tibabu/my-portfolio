@@ -1,25 +1,4 @@
-export type NoteReaderOptions = {
-  showThemeToggle: boolean;
-  allowSelection: boolean;
-  pdfPlacement: "hidden" | "top" | "bottom";
-  htmlMobileLayout: "responsive" | "original";
-  showOutline: boolean;
-  useReaderLayout: boolean;
-};
-
-function noteReaderOptions(input: unknown, fullPage: boolean): NoteReaderOptions {
-  const options = input && typeof input === "object" ? input as Partial<NoteReaderOptions> : {};
-  return {
-    showThemeToggle: options.showThemeToggle !== false,
-    allowSelection: options.allowSelection !== false,
-    pdfPlacement: options.pdfPlacement === "top" || options.pdfPlacement === "bottom" ? options.pdfPlacement : "hidden",
-    htmlMobileLayout: options.htmlMobileLayout === "original" || options.htmlMobileLayout === "responsive"
-      ? options.htmlMobileLayout
-      : fullPage ? "original" : "responsive",
-    showOutline: options.showOutline !== false,
-    useReaderLayout: options.useReaderLayout === true,
-  };
-}
+import { parseNoteReaderOptions, type NoteReaderOptions } from "./noteSharing";
 
 export type Note = {
   id: string;
@@ -88,7 +67,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
   shareToken: row.share_token ?? null,
   shareName: row.share_name ?? null,
   shareShowHeader: row.share_show_header ?? true,
-  shareReaderOptions: noteReaderOptions(row.share_reader_options, row.html_full_page === true),
+  shareReaderOptions: parseNoteReaderOptions(row.share_reader_options, row.html_full_page === true),
   showCoverOnNote: row.show_cover_on_note ?? true,
   htmlFullPage: row.html_full_page ?? false,
   coverImageUrl: parseNoteCoverImageUrl(row.cover_image_url ?? ""),

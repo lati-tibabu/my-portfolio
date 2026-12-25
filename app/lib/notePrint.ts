@@ -1,14 +1,8 @@
+import { parseNotePdfOptions, type NotePdfOptions } from "./noteSharing";
+
 // Print a document in its own browsing context so the browser can paginate
 // individual lines. Printing the outer page would slice the note iframe.
 const printStyles = `
-@page {
-  margin: 16mm 15mm 18mm;
-  @bottom-right {
-    content: counter(page) "  /  " counter(pages);
-    font: 9pt system-ui, sans-serif;
-    color: #737373;
-  }
-}
 @media print {
   :root {
     print-color-adjust: exact;
@@ -70,6 +64,30 @@ const printStyles = `
   * { animation: none !important; transition: none !important; }
 }`;
 
+function pageStyles(input?: NotePdfOptions) {
+  const { margins, paperSize, orientation, pageNumbers } = parseNotePdfOptions(input);
+  const margin = {
+    document: "",
+    standard: "16mm 15mm 18mm",
+    narrow: "10mm",
+    wide: "24mm",
+    none: pageNumbers ? "0 0 8mm" : "0",
+  }[margins];
+  const size = [paperSize, orientation].filter((value) => value !== "auto").join(" ");
+
+  return `
+@page {
+  ${margin && `margin: ${margin};`}
+  ${size && `size: ${size};`}
+  ${pageNumbers ? `@bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 9pt system-ui, sans-serif;
+    color: #737373;
+    ${margins === "none" ? "padding-right: 3mm;" : ""}
+  }` : ""}
+}`;
+}
+
 function snapshotHtml(frame: HTMLIFrameElement): Promise<string> {
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -102,7 +120,7 @@ function snapshotMarkdown(page: HTMLElement) {
   return root.outerHTML;
 }
 
-export async function printNote(page: HTMLElement, slug: string, isHtml: boolean) {
+export async function printNote(page: HTMLElement, slug: string, isHtml: boolean, options?: NotePdfOptions) {
   const preview = page.querySelector<HTMLIFrameElement>("iframe[data-note-ready]");
   if (isHtml && !preview) throw new Error("Note is still loading");
   if (page.querySelector('[data-mermaid-state="pending"]')) throw new Error("Diagram is still loading");
@@ -150,7 +168,7 @@ export async function printNote(page: HTMLElement, slug: string, isHtml: boolean
       }
     }
     const style = doc.createElement("style");
-    style.textContent = printStyles;
+    style.textContent = pageStyles(options) + printStyles;
     doc.head.append(style);
     doc.title = slug;
     for (const link of doc.querySelectorAll("a[href]")) {
