@@ -5,7 +5,6 @@ import { FiArrowLeft, FiPlus, FiTrash2 } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../lib/personalAuth";
 import { playlistShareUrl } from "../../../lib/personal/playlistsModel";
 import { getPlaylistByIdOrSlug } from "../../../lib/personal/playlistsStore";
-import WorkspaceNav from "../../components/WorkspaceNav";
 import PlaylistForm from "../components/PlaylistForm";
 import PlaylistPlayer from "../components/PlaylistPlayer";
 import PlaylistShareControl from "../components/PlaylistShareControl";
@@ -33,8 +32,6 @@ export default async function PersonalPlaylistDetailPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <Link href="/personal/playlists" className="pw-meta mb-4 inline-flex items-center gap-1.5 hover:underline">
         <FiArrowLeft size={14} aria-hidden="true" /> All playlists
       </Link>

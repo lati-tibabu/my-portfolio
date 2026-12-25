@@ -5,7 +5,6 @@ import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { readingKinds, readingStatuses } from "../../lib/personal/model";
 import { listProjects, listReadingItems } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Books & Learning",
@@ -40,8 +39,6 @@ export default async function PersonalBooksPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Books & Learning</h1>

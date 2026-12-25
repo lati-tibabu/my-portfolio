@@ -1,53 +1,58 @@
 /* ============================================================================
-   latitibabu Cinema Dossier — strictly scoped to /personal space.
-   Public website styles and app/globals.css remain completely untouched.
+   The personal app, scoped to .personal-space: colours and the shared page
+   parts (pw-*). The window around them (sidebar, top bar, dashboard) is in
+   shell.css. Light and dark follow the site theme.
    ============================================================================ */
 
 .personal-space {
-  /* Headings without their own font keep the personal body font, not the site serif. */
-  --font-heading: var(--font-cinema-body);
+  --font-heading: var(--font-body);
 
-  /* Cinema Dossier dark tokens */
-  --cd-primary: #ffb3b3;
-  --cd-on-primary: #650817;
-  --cd-primary-container: #e56b70;
-  --cd-on-primary-container: #5c0112;
-  --cd-secondary: #d1c2d1;
-  --cd-on-secondary: #372d39;
-  --cd-secondary-container: #4e434f;
-  --cd-on-secondary-container: #bfb1bf;
-  --cd-tertiary: #5edd9a;
-  --cd-on-tertiary: #003920;
-  --cd-tertiary-container: #11a668;
-  --cd-error: #ffb4ab;
-  --cd-error-container: #93000a;
-  --cd-on-error-container: #ffdad6;
+  --cd-primary: #2f6b64;
+  --cd-on-primary: #ffffff;
+  --cd-primary-container: #3f7a73;
+  --cd-on-primary-container: #ffffff;
+  --cd-tertiary: #1f7455;
+  --cd-error: #f1c0b5;
+  --cd-error-container: #fdebe6;
+  --cd-on-error-container: #ad3a2b;
 
-  --cd-bg: #171218;
-  --cd-surface: #171218;
-  --cd-surface-bright: #3d373e;
-  --cd-surface-lowest: #110d12;
-  --cd-surface-low: #1f1a20;
-  --cd-surface-container: #231e24;
-  --cd-surface-high: #2e282f;
-  --cd-surface-highest: #39333a;
+  --cd-surface: #ffffff;
+  --cd-surface-lowest: #fbfcfc;
+  --cd-surface-low: #ffffff;
+  --cd-surface-container: #f6f9f8;
+  --cd-surface-high: #edf3f1;
+  --cd-surface-highest: #e1eae7;
 
-  --cd-on-surface: #eadfe8;
-  --cd-on-surface-variant: #ddc0bf;
-  --cd-outline: #a58b8a;
-  --cd-outline-variant: #564241;
-  --cd-alert-surface: #271b22;
-  --cd-ok-surface: #003920;
-  --cd-skel-base: #231e24;
-  --cd-skel-sheen: #39333a;
+  --cd-on-surface: #2a2f31;
+  --cd-on-surface-variant: #636b6e;
+  --cd-outline: #8b9596;
+  --cd-outline-variant: #e6ebea;
+  --cd-alert-surface: #fff8f3;
+  --cd-ok-surface: #e4f4ed;
 
-  /* Map legacy CSS custom properties inside /personal so any inherited rules stay harmonious */
-  --color-background: var(--cd-bg);
+  --pa-sidebar: linear-gradient(170deg, #fffaf4, #fffcfa 45%, #fdf2f1);
+  --pa-hover: #3f7a7314;
+  --pa-chip: #e0efec;
+  --pa-card: #3f7a73;
+  --pa-mint: #e1fdf9;
+  --pa-lime: #f5fed0;
+  --pa-peach: #ffece2;
+  --pa-flower-peach: #fdf0e8;
+  --pa-flower-teal: #e6f1ef;
+  --pa-teal-mark: #5f9790;
+  --pa-ink-mark: #1d2224;
+  --pa-orange-mark: #c77f4c;
+  --pa-bar-idle: #cfd8e6;
+  --pa-arrow: #4c8a1d;
+  --pa-tooltip: #22302e;
+
+  /* The site's own tokens, so shared components match inside the app. */
+  --color-background: var(--cd-surface);
   --color-on-background: var(--cd-on-surface);
   --color-surface: var(--cd-surface);
   --color-surface-container-lowest: var(--cd-surface-lowest);
-  --color-surface-container-low: var(--cd-surface-low);
-  --color-surface-container: var(--cd-surface-container);
+  --color-surface-container-low: var(--cd-surface-container);
+  --color-surface-container: var(--cd-surface-high);
   --color-surface-container-high: var(--cd-surface-high);
   --color-surface-container-highest: var(--cd-surface-highest);
   --color-on-surface: var(--cd-on-surface);
@@ -58,551 +63,71 @@
   --color-primary: var(--cd-primary-container);
   --color-on-primary: var(--cd-on-primary-container);
   --color-electric-blue: var(--cd-primary-container);
-  --color-error: var(--cd-error);
+  --color-success-teal: var(--cd-tertiary);
+  --color-error: var(--cd-on-error-container);
   --color-error-container: var(--cd-error-container);
 
-  position: relative;
-  z-index: 3;
-  min-height: calc(100dvh - 5rem);
-  background: var(--cd-bg);
+  background: var(--cd-surface);
   color: var(--cd-on-surface);
-  font-family: var(--font-cinema-body), "Inter", system-ui, sans-serif;
-  color-scheme: dark;
 }
+/* The app window has its own surface; around it is the page. */
+.personal-space.pa-shell { background: none; }
 
-/* Align Movies sub-space tokens with Cinema Dossier palette */
-.personal-space .movie-space {
-  --movie-ink: #eadfe8;
-  --movie-muted: #ddc0bf;
-  --movie-line: #564241;
-  --movie-panel: #1f1a20;
-  --movie-surface: #231e24;
-  --movie-input: #110d12;
-  --movie-accent: #e56b70;
-  --movie-dark: #5c0112;
-  background: #171218;
-  color: #eadfe8;
-}
+:root[data-theme="dark"] .personal-space {
+  --cd-primary: #93cbc3;
+  --cd-on-primary: #0d211e;
+  --cd-primary-container: #74b0a8;
+  --cd-on-primary-container: #0a1c19;
+  --cd-tertiary: #74d2a8;
+  --cd-error: #7a3d32;
+  --cd-error-container: #43231d;
+  --cd-on-error-container: #ffb9aa;
 
-.personal-space .movie-hero h1,
-.personal-space .movie-detail-hero h1,
-.personal-space .movie-panel h1 {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
+  --cd-surface: #151a1a;
+  --cd-surface-lowest: #111616;
+  --cd-surface-low: #1a2020;
+  --cd-surface-container: #1f2626;
+  --cd-surface-high: #283030;
+  --cd-surface-highest: #323c3b;
 
-.personal-space .movie-button-primary {
-  background: #e56b70;
-  border-color: #e56b70;
-  color: #5c0112;
-  font-weight: 600;
-}
+  --cd-on-surface: #e6ebea;
+  --cd-on-surface-variant: #a5b0ae;
+  --cd-outline: #75817f;
+  --cd-outline-variant: #2c3534;
+  --cd-alert-surface: #271f1a;
+  --cd-ok-surface: #17302a;
 
-.personal-space .movie-button-primary:hover:not(:disabled) {
-  background: #ffb3b3;
-  border-color: #ffb3b3;
-}
-
-/* Cinema Dossier light mode — strictly scoped to /personal space */
-:root[data-personal-theme="light"] .personal-space {
-  --cd-primary: #a43a41;
-  --cd-on-primary: #ffffff;
-  --cd-primary-container: #e56b70;
-  --cd-on-primary-container: #5c0112;
-  --cd-secondary: #665b67;
-  --cd-on-secondary: #ffffff;
-  --cd-secondary-container: #ebdbea;
-  --cd-on-secondary-container: #6a5f6c;
-  --cd-tertiary: #006d42;
-  --cd-on-tertiary: #ffffff;
-  --cd-tertiary-container: #11a668;
-  --cd-error: #ba1a1a;
-  --cd-error-container: #ffdad6;
-  --cd-on-error-container: #93000a;
-
-  --cd-bg: #fff7fb;
-  --cd-surface: #fff7fb;
-  --cd-surface-bright: #fff7fb;
-  --cd-surface-lowest: #ffffff;
-  --cd-surface-low: #fcf0f9;
-  --cd-surface-container: #f6ebf4;
-  --cd-surface-high: #f0e5ee;
-  --cd-surface-highest: #eadfe8;
-
-  --cd-on-surface: #1f1a20;
-  --cd-on-surface-variant: #564241;
-  --cd-outline: #8a7171;
-  --cd-outline-variant: #ddc0bf;
-  --cd-alert-surface: #fadbdb;
-  --cd-ok-surface: #d7f5e5;
-  --cd-skel-base: #f0e5ee;
-  --cd-skel-sheen: #fcf0f9;
-
-  color-scheme: light;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-space {
-  --movie-ink: #1f1a20;
-  --movie-muted: #564241;
-  --movie-line: #ddc0bf;
-  --movie-panel: #fcf0f9;
-  --movie-surface: #f6ebf4;
-  --movie-input: #ffffff;
-  --movie-accent: #a43a41;
-  --movie-dark: #ffffff;
-  background: #fff7fb;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-button-primary {
-  background: #a43a41;
-  border-color: #a43a41;
-  color: #ffffff;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-button-primary:hover:not(:disabled) {
-  background: #e56b70;
-  border-color: #e56b70;
-  color: #5c0112;
-}
-
-/* Complete Cinema Dossier light-mode overrides for Movies pages */
-:root[data-personal-theme="light"] .personal-space .movie-detail-backdrop img {
-  filter: blur(36px) brightness(1.08) saturate(0.65);
-  opacity: 0.28;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-backdrop::after {
-  background:
-    radial-gradient(ellipse at 55% 30%, #fff7fb40, #fff7fbcc 74%),
-    linear-gradient(#fff7fb66, #fff7fb);
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-hero {
-  border-color: #ddc0bf;
-  background: #fcf0f9;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-art {
-  mask-image: linear-gradient(90deg, #000 12%, #000c 42%, transparent 86%);
-}
-
-@media (max-width: 680px) {
-  :root[data-personal-theme="light"] .personal-space .movie-detail-art {
-    mask-image: linear-gradient(#000 20%, #000c 55%, transparent);
-  }
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-art img {
-  filter: brightness(0.98) saturate(0.95);
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-year {
-  color: #a43a41;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-slash {
-  color: #8a7171;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-detail-genres li {
-  border-color: #ddc0bf;
-  background: #f0e5ee;
-  color: #564241;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-meta {
-  border-top-color: #ddc0bf;
-  color: #564241;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-poster-trigger {
-  border-color: #ddc0bf;
-  background: #fff7fbe8;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-edit-trigger {
-  border-color: #ddc0bf;
-  background: #fff7fbe8;
-  color: #a43a41;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-history-icon,
-:root[data-personal-theme="light"] .personal-space .movie-field-group legend span {
-  border-color: #e56b70;
-  background: #fadbdb;
-  color: #a43a41;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-watch-ticket {
-  border-color: #ddc0bf;
-  background: radial-gradient(ellipse at 94% 0, #fadbdb, transparent 74%), #f6ebf4;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-ticket-count strong {
-  color: #a43a41;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-ticket-count span,
-:root[data-personal-theme="light"] .personal-space .movie-ticket-last span {
-  color: #564241;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-ticket-last time {
-  color: #1f1a20;
-  font-weight: 500;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-ticket-log {
-  border-top-color: #c9a7a6;
-  background: #fcf0f9;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-ticket-log::before,
-:root[data-personal-theme="light"] .personal-space .movie-ticket-log::after {
-  border-color: #ddc0bf;
-  background: #fcf0f9;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-viewing-marker {
-  background: #a43a41;
-  box-shadow: 0 0 0 3px #e56b7033;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-empty {
-  background: radial-gradient(ellipse at top, #fadbdb, #fcf0f9 72%);
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-button-watched {
-  background: #fadbdb;
-  border-color: #e56b70;
-  color: #5c0112;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-hero {
-  border-color: #ddc0bf;
-  background:
-    radial-gradient(ellipse at 84% 22%, #fadbdb 0%, transparent 57%),
-    radial-gradient(ellipse at 77% 100%, #ebdbea 0%, transparent 54%),
-    #fcf0f9;
-  color: #1f1a20;
-  box-shadow: none;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-hero::before {
-  background:
-    linear-gradient(90deg, #fcf0f9 3%, rgba(252, 240, 249, 0.85) 35%, transparent 85%);
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-hero:has(.movie-hero-art)::before {
-  background:
-    linear-gradient(90deg, #fcf0f9 0%, #fcf0f9e6 32%, #fcf0f955 78%),
-    linear-gradient(0deg, #fcf0f988, transparent 65%);
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-hero p,
-:root[data-personal-theme="light"] .personal-space .movie-hero .movie-schedule-label {
-  color: #564241;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-project-summary {
-  border-color: #ddc0bf;
-  background:
-    radial-gradient(ellipse at 93% 16%, #ebdbea, transparent 61%),
-    radial-gradient(ellipse at 100% 100%, #fadbdb, transparent 65%),
-    #fcf0f9;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-project-intro p {
-  color: #564241;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-project-next {
-  border-color: #ddc0bf;
-  background: #ffffffd9;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-queue-filters a[aria-current] {
-  border-color: #e56b70;
-  background: #fadbdb;
-  color: #5c0112;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-editor-dialog,
-:root[data-personal-theme="light"] .personal-space .movie-poster-dialog {
-  border-color: #ddc0bf;
-  background: #fcf0f9;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-editor-dialog::backdrop,
-:root[data-personal-theme="light"] .personal-space .movie-poster-dialog::backdrop {
-  background: #1f1a2066;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-editor-head {
-  background: radial-gradient(ellipse at 92% 0, #fadbdb, transparent 76%), #f6ebf4;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-poster-image {
-  background: #f0e5ee;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-trailer {
-  background: #f0e5ee;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-nav a[aria-current] {
-  color: #ffffff;
-}
-
-:root[data-personal-theme="light"] .personal-space .movie-watched-tag {
-  background: #1f1a20e6;
-  color: #fff7fb;
-}
-
-/* Header theme toggle button */
-.pw-theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 6px 13px;
-  border-radius: 9999px;
-  border: 1px solid #564241;
-  background: #1f1a20;
-  color: #eadfe8;
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
-  font-size: 0.76rem;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
-}
-
-.pw-theme-toggle:hover {
-  background: #2e282f;
-  border-color: #e56b70;
-  color: #ffb3b3;
-}
-
-.pw-theme-toggle:focus-visible {
-  outline: 2px solid #e56b70;
-  outline-offset: 2px;
-}
-
-:root[data-personal-theme="light"] .pw-theme-toggle {
-  border-color: #ddc0bf;
-  background: #fcf0f9;
-  color: #1f1a20;
-}
-
-:root[data-personal-theme="light"] .pw-theme-toggle:hover {
-  background: #f0e5ee;
-  border-color: #a43a41;
-  color: #a43a41;
+  --pa-sidebar: linear-gradient(170deg, #1c1c1a, #191d1d 45%, #201a1b);
+  --pa-hover: #93cbc31a;
+  --pa-chip: #213735;
+  --pa-card: #316660;
+  --pa-mint: #17322f;
+  --pa-lime: #282e16;
+  --pa-peach: #35251c;
+  --pa-flower-peach: #221d19;
+  --pa-flower-teal: #1a2726;
+  --pa-teal-mark: #66a39b;
+  --pa-ink-mark: #e4efb9;
+  --pa-orange-mark: #d0905f;
+  --pa-bar-idle: #394549;
+  --pa-arrow: #b6e08c;
+  --pa-tooltip: #35413f;
 }
 
 /* ============================================================================
-   Hub page (/personal)
-   ============================================================================ */
-
-.pw-hub-intro {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 3rem 2rem 2rem;
-}
-
-.pw-hub-eyebrow {
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--cd-primary);
-  margin-bottom: 0.75rem;
-}
-
-.pw-hub-title {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-size: clamp(2.5rem, 5vw, 3.5rem);
-  font-weight: 400;
-  line-height: 1.07;
-  letter-spacing: -0.5px;
-  color: var(--cd-on-surface);
-}
-
-.pw-hub-subtitle {
-  margin-top: 0.65rem;
-  font-size: 1rem;
-  line-height: 1.62;
-  color: var(--cd-on-surface-variant);
-  max-width: 52ch;
-}
-
-.pw-hub-grid-wrap {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 1rem 2rem 5rem;
-}
-
-.pw-hub-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (min-width: 900px) {
-  .pw-hub-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.pw-hub-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 22px;
-  border-radius: 16px;
-  border: 1px solid var(--cd-outline-variant);
-  background: var(--cd-surface-low);
-  color: var(--cd-on-surface);
-  text-decoration: none;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out, opacity 120ms ease-out;
-}
-
-.pw-hub-arrow {
-  position: absolute;
-  top: 32px;
-  right: 22px;
-  color: var(--cd-outline);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pw-hub-tile-loading {
-  border-color: var(--cd-primary-container);
-  background: var(--cd-surface-container);
-  opacity: 0.92;
-}
-
-.pw-hub-tile-loading .pw-hub-arrow {
-  color: var(--cd-primary);
-}
-
-a.pw-hub-tile:hover {
-  background: var(--cd-surface-container);
-  border-color: var(--cd-primary-container);
-  transform: translateY(-2px);
-}
-
-a.pw-hub-tile:focus-visible {
-  outline: 2px solid var(--cd-primary-container);
-  outline-offset: 2px;
-}
-
-.pw-hub-tile-muted {
-  background: var(--cd-surface-lowest);
-  opacity: 0.72;
-}
-
-.pw-hub-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 20px;
-  border-radius: 12px;
-  border: 1px solid var(--cd-outline-variant);
-  background: var(--cd-surface-container);
-  color: var(--cd-primary);
-}
-
-.pw-hub-tile-muted .pw-hub-icon {
-  color: var(--cd-outline);
-}
-
-.pw-hub-tile-title {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-size: 1.55rem;
-  font-weight: 400;
-  line-height: 1.15;
-  color: var(--cd-on-surface);
-}
-
-.pw-hub-tile-desc {
-  margin-top: 6px;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--cd-on-surface-variant);
-}
-
-/* ============================================================================
-   Workspace layout (/personal/today, /inbox, /projects, /follow-ups, /books, /review)
+   Page parts
    ============================================================================ */
 
 .pw-shell {
   margin: 0 auto;
-  max-width: 1040px;
-  padding: 24px 32px 72px;
+  max-width: 1240px;
+  padding: 16px 40px 72px;
 }
 
 @media (max-width: 640px) {
-  .pw-hub-intro,
-  .pw-hub-grid-wrap,
   .pw-shell {
-    padding-inline: 16px;
+    padding-inline: 18px;
   }
-}
-
-.pw-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: fit-content;
-  max-width: 100%;
-  margin-bottom: 32px;
-  padding: 4px;
-  border-radius: 9999px;
-  border: 1px solid var(--cd-outline-variant);
-  background: var(--cd-surface-low);
-}
-
-.pw-nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 9999px;
-  font-size: 0.84rem;
-  font-weight: 500;
-  color: var(--cd-on-surface-variant);
-  text-decoration: none;
-  transition: background-color 120ms ease-out, color 120ms ease-out;
-}
-
-.pw-nav-link:hover {
-  background: var(--cd-surface-high);
-  color: var(--cd-on-surface);
-}
-
-.pw-nav-link[aria-current="page"] {
-  background: var(--cd-primary-container);
-  color: var(--cd-on-primary-container);
-  font-weight: 600;
-}
-
-.pw-nav-link:focus-visible {
-  outline: 2px solid var(--cd-primary-container);
-  outline-offset: 2px;
 }
 
 .pw-head {
@@ -612,16 +137,13 @@ a.pw-hub-tile:focus-visible {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--cd-outline-variant);
 }
 
 .pw-title {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-  font-weight: 400;
-  letter-spacing: -0.5px;
-  line-height: 1.07;
+  font-size: clamp(1.7rem, 3vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
   color: var(--cd-on-surface);
 }
 
@@ -633,7 +155,7 @@ a.pw-hub-tile:focus-visible {
 }
 
 .pw-card {
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-low);
   padding: 20px 22px;
@@ -660,16 +182,15 @@ a.pw-card:hover {
 }
 
 .pw-section-title {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-size: 1.65rem;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: -0.2px;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
   color: var(--cd-on-surface);
 }
 
 .pw-meta {
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   font-weight: 500;
   letter-spacing: 0.2px;
@@ -685,7 +206,7 @@ a.pw-card:hover {
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-container);
   color: var(--cd-on-surface-variant);
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.2px;
@@ -723,12 +244,11 @@ a.pw-badge:hover {
 .pw-textarea {
   width: 100%;
   min-height: 40px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-lowest);
   color: var(--cd-on-surface);
   padding: 8px 12px;
-  font-family: var(--font-cinema-body), "Inter", sans-serif;
   font-size: 0.88rem;
   line-height: 1.45;
   transition: border-color 120ms ease-out;
@@ -768,12 +288,11 @@ a.pw-badge:hover {
   justify-content: center;
   gap: 6px;
   min-height: 38px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--cd-outline-variant);
   background: var(--cd-surface-container);
   color: var(--cd-on-surface);
   padding: 7px 14px;
-  font-family: var(--font-cinema-body), "Inter", sans-serif;
   font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
@@ -824,14 +343,14 @@ a.pw-badge:hover {
   font-weight: 500;
   color: var(--cd-on-error-container);
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--cd-error-container);
   border: 1px solid var(--cd-error);
 }
 
 .pw-status {
   margin-top: 6px;
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   color: var(--cd-tertiary);
 }
@@ -871,7 +390,6 @@ a.pw-badge:hover {
 }
 
 .pw-stat-value {
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
   font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.15;
@@ -899,7 +417,7 @@ a.pw-badge:hover {
 }
 
 .pw-row-alert {
-  border-color: var(--cd-primary-container);
+  border-color: var(--cd-error);
   background: var(--cd-alert-surface);
 }
 
@@ -938,98 +456,12 @@ a.pw-badge:hover {
 }
 
 .personal-space .font-heading {
-  font-family: var(--font-cinema-display), "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.15px;
-}
-
-.personal-space .font-mono {
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 /* ============================================================================
-   Skeleton loaders & tile click spinner
-   ============================================================================ */
-
-@keyframes pw-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-@keyframes pw-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.pw-spin {
-  animation: pw-spin 0.8s linear infinite;
-}
-
-.pw-skel {
-  display: block;
-  border-radius: 8px;
-  background: linear-gradient(
-    90deg,
-    var(--cd-skel-base) 25%,
-    var(--cd-skel-sheen) 50%,
-    var(--cd-skel-base) 75%
-  );
-  background-size: 200% 100%;
-  animation: pw-shimmer 1.4s ease-in-out infinite;
-}
-
-.pw-skel-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 32px;
-  padding: 6px;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: 9999px;
-  border: 1px solid var(--cd-outline-variant);
-  background: var(--cd-surface-low);
-}
-
-.pw-skel-pill {
-  height: 32px;
-  width: 84px;
-  border-radius: 9999px;
-}
-
-.pw-skel-title {
-  height: 44px;
-  width: 240px;
-  max-width: 70vw;
-  border-radius: 10px;
-}
-
-.pw-skel-subtitle {
-  height: 16px;
-  width: 320px;
-  max-width: 80vw;
-}
-
-.pw-skel-badge {
-  height: 26px;
-  width: 96px;
-  border-radius: 9999px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pw-skel,
-  .pw-spin {
-    animation: none;
-  }
-}
-
-/* ============================================================================
-   Playlists & YouTube Player (works in both dark & light Cinema Dossier modes)
+   Playlists & YouTube Player (also used by shared playlist links)
    ============================================================================ */
 
 .pw-playlist-grid {
@@ -1088,7 +520,7 @@ a.pw-badge:hover {
   border-radius: 9999px;
   background: var(--cd-primary-container);
   color: var(--cd-on-primary-container);
-  font-family: var(--font-cinema-mono), "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 0.7rem;
   font-weight: 600;
 }
@@ -1124,7 +556,7 @@ a.pw-badge:hover {
   overflow: hidden;
   border-radius: 12px;
   border: 1px solid var(--cd-outline-variant);
-  background: #0f0b10;
+  background: #0b1110;
 }
 
 .pw-player-frame {
@@ -1195,7 +627,7 @@ a.pw-badge:hover {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #17121866;
+  background: #14201e80;
   color: #ffffff;
   opacity: 0;
   transition: opacity 120ms ease-out;
@@ -1217,3 +649,18 @@ a.pw-badge:hover {
   min-height: 28px;
   padding: 4px 7px;
 }
+
+
+/* A closed "+ New …" card reads as one big button. */
+.pw-card.pw-details:not([open]) { padding: 0; }
+.pw-card.pw-details:not([open]) > summary { padding: 16px 22px; border-radius: 18px; font-weight: 600; }
+.pw-card.pw-details:not([open]):hover { border-color: var(--cd-primary-container); }
+
+.pw-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.pw-note-card { display: flex; flex-direction: column; height: 100%; min-height: 168px; }
+
+/* On phones the buttons go under the text instead of squeezing it. */
+@media (max-width: 640px) { .pw-row > .flex-1 { flex-basis: 100%; } }
+
+/* Lines up with the header of shared pages. */
+.shared-playlist .pw-shell { max-width: 1120px; padding-top: 40px; }

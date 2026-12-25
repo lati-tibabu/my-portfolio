@@ -15,7 +15,7 @@ export type HeaderLink = {
 };
 
 type HeaderBarProps = {
-  zone: "site" | "admin" | "personal" | "shared";
+  zone: "site" | "admin" | "shared";
   /** Names the area next to the logo, e.g. "Studio". */
   label?: { name: string; href: string };
   links?: HeaderLink[];

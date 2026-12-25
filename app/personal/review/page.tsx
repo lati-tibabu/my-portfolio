@@ -5,7 +5,6 @@ import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { addDaysToDate, personalDateSchema, personalToday, weekStartForDate } from "../../lib/personal/model";
 import { buildWeeklyReviewContext, listWeeklyReviews } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Weekly Review",
@@ -38,8 +37,6 @@ export default async function PersonalReviewPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Weekly Review</h1>

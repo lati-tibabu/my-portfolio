@@ -1866,8 +1866,8 @@ body:has([data-not-found-page]) > footer {
 html { background-color: var(--color-background); }
 
 /* The page scrollbar belongs to <html>, outside .personal-space, so match it here. */
-:root:has(.personal-space) { --color-background: #171218; --color-on-background: #eadfe8; color-scheme: dark; }
-:root[data-personal-theme="light"]:has(.personal-space) { --color-background: #fff7fb; --color-on-background: #1f1a20; color-scheme: light; }
+:root:has(.personal-space) { --color-background: #dfe4e2; --color-on-background: #2a2f31; }
+:root[data-theme="dark"]:has(.personal-space) { --color-background: #0c1010; --color-on-background: #e6ebea; }
 
 /* Firefox has no ::-webkit-scrollbar. Chrome is excluded because these
    properties would override the rules above. */

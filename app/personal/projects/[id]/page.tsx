@@ -14,7 +14,6 @@ import {
 } from "../../../lib/personal/model";
 import { getProject } from "../../../lib/personal/store";
 import WorkspaceForm from "../../components/WorkspaceForm";
-import WorkspaceNav from "../../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Project detail",
@@ -40,8 +39,6 @@ export default async function PersonalProjectDetailPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <Link href="/personal/projects" className="pw-meta mb-4 inline-flex items-center gap-1.5 hover:underline">
         <FiArrowLeft size={14} aria-hidden="true" /> All projects
       </Link>
@@ -262,7 +259,7 @@ export default async function PersonalProjectDetailPage({
             <input type="hidden" name="project_id" value={project.id} />
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">
-                <select name="kind" className="pw-select w-36" defaultValue="update">
+                <select name="kind" className="pw-select !w-36" defaultValue="update">
                   {projectUpdateKinds.map((k) => (
                     <option key={k} value={k}>
                       {k}

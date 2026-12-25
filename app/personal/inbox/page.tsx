@@ -5,7 +5,6 @@ import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { inboxDestinations, inboxStatuses } from "../../lib/personal/model";
 import { listInboxItems, listProjects } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Inbox",
@@ -44,8 +43,6 @@ export default async function PersonalInboxPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Inbox</h1>

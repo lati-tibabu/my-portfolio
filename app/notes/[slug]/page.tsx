@@ -48,9 +48,9 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
   }
 
   return (
-    <div className="note-print-page min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
+    <div className="note-print-page">
       <article>
-        <header className="portfolio-intro article-intro px-6 pb-8 pt-14 md:pt-20">
+        <header className="portfolio-intro article-intro px-6 pb-8 pt-6">
           <div className="mx-auto max-w-[820px]">
             <Link
               href="/notes"
@@ -64,7 +64,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
               <span>Updated {formatDate(note.updatedAt)}</span>
               <span>{readingMinutes(note.content)} min read</span>
             </div>
-            <h1 className="portfolio-title mt-4 font-heading text-[36px] leading-[1.1] tracking-[-0.04em] text-[var(--color-on-surface)] sm:text-[48px]">
+            <h1 className="portfolio-title mt-4 font-heading text-[30px] leading-[1.15] text-[var(--color-on-surface)] sm:text-[40px]">
               {note.title}
             </h1>
             {note.tags.length > 0 ? (

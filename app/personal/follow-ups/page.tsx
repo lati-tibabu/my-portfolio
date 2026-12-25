@@ -11,7 +11,6 @@ import {
 } from "../../lib/personal/model";
 import { listFollowUps, listProjects, listTasks } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Tasks & Follow-ups",
@@ -48,8 +47,6 @@ export default async function PersonalFollowUpsPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Tasks & Follow-ups</h1>

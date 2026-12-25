@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PersonalShell from "../personal/components/PersonalShell";
 
 export const metadata: Metadata = {
   title: "Notes — Lati Tibabu",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 export const revalidate = 0;
 
 export default function NotesLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <PersonalShell>{children}</PersonalShell>;
 }

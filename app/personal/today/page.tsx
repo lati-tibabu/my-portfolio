@@ -4,7 +4,6 @@ import { FiArrowUpRight, FiCheck, FiClock, FiFilm } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { buildTodayBrief } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Today",
@@ -20,8 +19,6 @@ export default async function PersonalTodayPage() {
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Today</h1>

@@ -11,7 +11,6 @@ import {
 } from "../../lib/personal/model";
 import { listProjects } from "../../lib/personal/store";
 import WorkspaceForm from "../components/WorkspaceForm";
-import WorkspaceNav from "../components/WorkspaceNav";
 
 export const metadata: Metadata = {
   title: "Projects",
@@ -42,8 +41,6 @@ export default async function PersonalProjectsPage({
 
   return (
     <div className="pw-shell">
-      <WorkspaceNav />
-
       <div className="pw-head">
         <div>
           <h1 className="pw-title">Projects</h1>

@@ -42,6 +42,12 @@ Three collections — **graphics**, **marketplace** (Odoo apps/themes), **blog**
 
 When extending the admin, follow the existing per-collection pattern: a `*Form` state object, an `empty*Form()` factory, an auto-slug effect gated by a `*SlugManuallyEdited` flag, an `ensureUnique*Slug` loop that appends `-N` on conflict, and a `save*` / `delete*` pair that calls `loadAll()` afterward.
 
+### Personal app (`app/personal`, `app/notes`)
+
+Private, admin-only pages with their own window instead of the site header and footer. `PersonalShell` (used by both layouts) checks access and renders the collapsible sidebar and top bar; the collapsed state is `data-personal-sidebar` on `<html>`, kept in `localStorage`. `workspace.css` holds the palette (light and dark, following the site theme) and shared `pw-*` page parts; `shell.css` holds the window, dashboard and charts (`pa-*`). Dashboard numbers come from `app/lib/personal/dashboard.ts`. Add new sections to the nav groups in `PersonalSidebar.tsx`.
+
+Do not add `loading.tsx` under `app/personal`: with that boundary, React sometimes never shows the refreshed page after a quick action (seen on Next 15.5.29).
+
 ### Content rendering
 
 Detail bodies are stored as HTML (or Markdown for blog, via `marked`) in `details_html` / `details_html`. `BlogContent` chooses HTML vs Markdown by `contentFormat` and renders through `RichHtml`. Blog post slugs, format, and draft state are stored in `blog_posts`.

@@ -7,8 +7,8 @@ export default async function EditNotePage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const note = await loadNoteBySlug(slug);
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-20 pt-12">
-      <h1 className="mb-6 font-heading text-3xl tracking-[-0.03em]">Edit note</h1>
+    <div className="pw-shell">
+      <h1 className="pw-title mb-6">Edit note</h1>
       <NoteEditor note={note} />
     </div>
   );
