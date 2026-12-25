@@ -1,0 +1,44 @@
+.share-note-switch {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 1.375rem;
+  padding: 2px;
+  border: 1px solid var(--color-on-surface-variant);
+  border-radius: 999px;
+  background: var(--color-surface-container-lowest);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.share-note-switch::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: currentColor;
+  transition: translate 150ms ease;
+}
+
+.share-note-switch:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.share-note-switch:checked::before { translate: 1rem 0; }
+.share-note-switch:checked:dir(rtl)::before { translate: -1rem 0; }
+.share-note-switch:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: 2px; }
+.share-note-switch:disabled { opacity: 0.55; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .share-note-switch, .share-note-switch::before { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .share-note-switch { appearance: auto; width: 1rem; height: 1rem; }
+  .share-note-switch::before { content: none; }
+}

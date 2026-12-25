@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NOTES_URL, shareNameProblem } from "../lib/noteLinks";
 import type { NoteReaderOptions } from "../lib/notesShared";
+import "./ShareNoteDialog.css";
 
 export type ShareOptions = {
   showHeader: boolean;
@@ -33,7 +34,7 @@ function ReaderToggle({ label, checked, onChange }: { label: string; checked: bo
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
       {label}
-      <input type="checkbox" role="switch" className="toggle toggle-sm shrink-0 checked:bg-[var(--color-electric-blue)]"
+      <input type="checkbox" role="switch" className="share-note-switch"
         checked={checked} onChange={(event) => onChange(event.target.checked)} />
     </label>
   );
@@ -147,7 +148,7 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
             type="checkbox"
             role="switch"
             aria-label="Show header"
-            className="toggle toggle-sm mt-0.5 shrink-0 checked:bg-[var(--color-electric-blue)]"
+            className="share-note-switch mt-0.5"
             checked={choice}
             disabled={busy}
             onChange={(event) => setChoice(event.target.checked)}
