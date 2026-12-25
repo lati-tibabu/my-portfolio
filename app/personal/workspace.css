@@ -5,40 +5,35 @@
    ============================================================================ */
 
 .personal-space {
-  --cd-primary: #2f6b64;
+  --cd-primary: #383838;
   --cd-on-primary: #ffffff;
-  --cd-primary-container: #3f7a73;
+  --cd-primary-container: #171717;
   --cd-on-primary-container: #ffffff;
-  --cd-tertiary: #1f7455;
-  --cd-error: #f1c0b5;
-  --cd-error-container: #fdebe6;
-  --cd-on-error-container: #ad3a2b;
+  --cd-tertiary: #454545;
+  --cd-error: #767676;
+  --cd-error-container: #eaeaea;
+  --cd-on-error-container: #1c1c1c;
 
-  --cd-surface: #fbfcfb;
+  --cd-surface: #fafafa;
   --cd-surface-lowest: #ffffff;
   --cd-surface-low: #ffffff;
-  --cd-surface-container: #f6f9f8;
-  --cd-surface-high: #edf3f1;
-  --cd-surface-highest: #e1eae7;
+  --cd-surface-container: #f4f4f4;
+  --cd-surface-high: #ededed;
+  --cd-surface-highest: #e4e4e4;
 
-  --cd-on-surface: #2a2f31;
-  --cd-on-surface-variant: #636b6e;
-  --cd-outline: #8b9596;
-  --cd-outline-variant: #e3e9e7;
-  --cd-alert-surface: #fff8f3;
-  --cd-ok-surface: #e4f4ed;
+  --cd-on-surface: #171717;
+  --cd-on-surface-variant: #595959;
+  --cd-outline: #767676;
+  --cd-outline-variant: #dedede;
+  --cd-alert-surface: #f0f0f0;
+  --cd-ok-surface: #f4f4f4;
 
-  --pa-sidebar: #fffaf6;
-  --pa-hover: #3f7a7314;
-  --pa-chip: #e0efec;
-  --pa-panel: #2d5f59;
-  --pa-mint: #e1fdf9;
-  --pa-lime: #f5fed0;
-  --pa-peach: #ffece2;
-  --pa-teal-mark: #5f9790;
-  --pa-ink-mark: #1d2224;
-  --pa-orange-mark: #c77f4c;
-  --pa-tooltip: #22302e;
+  --pa-sidebar: #f4f4f4;
+  --pa-hover: #1717170d;
+  --pa-chip: #e8e8e8;
+  --pa-panel: #171717;
+  --pa-tooltip: #292929;
+  --pa-scrim: #0007;
 
   /* The site's own tokens, so shared components match inside the app. */
   --color-background: var(--cd-surface);
@@ -60,45 +55,47 @@
   --color-success-teal: var(--cd-tertiary);
   --color-error: var(--cd-on-error-container);
   --color-error-container: var(--cd-error-container);
+  --color-on-error-container: var(--cd-on-error-container);
 
   background: var(--cd-surface);
   color: var(--cd-on-surface);
+  accent-color: var(--cd-primary-container);
 }
+
+.personal-space ::selection {
+  background: var(--cd-primary-container);
+  color: var(--cd-on-primary-container);
+}
+
 :root[data-theme="dark"] .personal-space {
-  --cd-primary: #93cbc3;
-  --cd-on-primary: #0d211e;
-  --cd-primary-container: #74b0a8;
-  --cd-on-primary-container: #0a1c19;
-  --cd-tertiary: #74d2a8;
-  --cd-error: #7a3d32;
-  --cd-error-container: #43231d;
-  --cd-on-error-container: #ffb9aa;
+  --cd-primary: #ffffff;
+  --cd-on-primary: #171717;
+  --cd-primary-container: #e8e8e8;
+  --cd-on-primary-container: #171717;
+  --cd-tertiary: #cdcdcd;
+  --cd-error: #969696;
+  --cd-error-container: #333333;
+  --cd-on-error-container: #ffffff;
 
-  --cd-surface: #151a1a;
-  --cd-surface-lowest: #111616;
-  --cd-surface-low: #1a2020;
-  --cd-surface-container: #1f2626;
-  --cd-surface-high: #283030;
-  --cd-surface-highest: #323c3b;
+  --cd-surface: #161616;
+  --cd-surface-lowest: #111111;
+  --cd-surface-low: #1d1d1d;
+  --cd-surface-container: #242424;
+  --cd-surface-high: #2c2c2c;
+  --cd-surface-highest: #363636;
 
-  --cd-on-surface: #e6ebea;
-  --cd-on-surface-variant: #a5b0ae;
-  --cd-outline: #75817f;
-  --cd-outline-variant: #2c3534;
-  --cd-alert-surface: #271f1a;
-  --cd-ok-surface: #17302a;
+  --cd-on-surface: #f5f5f5;
+  --cd-on-surface-variant: #b5b5b5;
+  --cd-outline: #999999;
+  --cd-outline-variant: #383838;
+  --cd-alert-surface: #292929;
+  --cd-ok-surface: #252525;
 
-  --pa-sidebar: #1b1b1a;
-  --pa-hover: #93cbc31a;
-  --pa-chip: #213735;
-  --pa-panel: #254f4a;
-  --pa-mint: #17322f;
-  --pa-lime: #282e16;
-  --pa-peach: #35251c;
-  --pa-teal-mark: #66a39b;
-  --pa-ink-mark: #e4efb9;
-  --pa-orange-mark: #d0905f;
-  --pa-tooltip: #35413f;
+  --pa-sidebar: #1a1a1a;
+  --pa-hover: #ffffff12;
+  --pa-chip: #303030;
+  --pa-panel: #080808;
+  --pa-tooltip: #353535;
 }
 
 /* ============================================================================
@@ -552,7 +549,7 @@ a.pw-badge:hover {
   overflow: hidden;
   border-radius: 12px;
   border: 1px solid var(--cd-outline-variant);
-  background: #0b1110;
+  background: #0b0b0b;
 }
 
 .pw-player-frame {
@@ -623,7 +620,7 @@ a.pw-badge:hover {
   inset: 0;
   display: grid;
   place-items: center;
-  background: #14201e80;
+  background: var(--pa-scrim);
   color: #ffffff;
   opacity: 0;
   transition: opacity 120ms ease-out;

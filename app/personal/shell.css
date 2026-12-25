@@ -29,7 +29,7 @@ body:has([data-full-page-note]) :is(.pa-sidebar, .pa-topbar) { display: none; }
   transition: transform .26s cubic-bezier(.3, .7, .2, 1), visibility 0s .26s;
 }
 .pa-sidebar[data-open] { visibility: visible; transform: none; transition-delay: 0s; }
-.pa-backdrop { position: fixed; inset: 0; z-index: 59; background: #14201e73; animation: pa-fade .2s ease-out; }
+.pa-backdrop { position: fixed; inset: 0; z-index: 59; background: var(--pa-scrim); animation: pa-fade .2s ease-out; }
 @keyframes pa-fade { from { opacity: 0; } }
 
 .pa-sidebar-inner { display: flex; flex-direction: column; height: 100%; }
@@ -76,14 +76,14 @@ body:has([data-full-page-note]) :is(.pa-sidebar, .pa-topbar) { display: none; }
 .pa-nav-link[aria-current] { background: var(--cd-primary-container); color: var(--cd-on-primary-container); font-weight: 600; }
 .pa-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pa-count { margin-left: auto; min-width: 21px; padding: 2px 6px; border-radius: 99px; background: var(--pa-chip); color: var(--cd-primary); font-size: .69rem; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
-.pa-nav-link[aria-current] .pa-count { background: #fff3; color: inherit; }
+.pa-nav-link[aria-current] .pa-count { background: color-mix(in srgb, currentColor 15%, transparent); color: inherit; }
 
 .pa-project-link { display: flex; align-items: center; gap: 13px; height: 32px; padding: 0 10px 0 13px; border-radius: 8px; color: var(--cd-on-surface-variant); font-size: .82rem; font-weight: 500; }
 .pa-project-link:hover, .pa-project-link[aria-current] { color: var(--cd-on-surface); background: var(--pa-hover); }
-.pa-project-box { flex: none; width: 12px; height: 12px; border: 1.5px solid var(--cd-outline); border-radius: 3px; }
+.pa-project-box, .pa-project-link > svg { flex: none; width: 12px; height: 12px; }
+.pa-project-box { border: 1.5px solid var(--cd-outline); border-radius: 3px; }
 .pa-project-link[aria-current] .pa-project-box { background: var(--cd-primary-container); border-color: var(--cd-primary-container); }
-.pa-project-link:is([data-health="at_risk"], [data-health="blocked"]) { color: var(--cd-on-error-container); }
-.pa-project-link:is([data-health="at_risk"], [data-health="blocked"]) .pa-project-box { border-color: currentColor; }
+.pa-project-link > svg { color: var(--cd-on-error-container); }
 
 .pa-sidebar-foot { flex: none; padding: 12px 14px 16px; border-top: 1px solid var(--cd-outline-variant); }
 .pa-site-link {
@@ -133,7 +133,7 @@ body:has([data-full-page-note]) :is(.pa-sidebar, .pa-topbar) { display: none; }
 .pa-capture { flex: none; min-height: 40px; }
 
 .pa-dialog { width: min(520px, calc(100% - 32px)); margin: auto; padding: 0; border: 0; border-radius: 20px; background: var(--cd-surface-low); color: var(--cd-on-surface); }
-.pa-dialog::backdrop { background: #14201e73; backdrop-filter: blur(5px); }
+.pa-dialog::backdrop { background: var(--pa-scrim); backdrop-filter: blur(5px); }
 .pa-dialog-body { padding: 20px 24px 24px; }
 .pa-dialog .pw-textarea { min-height: 9rem; }
 
@@ -165,10 +165,7 @@ a.pa-stat:hover .pa-stat-label { text-decoration: underline; text-underline-offs
 .pa-row > section > :last-child { flex: 1; }
 
 .pa-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.pa-tile { display: flex; flex-direction: column; min-height: 200px; border-radius: 20px; background: var(--tile-bg); }
-.pa-tile[data-tone="mint"] { --tile-bg: var(--pa-mint); --mark: var(--pa-teal-mark); }
-.pa-tile[data-tone="lime"] { --tile-bg: var(--pa-lime); --mark: var(--pa-ink-mark); }
-.pa-tile[data-tone="peach"] { --tile-bg: var(--pa-peach); --mark: var(--pa-orange-mark); }
+.pa-tile { --tile-bg: var(--cd-surface-container); --mark: var(--cd-on-surface-variant); display: flex; flex-direction: column; min-height: 200px; border: 1px solid var(--cd-outline-variant); border-radius: 20px; background: var(--tile-bg); }
 .pa-tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 22px 20px 0 22px; }
 .pa-tile h3 { margin-top: 10px; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.03em; }
 /* A definite height, so the plots inside can size themselves by percentage. */
@@ -215,7 +212,7 @@ a.pa-next-title:hover { text-decoration: underline; text-decoration-thickness: 1
 .pa-chart-area .pa-area { opacity: 1; }
 .pa-chart-area svg, .pa-chart-line svg { border-radius: 0 0 19px 19px; }
 .pa-chart-area .pa-crosshair { stroke: var(--tile-bg); }
-.pa-chart-activity { --mark: var(--pa-teal-mark); }
+.pa-chart-activity { --mark: var(--cd-on-surface-variant); }
 .pa-chart-activity .pa-plot { height: 180px; }
 .pa-chart-activity .pa-area { opacity: .2; }
 .pa-axis { display: flex; justify-content: space-between; padding: 10px 20px 14px; font-size: .72rem; font-weight: 500; color: var(--cd-on-surface-variant); }

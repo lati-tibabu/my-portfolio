@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { IconType } from "react-icons";
 import {
+  FiAlertTriangle,
   FiArrowUpRight,
   FiBookOpen,
   FiCalendar,
@@ -17,6 +18,7 @@ import {
   FiGrid,
   FiInbox,
   FiLoader,
+  FiMinusCircle,
   FiMusic,
   FiSettings,
   FiSun,
@@ -161,8 +163,14 @@ export default function PersonalSidebar({ projects, inboxCount, tasksDueCount }:
                 <ul>
                   {projects.map((project) => (
                     <li key={project.id}>
-                      <Link href={`/personal/projects/${project.id}`} className="pa-project-link" data-health={project.health} aria-current={current({ href: `/personal/projects/${project.id}` })}>
-                        <span className="pa-project-box" aria-hidden="true" />
+                      <Link href={`/personal/projects/${project.id}`} className="pa-project-link" aria-current={current({ href: `/personal/projects/${project.id}` })}>
+                        {project.health === "blocked" ? (
+                          <FiMinusCircle aria-hidden="true" />
+                        ) : project.health === "at_risk" ? (
+                          <FiAlertTriangle aria-hidden="true" />
+                        ) : (
+                          <span className="pa-project-box" aria-hidden="true" />
+                        )}
                         <span className="truncate">{project.title}</span>
                         {project.health !== "on_track" && <span className="sr-only">({project.health.replace("_", " ")})</span>}
                       </Link>

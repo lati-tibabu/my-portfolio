@@ -956,6 +956,13 @@ html, body { overflow-x: clip; }
 .blog-prose .md-callout-caution .md-callout-title { color: #dc2626; }
 [data-theme="dark"] .blog-prose .md-callout-caution .md-callout-title { color: #f87171; }
 
+.personal-space .blog-prose .md-callout {
+  border-left-color: var(--cd-outline);
+  background: var(--cd-surface-container);
+}
+
+.personal-space .blog-prose .md-callout .md-callout-title { color: var(--cd-on-surface); }
+
 /* Figures & zoomable images */
 .blog-prose .md-figure {
   margin: 1.8rem 0;
@@ -1866,8 +1873,8 @@ body:has([data-not-found-page]) > footer {
 html { background-color: var(--color-background); }
 
 /* The page scrollbar belongs to <html>, outside .personal-space, so match it here. */
-:root:has(.personal-space) { --color-background: #dfe4e2; --color-on-background: #2a2f31; }
-:root[data-theme="dark"]:has(.personal-space) { --color-background: #0c1010; --color-on-background: #e6ebea; }
+:root:has(.personal-space) { --color-background: #eeeeee; --color-on-background: #171717; }
+:root[data-theme="dark"]:has(.personal-space) { --color-background: #111111; --color-on-background: #f5f5f5; }
 
 /* Firefox has no ::-webkit-scrollbar. Chrome is excluded because these
    properties would override the rules above. */

@@ -72,13 +72,13 @@ export default async function PersonalPage() {
         <section>
           <SectionHead index={1} kicker="Last 8 weeks" title="Overview" />
           <div className="pa-tiles">
-            <Tile tone="mint" href="/personal/follow-ups" value={total(data.tasksByWeek)} label="Tasks done">
+            <Tile href="/personal/follow-ups" value={total(data.tasksByWeek)} label="Tasks done">
               <LineChart variant="area" points={data.tasksByWeek} title="Tasks done per week" unit="done" />
             </Tile>
-            <Tile tone="lime" href="/notes" value={total(data.notesByWeek)} label="Notes edited">
+            <Tile href="/notes" value={total(data.notesByWeek)} label="Notes edited">
               <LineChart variant="line" points={data.notesByWeek} title="Notes last edited per week" unit="notes" />
             </Tile>
-            <Tile tone="peach" href="/personal/movies" value={total(data.moviesByWeek)} label="Movies watched">
+            <Tile href="/personal/movies" value={total(data.moviesByWeek)} label="Movies watched">
               <BarChart points={data.moviesByWeek} title="Movies watched per week" unit="watched" />
             </Tile>
           </div>
@@ -126,9 +126,9 @@ function Stat({ index, href, label, value, note }: { index: number; href: string
   );
 }
 
-function Tile({ tone, href, value, label, children }: { tone: string; href: string; value: number; label: string; children: ReactNode }) {
+function Tile({ href, value, label, children }: { href: string; value: number; label: string; children: ReactNode }) {
   return (
-    <div className="pa-tile" data-tone={tone}>
+    <div className="pa-tile">
       <div className="pa-tile-head">
         <div><p className="pa-figure">{value}</p><h3>{label}</h3></div>
         <Link href={href} className="pa-arrow" aria-label={`Open ${label.split(" ")[0].toLowerCase()}`}><FiArrowUpRight size={17} aria-hidden="true" /></Link>

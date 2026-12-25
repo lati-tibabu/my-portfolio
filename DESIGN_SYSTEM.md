@@ -7,7 +7,7 @@ Taken from the public website as it is built today. The personal app (`/personal
 1. **Editorial.** A serif headline leads; a small mono label above it says where you are.
 2. **Flat.** Hairlines and surface steps separate things. No shadows, gradients or decoration.
 3. **One solid panel.** A page gets a single dark block, for its key numbers.
-4. **Ink is the accent.** One strong colour marks the primary action and the current item: near-black on the website, teal in the personal app.
+4. **Ink is the accent.** Primary actions and current items use near-black in light mode and light gray in dark mode.
 
 ## Type
 
@@ -31,12 +31,12 @@ DM Serif Display has one weight. Never set it bold.
 
 | Role | Website | Personal, light | Personal, dark |
 |---|---|---|---|
-| Page | `#fafafa` | `#fbfcfb` | `#151a1a` |
-| Card | `#ffffff` | `#ffffff` | `#1a2020` |
-| Line | `#e8e8e8` | `#e3e9e7` | `#2c3534` |
-| Text | `#171717` | `#2a2f31` | `#e6ebea` |
-| Muted text | `#636363` | `#636b6e` | `#a5b0ae` |
-| Accent | `#171717` | `#3f7a73` | `#74b0a8` |
-| Solid panel | `#171717` | `#2d5f59` | `#254f4a` |
+| Page | `#fafafa` | `#fafafa` | `#161616` |
+| Card | `#ffffff` | `#ffffff` | `#1d1d1d` |
+| Line | `#e8e8e8` | `#dedede` | `#383838` |
+| Text | `#171717` | `#171717` | `#f5f5f5` |
+| Muted text | `#636363` | `#595959` | `#b5b5b5` |
+| Primary action | `#171717` | `#171717` | `#e8e8e8` |
+| Solid panel | `#171717` | `#171717` | `#080808` |
 
-Personal also has three pastels for overview cards: mint `#e1fdf9`, lime `#f5fed0`, peach `#ffece2` (dark values are in `app/personal/workspace.css`).
+The personal workspace uses neutral grays for overview cards, charts, and status controls. Status labels and icons distinguish states.
