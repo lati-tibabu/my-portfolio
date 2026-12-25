@@ -1,16 +1,36 @@
 .theme-fold-root {
   --fold-under: #111213;
   --fold-ink: #f1f1ed;
-  --fold-flap: linear-gradient(45deg, #fff 20%, #ececea 42%, #d4d4d1 50%);
+  --fold-flap: linear-gradient(45deg, #fff 20%, #f4f4f4 37%, #d4d4d4 49%, #fafafa 50%);
 }
 
-/* Peels across the page in the other theme's colour while the theme changes underneath. */
+/* Oversized paper can sweep diagonally across portrait or landscape viewports. */
 .theme-fold-sheet {
   position: fixed;
   inset: 0;
   z-index: 39;
-  display: none;
-  background-color: var(--fold-under);
+  overflow: clip;
+  pointer-events: none;
+}
+
+.theme-fold-sheet[hidden] { display: none; }
+
+.theme-fold-paper {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 180vmax;
+  height: 320vmax;
+  margin-top: -160vmax;
+  transform: rotate(-45deg);
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fold-paper) 70%, var(--fold-ink)),
+    color-mix(in srgb, var(--fold-paper) 88%, var(--fold-ink)) 3px,
+    var(--fold-paper) clamp(32px, 8vw, 120px)
+  );
+  box-shadow: -18px 0 48px rgb(0 0 0 / .28), -3px 0 9px rgb(0 0 0 / .22);
 }
 
 .theme-fold {
@@ -21,13 +41,15 @@
   width: 52px;
   height: 52px;
   cursor: pointer;
-  transition: width 0.25s ease, height 0.25s ease;
+  perspective: 220px;
+  -webkit-tap-highlight-color: transparent;
+  transition: width .32s cubic-bezier(.2,.85,.3,1), height .32s cubic-bezier(.2,.85,.3,1);
 }
 
 :root[data-theme="dark"] .theme-fold-root {
   --fold-under: #fff;
   --fold-ink: #171717;
-  --fold-flap: linear-gradient(45deg, #18191b 20%, #2b2d30 42%, #43464a 50%);
+  --fold-flap: linear-gradient(45deg, #181818 20%, #292929 37%, #555 49%, #282828 50%);
 }
 
 /* The other theme, showing where the corner is turned over. */
@@ -41,17 +63,23 @@
 
 .theme-fold-under > span {
   position: absolute;
-  top: 14%;
-  right: 14%;
-  font-size: 15px;
-  line-height: 1;
+  top: 18%;
+  right: 18%;
+  transition: transform .32s cubic-bezier(.2,.85,.3,1);
+}
+
+.theme-fold-under svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
 }
 
 /* The back of the turned corner. The shadow is on the page below it. */
 .theme-fold-flap {
   position: absolute;
   inset: 0;
-  filter: drop-shadow(-2px 3px 3px rgb(0 0 0 / 0.22));
+  filter: drop-shadow(-2px 3px 3px rgb(0 0 0 / .24));
+  transition: transform .32s cubic-bezier(.2,.85,.3,1), filter .32s ease;
 }
 
 .theme-fold-flap::before {
@@ -64,6 +92,12 @@
 }
 
 .theme-fold:is(:hover, :focus-visible) { width: 68px; height: 68px; }
+.theme-fold:is(:hover, :focus-visible) .theme-fold-under > span { transform: rotate(-15deg) scale(1.1); }
+.theme-fold:is(:hover, :focus-visible) .theme-fold-flap {
+  transform: rotate3d(1, 1, 0, -27deg);
+  filter: drop-shadow(-4px 7px 6px rgb(0 0 0 / .24));
+}
+.theme-fold:active .theme-fold-flap { transform: rotate3d(1, 1, 0, -39deg); }
 .theme-fold:focus-visible { outline: 2px solid var(--color-on-surface); outline-offset: -2px; }
 
 /* Stays in reach while scrolling where there is room beside the note. */
@@ -72,5 +106,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-fold { transition: none; }
+  .theme-fold, .theme-fold-under > span, .theme-fold-flap { transition: none; }
 }
