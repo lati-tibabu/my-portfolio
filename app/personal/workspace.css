@@ -652,9 +652,6 @@ a.pw-badge:hover {
 .pw-card.pw-details:not([open]) > summary { padding: 16px 24px; border-radius: 20px; font-weight: 600; }
 .pw-card.pw-details:not([open]):hover { border-color: var(--cd-primary-container); }
 
-.pw-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
-.pw-note-card { display: flex; flex-direction: column; height: 100%; min-height: 168px; }
-
 /* On phones the buttons go under the text instead of squeezing it. */
 @media (max-width: 640px) { .pw-row > .flex-1 { flex-basis: 100%; } }
 

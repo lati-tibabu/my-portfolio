@@ -35,7 +35,7 @@ const printStyles = `
     break-after: avoid;
   }
   .note-print-page .portfolio-eyebrow { margin-top: 0; }
-  .note-print-page .portfolio-title { font-size: 26pt; line-height: 1.15; }
+  .note-print-page :is(.portfolio-title, .notes-reader-title) { font-size: 26pt; line-height: 1.15; }
   h1, h2, h3, h4, h5, h6, summary, caption, .md-code-header, .card-top {
     break-after: avoid;
     break-inside: avoid;

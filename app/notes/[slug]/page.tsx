@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FiArrowLeft } from "react-icons/fi";
 import FullPageHtml from "../../components/FullPageHtml";
 import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
@@ -48,43 +49,32 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
   }
 
   return (
-    <div className="note-print-page">
+    <div className="note-print-page notes-reader">
+      <div className="notes-reader-bar print:hidden">
+        <Link href="/notes" className="pw-btn">
+          <FiArrowLeft aria-hidden="true" /> All notes
+        </Link>
+        {actions}
+      </div>
       <article>
-        <header className="portfolio-intro article-intro px-6 pb-8 pt-6">
-          <div className="mx-auto max-w-[820px]">
-            <Link
-              href="/notes"
-              className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-electric-blue)] print:hidden"
-            >
-              ← All notes
-            </Link>
-            <div className="mt-6 print:hidden">{actions}</div>
-            <div className="portfolio-eyebrow mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 font-label text-[10px] uppercase tracking-[0.18em] text-[var(--color-on-surface-variant)]">
-              <span>Private note</span>
-              <span>Updated {formatDate(note.updatedAt)}</span>
-              <span>{readingMinutes(note.content)} min read</span>
+        <header className="notes-reader-header">
+          <div className="pw-kicker flex flex-wrap gap-x-3 gap-y-1">
+            <time dateTime={note.updatedAt}>Updated {formatDate(note.updatedAt)}</time>
+            <span>{readingMinutes(note.content)} min read</span>
+            {note.isPinned && <span>Pinned</span>}
+          </div>
+          <h1 className="pw-title notes-reader-title">{note.title}</h1>
+          {note.tags.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {Array.from(new Set(note.tags)).map((tag) => (
+                <Link key={tag} href={`/notes?tag=${encodeURIComponent(tag)}`} className="pw-badge">{tag}</Link>
+              ))}
             </div>
-            <h1 className="portfolio-title mt-4 font-heading text-[36px] leading-[1.05] tracking-[-0.045em] text-[var(--color-on-surface)] sm:text-[52px]">
-              {note.title}
-            </h1>
-            {note.tags.length > 0 ? (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {note.tags.map((tag) => (
-                  <Link key={tag} href={`/notes?tag=${encodeURIComponent(tag)}`} className="tag-chip">
-                    {tag}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-            {note.showCoverOnNote && note.coverImageUrl && (
-              <NoteCover src={note.coverImageUrl} title={note.title} />
-            )}
-          </div>
+          )}
+          {note.showCoverOnNote && note.coverImageUrl && <NoteCover src={note.coverImageUrl} title={note.title} />}
         </header>
-        <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
-          <div id="note-body" className="mx-auto max-w-[820px]">
-            <NoteContent content={note.content} title={note.title} />
-          </div>
+        <div id="note-body" className="note-print-content">
+          <NoteContent content={note.content} title={note.title} />
         </div>
       </article>
       <HeadingRail targetId="note-body" />

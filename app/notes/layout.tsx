@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PersonalShell from "../personal/components/PersonalShell";
+import "./notes.css";
 
 export const metadata: Metadata = {
   title: "Notes — Lati Tibabu",
