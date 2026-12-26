@@ -1,27 +1,39 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { FiArrowDown, FiArrowUp, FiPlus, FiX } from "react-icons/fi";
-import type { MovieQueueItem } from "../../../lib/movies/model";
+import { queueSearchLimit, type MovieQueueItem } from "../../../lib/movies/model";
 import { searchQueueMovies } from "../actions";
 import ActionForm from "./ActionForm";
 
 type SearchResult = Awaited<ReturnType<typeof searchQueueMovies>>;
 
-export default function QueueEditor({ projectId, revision, queue, initial }: {
+export default function QueueEditor({ projectId, revision, queue }: {
   projectId: string;
   revision: number;
-  queue: MovieQueueItem[];
-  initial: SearchResult;
+  queue: Pick<MovieQueueItem, "movie_id" | "title">[];
 }) {
   const [draft, setDraft] = useState(() => queue.map((item) => ({ id: item.movie_id, title: item.title })));
-  const [results, setResults] = useState(initial);
+  const [results, setResults] = useState<SearchResult | null>(null);
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const initialSearch = useRef<Promise<SearchResult> | null>(null);
   const dirty = draft.length !== queue.length || draft.some((item, index) => item.id !== queue[index]?.movie_id);
+
+  useEffect(() => {
+    let active = true;
+    initialSearch.current ??= searchQueueMovies("");
+    initialSearch.current.then(
+      (result) => { if (active) setResults(result); },
+      () => { if (active) setError("The library could not load. Try searching again."); },
+    );
+    return () => { active = false; };
+  }, []);
+
+  const loading = pending || (!results && !error);
 
   function search(nextQuery: string, nextOffset: number) {
     setError("");
@@ -57,12 +69,12 @@ export default function QueueEditor({ projectId, revision, queue, initial }: {
         <h3>Add from your library</h3>
         <form className="movie-filter" onSubmit={onSearch}>
           <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Find movies" placeholder="Search titles" maxLength={200} />
-          <button className="movie-button" disabled={pending} type="submit">Search</button>
+          <button className="movie-button" disabled={loading} type="submit">Search</button>
         </form>
         {error && <p role="alert" className="movie-action-error">{error}</p>}
-        {pending && <p role="status">Searching…</p>}
+        {loading && <p role="status">{pending ? "Searching…" : "Loading titles…"}</p>}
         <ul className="movie-picker-list movie-picker-scroll" tabIndex={0} aria-label="Library search results">
-          {results.movies.map((movie) => {
+          {results?.movies.map((movie) => {
             const added = draft.some((item) => item.id === movie.id);
             return <li key={movie.id}>
               <span>{movie.title}{movie.release_year ? ` (${movie.release_year})` : ""}</span>
@@ -74,10 +86,10 @@ export default function QueueEditor({ projectId, revision, queue, initial }: {
             </li>;
           })}
         </ul>
-        {results.total === 0 && <p>No matching movies in your library.</p>}
+        {results?.total === 0 && <p>No matching movies in your library.</p>}
         <div className="movie-pagination">
-          {offset > 0 && <button type="button" className="movie-button" disabled={pending} onClick={() => search(submittedQuery, offset - 12)}>Previous</button>}
-          {offset + 12 < results.total && <button type="button" className="movie-button" disabled={pending} onClick={() => search(submittedQuery, offset + 12)}>Next</button>}
+          {offset > 0 && <button type="button" className="movie-button" disabled={loading} onClick={() => search(submittedQuery, offset - queueSearchLimit)}>Previous</button>}
+          {results && offset + queueSearchLimit < results.total && <button type="button" className="movie-button" disabled={loading} onClick={() => search(submittedQuery, offset + queueSearchLimit)}>Next</button>}
         </div>
       </div>
       <div>

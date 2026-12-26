@@ -29,15 +29,10 @@ export default async function MovieDetailPage({ params, searchParams }: {
 
   return (
     <div className="movie-detail-scene">
-      {backdrop && (
-        <div className="movie-detail-backdrop" aria-hidden="true">
-          <Artwork source={backdrop} />
-        </div>
-      )}
       <div className="movie-shell">
         <MovieBack />
         <section className="movie-detail-hero" aria-labelledby="movie-title">
-          {backdrop && <Artwork className="movie-detail-art" source={backdrop} priority />}
+          {backdrop && <Artwork className="movie-detail-art" source={backdrop} priority sizes="(max-width: 680px) 100vw, 45vw" />}
           <div className="movie-detail-heading">
             {(movie.release_year || movie.genres.length > 0) && (
               <div className="movie-detail-kicker">
@@ -86,7 +81,7 @@ export default async function MovieDetailPage({ params, searchParams }: {
             {movie.trailer_url && <section className="movie-panel"><h2>Trailer</h2><Trailer url={movie.trailer_url} title={movie.title} /></section>}
             {movie.notes && <section className="movie-panel"><h2>Personal notes</h2><p className="movie-prose">{movie.notes}</p></section>}
           </div>
-          <WatchHistory movieId={id} viewings={viewings} lastWatchedOn={movie.last_watched_on} page={page} total={total} limit={limit} />
+          <WatchHistory movieId={id} viewings={viewings} lastWatchedOn={movie.last_watched_on} rating={movie.rating} page={page} total={total} limit={limit} />
         </div>
       </div>
     </div>

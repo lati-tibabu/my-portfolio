@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { FiArrowUpRight, FiCheck, FiPlus, FiStar } from "react-icons/fi";
+import { FiArrowUpRight, FiCheck, FiClock, FiPlus, FiSearch, FiStar } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
-import { listMovies } from "../../lib/movies/store";
+import { listMovieCards } from "../../lib/movies/store";
 import Artwork from "./components/Artwork";
 import { MovieEmpty, MovieNav, MoviePagination, moviesPath, pageNumber } from "./components/Screen";
 
 const limit = 18;
+const statuses = [
+  { label: "All movies", value: undefined },
+  { label: "To watch", value: "unwatched" },
+  { label: "Watched", value: "watched" },
+] as const;
 
 export default async function MoviesPage({ searchParams }: {
   searchParams: Promise<{ q?: string; status?: string; sort?: string; page?: string }>;
@@ -16,25 +21,23 @@ export default async function MoviesPage({ searchParams }: {
   const status = params.status === "watched" || params.status === "unwatched" ? params.status : undefined;
   const sort = params.sort === "title" || params.sort === "rating" ? params.sort : "recent";
   const page = pageNumber(params.page);
-  const { movies, total } = await listMovies(client, { query, status, sort, limit, offset: (page - 1) * limit });
+  const { movies, total } = await listMovieCards(client, { query, status, sort, limit, offset: (page - 1) * limit });
   const hasFilters = Boolean(query || status || sort !== "recent");
   const featured = page === 1 && !hasFilters ? movies.find((movie) => movie.banner_url) : undefined;
 
-  const resultsHref = (next: number) => {
-    const search = new URLSearchParams({ page: String(next) });
+  const resultsHref = (next: number, nextStatus: typeof status) => {
+    const search = new URLSearchParams();
+    if (next > 1) search.set("page", String(next));
     if (query) search.set("q", query);
-    if (status) search.set("status", status);
+    if (nextStatus) search.set("status", nextStatus);
     if (sort !== "recent") search.set("sort", sort);
-    return `${moviesPath}?${search}`;
+    return search.size ? `${moviesPath}?${search}` : moviesPath;
   };
 
   return (
     <div className="movie-shell movie-library">
-      <header className="pw-head movie-library-heading">
-        <div>
-          <p className="pw-kicker">Library</p>
-          <h1 className="pw-title">Movies</h1>
-        </div>
+      <header className="movie-page-heading">
+        <h1 className="pw-title">Movies</h1>
         <Link href={`${moviesPath}/new`} className="pw-btn pw-btn-primary">
           <FiPlus aria-hidden="true" /> Add movie
         </Link>
@@ -43,37 +46,37 @@ export default async function MoviesPage({ searchParams }: {
 
       {featured && (
         <Link href={`${moviesPath}/${featured.id}`} className="movie-library-feature">
-          <Artwork source={featured.banner_url} className="movie-library-feature-art" priority />
+          <Artwork source={featured.banner_url} className="movie-library-feature-art" priority sizes="(max-width: 680px) 100vw, 65vw" />
           <div className="movie-library-feature-caption">
             <div>
-              {featured.release_year && <p>{featured.release_year}</p>}
               <span className="font-heading">{featured.title}</span>
+              {featured.release_year && <p>{featured.release_year}</p>}
             </div>
             <FiArrowUpRight aria-hidden="true" />
           </div>
         </Link>
       )}
 
-      <section className="movie-section" aria-labelledby="movie-library">
-        <div className="movie-section-head">
-          <h2 id="movie-library">{hasFilters ? "Results" : "All movies"}</h2>
+      <section className="movie-section" aria-label="Movie library">
+        <div className="movie-collection-bar">
+          <nav className="movie-view-tabs" aria-label="Watch status">
+            {statuses.map(({ label, value }) => (
+              <Link key={label} href={resultsHref(1, value)} aria-current={status === value ? "page" : undefined}>{label}</Link>
+            ))}
+          </nav>
           <div className="movie-library-results">
             <span>{total} {total === 1 ? "movie" : "movies"}</span>
             {hasFilters && <Link href={moviesPath}>Reset filters</Link>}
           </div>
         </div>
         <form key={`${sort}:${status ?? ""}:${query}`} action={moviesPath} className="movie-filter movie-library-filter">
+          {status && <input type="hidden" name="status" value={status} />}
           <label className="movie-field movie-library-search">
             Search titles
-            <input name="q" type="search" defaultValue={query} placeholder="Movie title" maxLength={200} />
-          </label>
-          <label className="movie-field">
-            Watch status
-            <select name="status" defaultValue={status ?? ""}>
-              <option value="">Any status</option>
-              <option value="watched">Watched</option>
-              <option value="unwatched">Unwatched</option>
-            </select>
+            <span className="movie-search-input">
+              <FiSearch aria-hidden="true" />
+              <input name="q" type="search" defaultValue={query} placeholder="Find a movie" maxLength={200} />
+            </span>
           </label>
           <label className="movie-field">
             Sort by
@@ -85,7 +88,7 @@ export default async function MoviesPage({ searchParams }: {
           </label>
           <button className="movie-button" type="submit">Apply filters</button>
         </form>
-        {movies.length ? (
+        {movies.length > 0 ? (
           <ul className="movie-grid">
             {movies.map((movie) => (
               <li key={movie.id}>
@@ -93,13 +96,14 @@ export default async function MoviesPage({ searchParams }: {
                   <div className="movie-card-media">
                     <Artwork source={movie.poster_url} className="movie-poster" />
                     {movie.watch_count > 0 && <span className="movie-watched-tag"><FiCheck aria-hidden="true" /> Watched</span>}
+                    {movie.rating !== null && <span className="movie-rating-tag" aria-label={`Rated ${movie.rating} out of 10`}><FiStar aria-hidden="true" /> {movie.rating}/10</span>}
                   </div>
                   <div className="movie-card-copy">
                     <h3>{movie.title}</h3>
-                    {(movie.release_year || movie.rating) && (
+                    {(movie.release_year || movie.runtime_minutes) && (
                       <p className="movie-card-meta">
                         {movie.release_year && <span>{movie.release_year}</span>}
-                        {movie.rating && <span><FiStar aria-hidden="true" /> {movie.rating}/10</span>}
+                        {movie.runtime_minutes && <span><FiClock aria-hidden="true" /> {movie.runtime_minutes} min</span>}
                       </p>
                     )}
                   </div>
@@ -114,7 +118,7 @@ export default async function MoviesPage({ searchParams }: {
             )}
           </MovieEmpty>
         )}
-        <MoviePagination page={page} total={total} limit={limit} href={resultsHref} />
+        <MoviePagination page={page} total={total} limit={limit} href={(next) => resultsHref(next, status)} />
       </section>
     </div>
   );

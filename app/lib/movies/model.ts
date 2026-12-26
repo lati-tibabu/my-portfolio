@@ -3,6 +3,7 @@ import { z } from "zod";
 export const movieIdSchema = z.uuid();
 export const movieDateSchema = z.iso.date();
 export const defaultMovieTimezone = "Africa/Addis_Ababa";
+export const queueSearchLimit = 12;
 export const movieWeekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 function isHttpsUrl(value: string) {
@@ -16,6 +17,7 @@ function isHttpsUrl(value: string) {
 
 const mediaUrl = z.string().trim().max(2048).refine(isHttpsUrl, "Enter an HTTPS URL.").nullable();
 const title = z.string().trim().min(1, "Enter a title.").max(200);
+export const movieRatingSchema = z.number().int().min(1).max(10).nullable();
 
 const movieFields = {
   title,
@@ -25,7 +27,7 @@ const movieFields = {
   synopsis: z.string().trim().max(8000).describe("Optional movie description or plot summary."),
   top_cast: z.array(z.string().trim().min(1).max(120)).max(20).describe("Optional performer names in billing order. Use an empty array to clear the cast."),
   notes: z.string().trim().max(8000),
-  rating: z.number().int().min(1).max(10).nullable(),
+  rating: movieRatingSchema,
   poster_url: mediaUrl,
   banner_url: mediaUrl,
   trailer_url: mediaUrl,

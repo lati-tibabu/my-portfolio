@@ -1,4 +1,4 @@
-import { FiClock, FiMoreHorizontal, FiPlus } from "react-icons/fi";
+import { FiClock, FiMoreHorizontal, FiPlus, FiStar } from "react-icons/fi";
 import { defaultMovieTimezone, type MovieViewing } from "../../../lib/movies/model";
 import { movieToday } from "../../../lib/movies/schedule";
 import ActionForm from "./ActionForm";
@@ -8,10 +8,13 @@ import { MoviePagination, moviesPath } from "./Screen";
 const watchDate = new Intl.DateTimeFormat("en", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 const formatWatchDate = (date: string) => watchDate.format(new Date(`${date}T00:00:00Z`));
 
-export default function WatchHistory({ movieId, viewings, lastWatchedOn, page, total, limit }: {
+const scores = Array.from({ length: 10 }, (_, index) => index + 1);
+
+export default function WatchHistory({ movieId, viewings, lastWatchedOn, rating, page, total, limit }: {
   movieId: string;
   viewings: MovieViewing[];
   lastWatchedOn: string | null;
+  rating: number | null;
   page: number;
   total: number;
   limit: number;
@@ -43,6 +46,37 @@ export default function WatchHistory({ movieId, viewings, lastWatchedOn, page, t
           </div>
         </ActionForm>
       </div>
+      <section id="movie-rating" className="movie-rating" aria-labelledby="movie-rating-title">
+        <div className="movie-rating-heading">
+          <h3 id="movie-rating-title"><FiStar aria-hidden="true" /> Your rating</h3>
+          {rating !== null && <strong>{rating}<small>/10</small></strong>}
+        </div>
+        {total > 0 ? (
+          <ActionForm action="rateMovie">
+            <input type="hidden" name="id" value={movieId} />
+            <div className="movie-rating-fields">
+              <select key={rating ?? "unrated"} name="rating" aria-label="Your rating out of 10" defaultValue={rating ?? ""}>
+                <option value="">Unrated</option>
+                {scores.map((score) => (
+                  <option key={score} value={score}>{score} / 10</option>
+                ))}
+              </select>
+              <button type="submit" className="movie-button">Save rating</button>
+            </div>
+          </ActionForm>
+        ) : (
+          <>
+            <p>Log a watch to rate this movie.</p>
+            {rating !== null && (
+              <ActionForm action="rateMovie">
+                <input type="hidden" name="id" value={movieId} />
+                <input type="hidden" name="rating" value="" />
+                <button type="submit" className="movie-button movie-button-danger">Clear rating</button>
+              </ActionForm>
+            )}
+          </>
+        )}
+      </section>
       {viewings.length > 0 && (
         <ul className="movie-history-list">
           {viewings.map((viewing) => (

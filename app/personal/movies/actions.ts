@@ -4,31 +4,31 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
-import { defaultMovieTimezone, movieDateSchema, movieIdSchema, movieProjectSchema, movieQueueSchema, movieSchema } from "../../lib/movies/model";
+import { defaultMovieTimezone, movieDateSchema, movieIdSchema, movieProjectSchema, movieQueueSchema, movieRatingSchema, movieSchema } from "../../lib/movies/model";
 import { movieToday } from "../../lib/movies/schedule";
 import {
   createMovieProject, createMovies, deleteMovie, deleteMovieProject, deleteMovieViewing,
-  getMovieProject, listMovies, logMovieViewing, replaceMovieProjectQueue, setProjectMovieWatched,
+  getMovieProject, listQueueMovies, logMovieViewing, movieHasViewing, replaceMovieProjectQueue, setProjectMovieWatched,
   updateMovie, updateMovieProject, updateMovieViewing,
 } from "../../lib/movies/store";
 
 const moviesPath = "/personal/movies";
 const trackerPath = `${moviesPath}/tracker`;
 
-type MovieAction = "saveMovie" | "deleteMovie" | "logViewing" | "deleteViewing" | "updateViewing" |
+type MovieAction = "saveMovie" | "rateMovie" | "deleteMovie" | "logViewing" | "deleteViewing" | "updateViewing" |
   "saveProject" | "deleteProject" | "replaceQueue" | "setWatched";
 
 export type MovieActionState = { error?: string; message?: string };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const optionalNumber = (form: FormData, name: string) => text(form, name) ? Number(text(form, name)) : null;
+const movieDetailsSchema = movieSchema.omit({ rating: true });
 
 function readMovie(form: FormData) {
-  return movieSchema.parse({
+  return movieDetailsSchema.parse({
     title: text(form, "title"),
     release_year: optionalNumber(form, "release_year"),
     runtime_minutes: optionalNumber(form, "runtime_minutes"),
-    rating: optionalNumber(form, "rating"),
     genres: text(form, "genres").split(",").map((name) => name.trim()).filter(Boolean),
     synopsis: text(form, "synopsis"),
     top_cast: text(form, "top_cast").split(/\r?\n/).map((name) => name.trim()).filter(Boolean),
@@ -65,7 +65,16 @@ export async function runMovieAction(action: MovieAction, _state: MovieActionSta
       case "saveMovie": {
         const movie = readMovie(form);
         if (formId) await updateMovie(client, id(), movie);
-        else destination = `${moviesPath}/${(await createMovies(client, [movie]))[0].id}`;
+        else destination = `${moviesPath}/${(await createMovies(client, [{ ...movie, rating: null }]))[0].id}`;
+        break;
+      }
+      case "rateMovie": {
+        const movieId = id();
+        const rating = movieRatingSchema.parse(optionalNumber(form, "rating"));
+        if (rating !== null && !(await movieHasViewing(client, movieId))) {
+          return { error: "Log a viewing before rating this movie." };
+        }
+        await updateMovie(client, movieId, { rating });
         break;
       }
       case "deleteMovie":
@@ -132,6 +141,5 @@ export async function searchQueueMovies(query: string, offset = 0) {
     query: z.string().trim().max(200),
     offset: z.number().int().min(0).max(200000),
   }).parse({ query, offset });
-  const { movies, total } = await listMovies(client, { ...filters, sort: "title", limit: 12 });
-  return { movies: movies.map(({ id, title, release_year }) => ({ id, title, release_year })), total };
+  return listQueueMovies(client, filters.query, filters.offset);
 }

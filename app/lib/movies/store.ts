@@ -1,21 +1,51 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Movie, MovieInput, MovieProject, MovieProjectInput, MovieQueueItem, MovieViewing } from "./model";
+import { queueSearchLimit } from "./model";
 
 type PageOptions = { offset?: number; limit?: number };
 type MovieListOptions = PageOptions & { query?: string; status?: "watched" | "unwatched"; sort?: "recent" | "title" | "rating" };
 
-export async function listMovies(client: SupabaseClient, { query, status, sort, limit = 24, offset = 0 }: MovieListOptions = {}) {
-  let request = client.from("movie_library").select("*", { count: "exact" });
-  const search = query?.replace(/[%_*\\]/g, " ").trim();
+const titleSearch = (query?: string) => query?.replace(/[%_*\\]/g, " ").trim();
+
+function requestMovies(client: SupabaseClient, columns: string, { query, status, sort, limit = 24, offset = 0 }: MovieListOptions) {
+  let request = client.from("movie_library").select(columns, { count: "exact" });
+  const search = titleSearch(query);
   if (search) request = request.ilike("title", `%${search}%`);
   if (status === "watched") request = request.gt("watch_count", 0);
   if (status === "unwatched") request = request.eq("watch_count", 0);
   if (sort === "title") request = request.order("title");
   else if (sort === "rating") request = request.order("rating", { ascending: false, nullsFirst: false }).order("title");
   else request = request.order("created_at", { ascending: false });
-  const { data, count, error } = await request.order("id").range(offset, offset + limit - 1);
+  return request.order("id").range(offset, offset + limit - 1);
+}
+
+export async function listMovies(client: SupabaseClient, options: MovieListOptions = {}) {
+  const { data, count, error } = await requestMovies(client, "*", options);
   if (error) throw error;
-  return { movies: (data ?? []) as Movie[], total: count ?? 0 };
+  return { movies: (data ?? []) as unknown as Movie[], total: count ?? 0 };
+}
+
+export async function listMovieCards(client: SupabaseClient, options: MovieListOptions) {
+  const columns = "id,title,release_year,runtime_minutes,rating,poster_url,banner_url,watch_count";
+  type MovieCard = Pick<Movie, "id" | "title" | "release_year" | "runtime_minutes" | "rating" | "poster_url" | "banner_url" | "watch_count">;
+  const { data, count, error } = await requestMovies(client, columns, options);
+  if (error) throw error;
+  return { movies: (data ?? []) as unknown as MovieCard[], total: count ?? 0 };
+}
+
+export async function listQueueMovies(client: SupabaseClient, query: string, offset: number) {
+  let request = client.from("movies").select("id,title,release_year", { count: "exact" });
+  const search = titleSearch(query);
+  if (search) request = request.ilike("title", `%${search}%`);
+  const { data, count, error } = await request.order("title").order("id").range(offset, offset + queueSearchLimit - 1);
+  if (error) throw error;
+  return { movies: (data ?? []) as Pick<Movie, "id" | "title" | "release_year">[], total: count ?? 0 };
+}
+
+export async function movieHasViewing(client: SupabaseClient, movieId: string) {
+  const { data, error } = await client.from("movie_viewings").select("id").eq("movie_id", movieId).limit(1);
+  if (error) throw error;
+  return Boolean(data.length);
 }
 
 export async function getMovie(client: SupabaseClient, id: string) {

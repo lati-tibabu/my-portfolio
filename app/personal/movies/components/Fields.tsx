@@ -28,7 +28,6 @@ export function MovieFields({ movie, onCancel, onSaved }: { movie?: Movie; onCan
           <Field label="Release year"><input name="release_year" type="number" min={1888} max={2200} defaultValue={movie?.release_year ?? ""} /></Field>
           <Field label="Runtime in minutes"><input name="runtime_minutes" type="number" min={1} max={1440} defaultValue={movie?.runtime_minutes ?? ""} /></Field>
           <Field label="Genres (comma separated)"><input name="genres" defaultValue={movie?.genres.join(", ")} placeholder="Action, Adventure" /></Field>
-          <Field label="Your rating out of 10"><input name="rating" type="number" min={1} max={10} defaultValue={movie?.rating ?? ""} /></Field>
         </MovieFieldGroup>
         <MovieFieldGroup title="Artwork and trailer" icon={<FiImage aria-hidden="true" />}>
           <Field label="Poster URL"><input name="poster_url" type="url" defaultValue={movie?.poster_url ?? ""} placeholder="https://…" /></Field>

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowUpRight, FiCalendar, FiCheck, FiClock, FiPlay } from "react-icons/fi";
+import { FiArrowUpRight, FiCalendar, FiCheck, FiClock, FiPlay, FiStar } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../../lib/personalAuth";
 import { movieIdSchema } from "../../../../lib/movies/model";
 import { describeMovieSchedule, movieToday, planMovieSessions } from "../../../../lib/movies/schedule";
-import { getMovieProject, getMovieProjectQueue, listMovies } from "../../../../lib/movies/store";
+import { getMovieProject, getMovieProjectQueue } from "../../../../lib/movies/store";
 import ActionForm from "../../components/ActionForm";
 import Artwork from "../../components/Artwork";
 import { ProjectFields } from "../../components/Fields";
@@ -23,12 +23,11 @@ export default async function MovieProjectPage({ params, searchParams }: {
   const client = await requirePersonalAdmin();
   const { id } = await params;
   if (!movieIdSchema.safeParse(id).success) notFound();
-  const project = await getMovieProject(client, id);
+  const [project, queue, query] = await Promise.all([
+    getMovieProject(client, id), getMovieProjectQueue(client, id), searchParams,
+  ]);
   if (!project) notFound();
 
-  const [queue, library, query] = await Promise.all([
-    getMovieProjectQueue(client, id), listMovies(client, { sort: "title", limit: 12 }), searchParams,
-  ]);
   const schedule = describeMovieSchedule(project);
   const plan = planMovieSessions(project, queue);
   const watched = queue.filter((item) => item.viewing_id).length;
@@ -76,7 +75,7 @@ export default async function MovieProjectPage({ params, searchParams }: {
         </div>
         {next && (
           <Link href={`${moviesPath}/${next.movie_id}`} className="movie-project-next">
-            <Artwork source={next.poster_url} className="movie-project-next-poster" />
+            <Artwork source={next.poster_url} className="movie-project-next-poster" sizes="80px" />
             <div>
               <span>Next up</span>
               <h2>{next.title}</h2>
@@ -92,10 +91,8 @@ export default async function MovieProjectPage({ params, searchParams }: {
           <div className="movie-section-head">
             <h2 id="watch-queue-title">Watch queue</h2>
             <ProjectDialog mode="queue" title={project.title}>
-              <QueueEditor key={project.queue_revision} projectId={id} revision={project.queue_revision} queue={queue} initial={{
-                movies: library.movies.map(({ id: movieId, title, release_year }) => ({ id: movieId, title, release_year })),
-                total: library.total,
-              }} />
+              <QueueEditor key={project.queue_revision} projectId={id} revision={project.queue_revision}
+                queue={queue.map(({ movie_id, title }) => ({ movie_id, title }))} />
             </ProjectDialog>
           </div>
           {queue.length > 0 && (
@@ -112,11 +109,18 @@ export default async function MovieProjectPage({ params, searchParams }: {
               {visible.map(({ movie, number }) => (
                 <li key={movie.movie_id} value={number}>
                   <span className="movie-queue-position" aria-hidden="true">{String(number).padStart(2, "0")}</span>
-                  <Artwork source={movie.poster_url} className="movie-queue-art" />
-                  <Link href={`${moviesPath}/${movie.movie_id}`}>
-                    {movie.title}
-                    {movie.runtime_minutes && <small>{movie.runtime_minutes} min</small>}
-                  </Link>
+                  <Artwork source={movie.poster_url} className="movie-queue-art" sizes="40px" />
+                  <div className="movie-queue-title">
+                    <Link href={`${moviesPath}/${movie.movie_id}`}>{movie.title}</Link>
+                    <div className="movie-queue-meta">
+                      {movie.runtime_minutes && <span>{movie.runtime_minutes} min</span>}
+                      {movie.viewing_id && (
+                        <Link href={`${moviesPath}/${movie.movie_id}#movie-rating`} aria-label={`Rate ${movie.title}`}>
+                          <FiStar aria-hidden="true" /> Rate
+                        </Link>
+                      )}
+                    </div>
+                  </div>
                   <ActionForm action="setWatched" quiet>
                     <input type="hidden" name="id" value={id} />
                     <input type="hidden" name="movie_id" value={movie.movie_id} />
