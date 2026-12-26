@@ -11,6 +11,7 @@ import {
   FiZap,
 } from "react-icons/fi";
 import WorkspaceHeader from "./WorkspaceHeader";
+import McpConnectionsPanel from "./McpConnectionsPanel";
 import { TOOL_GROUPS } from "../../lib/mcp/toolDirectory";
 import { sectionClass } from "../lib/constants";
 import { Button, FormField, FormSection, StatusPill, Toolbar } from "./ui";
@@ -197,6 +198,8 @@ export default function McpPanel() {
         activeTab="mcp"
         actions={<Button onClick={() => document.getElementById("mcp-capabilities")?.focus()}>Browse tools</Button>}
       />
+
+      <McpConnectionsPanel />
 
       {/* Live Endpoint Status + Token Generator */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -472,3 +472,21 @@ button.studio-record-title:hover { text-decoration: underline; text-underline-of
 @media (min-width: 1120px) {
   .studio-mobile-lineup.pw-btn { display: none; }
 }
+
+.studio-mcp-connections {
+  border: 1px solid var(--cd-outline-variant);
+  border-radius: 12px;
+}
+
+.studio-mcp-connections > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px;
+}
+
+.studio-mcp-connections > li + li {
+  border-top: 1px solid var(--cd-outline-variant);
+}
