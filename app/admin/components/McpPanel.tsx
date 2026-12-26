@@ -30,7 +30,13 @@ type LiveTestResult = {
   prompts?: Array<{ name: string; description?: string }>;
 };
 
+const mcpTabs = [
+  { id: "setup", label: "Setup" },
+  { id: "connections", label: "Connections" },
+] as const;
+
 export default function McpPanel() {
+  const [tab, setTab] = useState<(typeof mcpTabs)[number]["id"]>("setup");
   const [toolQuery, setToolQuery] = useState("");
   const search = toolQuery.trim().toLowerCase();
   const groups = TOOL_GROUPS.map((group) => ({
@@ -196,11 +202,51 @@ export default function McpPanel() {
     <div className="space-y-5">
       <WorkspaceHeader
         activeTab="mcp"
-        actions={<Button onClick={() => document.getElementById("mcp-capabilities")?.focus()}>Browse tools</Button>}
+        actions={tab === "setup" && <Button onClick={() => document.getElementById("mcp-capabilities")?.focus()}>Browse tools</Button>}
       />
 
-      <McpConnectionsPanel />
-
+      <div className="studio-mcp-tabs" role="tablist" aria-label="MCP sections">
+        {mcpTabs.map(({ id, label }, index) => (
+          <button
+            key={id}
+            id={`mcp-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`mcp-panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            onKeyDown={(event) => {
+              const target = event.key === "Home" ? 0
+                : event.key === "End" ? mcpTabs.length - 1
+                  : event.key === "ArrowLeft" || event.key === "ArrowRight" ? 1 - index
+                    : null;
+              if (target === null) return;
+              event.preventDefault();
+              const next = mcpTabs[target].id;
+              setTab(next);
+              document.getElementById(`mcp-tab-${next}`)?.focus();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        id="mcp-panel-connections"
+        role="tabpanel"
+        aria-labelledby="mcp-tab-connections"
+        hidden={tab !== "connections"}
+      >
+        {tab === "connections" && <McpConnectionsPanel />}
+      </div>
+      <div
+        id="mcp-panel-setup"
+        className="space-y-5"
+        role="tabpanel"
+        aria-labelledby="mcp-tab-setup"
+        hidden={tab !== "setup"}
+      >
       {/* Live Endpoint Status + Token Generator */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className={`min-w-0 ${sectionClass}`}>
@@ -500,6 +546,7 @@ export default function McpPanel() {
           ))}
         </div>
       </section>
+      </div>
     </div>
   );
 }
