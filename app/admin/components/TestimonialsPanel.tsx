@@ -302,7 +302,6 @@ export default function TestimonialsPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Testimonials"
         subtitle="Client feedback"
         count={records.length}
         views={[

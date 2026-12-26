@@ -258,7 +258,6 @@ export default function BlogPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Blog"
         subtitle="Articles and updates"
         count={records.length}
         views={[

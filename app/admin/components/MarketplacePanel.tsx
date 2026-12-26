@@ -313,7 +313,6 @@ export default function MarketplacePanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Products"
         subtitle="Apps and themes"
         count={records.length}
         views={[

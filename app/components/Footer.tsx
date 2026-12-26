@@ -2,13 +2,13 @@
 
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import Link from "next/link";
-import { isPersonalPath } from "../lib/personalRoutes";
+import { isAdminPath, isPersonalPath } from "../lib/personalRoutes";
 import CopyEmailButton from "./CopyEmailButton";
 
 export default function Footer() {
   const pathname = usePathname();
   const section = useSelectedLayoutSegment();
-  if (isPersonalPath(pathname) || pathname === "/admin" || pathname?.startsWith("/admin/")) return null;
+  if (isPersonalPath(pathname) || isAdminPath(pathname)) return null;
 
   if (section === "share") {
     return (

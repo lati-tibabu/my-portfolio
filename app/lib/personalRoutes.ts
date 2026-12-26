@@ -12,3 +12,7 @@ export function isPersonalPath(pathname: string | null) {
 export function isMoviesPath(pathname: string | null) {
   return pathname === "/personal/movies" || pathname?.startsWith("/personal/movies/") === true;
 }
+
+export function isAdminPath(pathname: string | null) {
+  return pathname === "/admin" || pathname?.startsWith("/admin/") === true;
+}

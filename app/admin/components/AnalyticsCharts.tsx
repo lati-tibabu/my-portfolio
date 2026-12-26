@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, Doughnut, Line, Pie } from "react-chartjs-2";
 import { ArcElement, BarElement, CategoryScale, Chart as ChartJS, Filler, LinearScale, LineElement, PointElement, Tooltip } from "chart.js";
 import { sectionClass } from "../lib/constants";
@@ -9,8 +9,7 @@ import { decodeAnalyticsValue } from "../lib/analytics";
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, Filler, LinearScale, LineElement, PointElement, Tooltip);
 
-const ink = "#818cf8";
-const palette = ["#818cf8", "#34d399", "#fbbf24", "#f472b6", "#38bdf8", "#a78bfa", "#fb923c", "#2dd4bf"];
+const palette = ["#171717", "#626262", "#a5a5a5", "#d8d8d8", "#404040", "#828282", "#bfbfbf", "#eeeeee"];
 
 function countValues(events: VisitorEvent[], getValue: (event: VisitorEvent) => string | null, limit = 8) {
   const counts = new Map<string, number>();
@@ -36,11 +35,14 @@ function ChartCard({ title, subtitle, children }: { title: string; subtitle: str
 type AnalyticsChartScope = "overview" | "audience" | "navigation" | "technical";
 
 export default function AnalyticsCharts({ events, scope }: { events: VisitorEvent[]; scope: AnalyticsChartScope }) {
+  const chartsRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState({ text: "#555555", grid: "#dddddd", surface: "#ffffff" });
   useEffect(() => {
     const update = () => {
-      const css = getComputedStyle(document.documentElement);
-      setTheme({ text: css.getPropertyValue("--color-on-surface-variant").trim(), grid: css.getPropertyValue("--color-surface-border").trim(), surface: css.getPropertyValue("--color-surface-container-lowest").trim() });
+      const container = chartsRef.current;
+      if (!container) return;
+      const css = getComputedStyle(container);
+      setTheme({ text: css.getPropertyValue("--cd-on-surface-variant").trim(), grid: css.getPropertyValue("--cd-outline-variant").trim(), surface: css.getPropertyValue("--cd-surface-lowest").trim() });
     };
     update();
     const observer = new MutationObserver(update);
@@ -88,8 +90,8 @@ export default function AnalyticsCharts({ events, scope }: { events: VisitorEven
     return days;
   }, [events]);
 
-  return <div className="grid gap-5 xl:grid-cols-2">
-    {scope === "overview" && <div className="xl:col-span-2"><ChartCard title="Views over time" subtitle="Daily page views for the last 14 days."><Line data={{ labels: dailyViews.map((day) => day.label), datasets: [{ label: "Page views", data: dailyViews.map((day) => day.count), borderColor: ink, backgroundColor: "rgba(129,140,248,0.12)", pointBackgroundColor: ink, pointBorderColor: ink, pointRadius: 3, fill: true, tension: 0.3 }] }} options={{ ...chartOptions, plugins: { ...chartOptions.plugins, tooltip: { enabled: true } } }} /></ChartCard></div>}
+  return <div ref={chartsRef} className="grid gap-5 xl:grid-cols-2">
+    {scope === "overview" && <div className="xl:col-span-2"><ChartCard title="Views over time" subtitle="Daily page views for the last 14 days."><Line data={{ labels: dailyViews.map((day) => day.label), datasets: [{ label: "Page views", data: dailyViews.map((day) => day.count), borderColor: theme.text, backgroundColor: theme.grid, pointBackgroundColor: theme.text, pointBorderColor: theme.text, pointRadius: 3, fill: true, tension: 0.3 }] }} options={{ ...chartOptions, plugins: { ...chartOptions.plugins, tooltip: { enabled: true } } }} /></ChartCard></div>}
     {scope === "audience" && <>
       <ChartCard title="By country" subtitle="Visits grouped by country."><Doughnut data={ringData(charts.country)} options={ringOptions} /></ChartCard>
       <ChartCard title="By location" subtitle="Visits grouped by city, region, or country."><Bar data={barData(charts.location)} options={{ ...chartOptions, indexAxis: "y" as const }} /></ChartCard>
@@ -100,7 +102,7 @@ export default function AnalyticsCharts({ events, scope }: { events: VisitorEven
     {scope === "navigation" && <ChartCard title="By page" subtitle="Most visited pages in the loaded dataset."><Bar data={barData(charts.pages)} options={{ ...chartOptions, indexAxis: "y" as const }} /></ChartCard>}
     {scope === "technical" && <>
       <ChartCard title="By language" subtitle="Browser language distribution."><Bar data={barData(charts.language)} options={chartOptions} /></ChartCard>
-      <ChartCard title="All parameters" subtitle="How completely each analytics parameter is populated."><Line data={{ labels: allParameters.map(([label]) => label), datasets: [{ data: allParameters.map(([, count]) => count), borderColor: ink, backgroundColor: "rgba(129,140,248,0.12)", fill: true, tension: 0.3 }] }} options={chartOptions} /></ChartCard>
+      <ChartCard title="All parameters" subtitle="How completely each analytics parameter is populated."><Line data={{ labels: allParameters.map(([label]) => label), datasets: [{ data: allParameters.map(([, count]) => count), borderColor: theme.text, backgroundColor: theme.grid, fill: true, tension: 0.3 }] }} options={chartOptions} /></ChartCard>
       <div className="xl:col-span-2"><ChartCard title="By timezone" subtitle="Visitor timezone distribution."><Bar data={barData(charts.timezone)} options={{ ...chartOptions, indexAxis: "y" as const }} /></ChartCard></div>
     </>}
   </div>;

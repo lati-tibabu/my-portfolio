@@ -1,30 +1,23 @@
-"use client";
-
 import { adminNavItems } from "../lib/constants";
 import type { TabKey } from "../lib/types";
 
 type WorkspaceHeaderProps = {
-  activeTab: TabKey | "overview";
-  message: string;
-  busy: boolean;
+  activeTab: TabKey | "overview" | "analytics";
+  message?: string;
 };
 
-export default function WorkspaceHeader({
-  activeTab,
-  message,
-  busy,
-}: WorkspaceHeaderProps) {
+export default function WorkspaceHeader({ activeTab, message }: WorkspaceHeaderProps) {
+  const title = activeTab === "overview" ? "Portfolio overview" :
+    activeTab === "analytics" ? "Analytics" :
+      adminNavItems.find((item) => item.tab === activeTab)?.label;
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-surface-border)] pb-4">
+    <header className="pw-head">
       <div>
-        <p className="font-label text-[10px] uppercase tracking-[0.2em] text-[var(--color-on-surface-variant)]">
-          Workspace / {adminNavItems.find((item) => item.tab === activeTab)?.label ?? "Overview"}
-        </p>
-        <p role="status" aria-live="polite" className="mt-1 text-sm text-[var(--color-on-surface-variant)]">{message}</p>
+        <p className="pw-kicker">Content studio</p>
+        <h1 className="pw-title">{title}</h1>
+        {message && <p role="status" className="pw-subtitle">{message}</p>}
       </div>
-      <span className="rounded-full bg-[var(--studio-accent-soft)] border border-[var(--color-surface-border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">
-        {busy ? "Working" : "Ready"}
-      </span>
-    </div>
+    </header>
   );
 }

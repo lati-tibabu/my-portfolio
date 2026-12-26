@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { formatWorkspaceDate } from "../../components/WorkspaceWindow";
+import { personalTimezone } from "../../lib/personal/model";
 import AdminAnalyticsConsole from "./AdminAnalyticsConsole";
 
 export const metadata: Metadata = {
@@ -7,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminAnalyticsPage() {
-  return <AdminAnalyticsConsole />;
+  return <AdminAnalyticsConsole date={formatWorkspaceDate(personalTimezone)} />;
 }

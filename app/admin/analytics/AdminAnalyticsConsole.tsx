@@ -1,30 +1,40 @@
 "use client";
 
 import { useAdminAuth } from "../lib/useAdminAuth";
-import { sectionClass } from "../lib/constants";
 import AdminLoginScreen from "../components/AdminLoginScreen";
 import AdminSidebar from "../components/AdminSidebar";
+import AdminWorkspace from "../components/AdminWorkspace";
 import AnalyticsPanel from "../components/AnalyticsPanel";
+import WorkspaceHeader from "../components/WorkspaceHeader";
 
-export default function AdminAnalyticsConsole() {
+export default function AdminAnalyticsConsole({ date }: { date: string }) {
   const auth = useAdminAuth();
-
-  if (auth.loadingSession || auth.loadingProfile) {
-    return <div className={sectionClass}><p className="text-sm text-[var(--color-on-surface-variant)]">Loading admin session...</p></div>;
-  }
-
-  if (!auth.signedIn) {
-    return <AdminLoginScreen authEmail={auth.authEmail} authPassword={auth.authPassword} authMessage={auth.authMessage} busy={auth.busy} setAuthEmail={auth.setAuthEmail} setAuthPassword={auth.setAuthPassword} signIn={auth.signIn} />;
-  }
-
-  if (auth.adminRole !== "admin") {
-    return <div className={sectionClass}><p className="text-sm text-[var(--color-on-surface-variant)]">Only administrators can view analytics.</p></div>;
-  }
+  const ready = auth.signedIn && auth.adminRole === "admin" && !auth.loadingSession && !auth.loadingProfile;
 
   return (
-    <div className="admin-workspace mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[248px_1fr] lg:gap-8 lg:px-8 lg:py-8">
-      <AdminSidebar activeTab="analytics" userEmail={auth.sessionUser?.email} userRole="admin" />
-      <div className="min-w-0"><AnalyticsPanel /></div>
-    </div>
+    <AdminWorkspace
+      date={date}
+      signedIn={auth.signedIn && !auth.loadingProfile}
+      userEmail={auth.sessionUser?.email}
+      sidebar={ready ? <AdminSidebar activeTab="analytics" userRole="admin" /> : undefined}
+    >
+      {auth.loadingSession || auth.loadingProfile ? (
+        <div role="status" className="pw-card mx-auto max-w-md text-center">
+          <p className="pw-section-title">Loading admin session…</p>
+        </div>
+      ) : !auth.signedIn ? (
+        <AdminLoginScreen {...auth} />
+      ) : ready ? (
+        <>
+          <WorkspaceHeader activeTab="analytics" />
+          <AnalyticsPanel />
+        </>
+      ) : (
+        <div className="pw-card mx-auto max-w-md">
+          <h1 className="pw-section-title">Analytics access required</h1>
+          <p className="pw-subtitle">Only administrators can view analytics.</p>
+        </div>
+      )}
+    </AdminWorkspace>
   );
 }

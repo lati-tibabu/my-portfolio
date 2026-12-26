@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSelectedLayoutSegments } from "next/navigation";
-import { isPersonalPath } from "../lib/personalRoutes";
+import { isAdminPath, isPersonalPath } from "../lib/personalRoutes";
 import CommandPalette from "./CommandPalette";
 import Header from "./Header";
 import HeaderBar from "./HeaderBar";
@@ -13,7 +13,7 @@ export default function SiteHeader() {
   const [section] = useSelectedLayoutSegments();
 
   // The personal app brings its own sidebar and top bar.
-  if (isPersonalPath(pathname)) return null;
+  if (isPersonalPath(pathname) || isAdminPath(pathname)) return null;
 
   if (section === "share") {
     return <HeaderBar id="shared-note-top" zone="shared" actions={<ThemeToggle />} />;

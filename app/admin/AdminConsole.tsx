@@ -19,6 +19,7 @@ import type {
 } from "./lib/types";
 import AdminLoginScreen from "./components/AdminLoginScreen";
 import AdminSidebar from "./components/AdminSidebar";
+import AdminWorkspace from "./components/AdminWorkspace";
 import StudioOverview from "./components/StudioOverview";
 import WorkspaceHeader from "./components/WorkspaceHeader";
 import GraphicsPanel from "./components/GraphicsPanel";
@@ -34,7 +35,7 @@ import ResumePanel from "./components/ResumePanel";
 import McpPanel from "./components/McpPanel";
 import NotesPanel from "./components/NotesPanel";
 
-export default function AdminConsole() {
+export default function AdminConsole({ date }: { date: string }) {
   const auth = useAdminAuth();
   const [activeTab, setActiveTab] = useState<TabKey | "overview">("overview");
   const [initialDraft, setInitialDraft] = useState<BlogRecord>();
@@ -115,193 +116,168 @@ export default function AdminConsole() {
       : "Loading your admin profile";
 
     return (
-      <div className="flex min-h-[calc(100vh-80px)] w-full items-center justify-center px-6">
-        <div className="flex w-full max-w-sm flex-col items-center justify-center text-center">
-          <div
-            className="mb-5 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--color-outline)] bg-[var(--color-surface)] shadow-sm"
-            role="status"
-            aria-label={loadingLabel}
-          >
-            <span className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--color-on-surface)] border-r-transparent" />
-          </div>
-
-          <p className="text-sm font-medium text-[var(--color-on-surface)]">
-            {loadingLabel}
-          </p>
-          <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
-            Please wait a moment.
-          </p>
+      <AdminWorkspace date={date}>
+        <div role="status" className="pw-card mx-auto max-w-md text-center">
+          <p className="pw-section-title">{loadingLabel}…</p>
         </div>
-      </div>
+      </AdminWorkspace>
     );
   }
 
   if (!auth.signedIn) {
     return (
-      <AdminLoginScreen
-        authEmail={auth.authEmail}
-        authPassword={auth.authPassword}
-        authMessage={auth.authMessage}
-        busy={auth.busy}
-        setAuthEmail={auth.setAuthEmail}
-        setAuthPassword={auth.setAuthPassword}
-        signIn={auth.signIn}
-      />
+      <AdminWorkspace date={date}>
+        <AdminLoginScreen {...auth} />
+      </AdminWorkspace>
     );
   }
 
   if (!auth.adminRole) {
     return (
-      <div className="mx-auto max-w-xl space-y-4 px-6 py-16">
-        <h1 className="text-xl font-semibold">CMS access required</h1>
-        <p>Ask a portfolio administrator to grant this account access.</p>
-        <button className="btn" onClick={() => void supabaseBrowser.auth.signOut()}>
-          Sign out
-        </button>
-      </div>
+      <AdminWorkspace date={date} signedIn userEmail={auth.sessionUser?.email}>
+        <div className="pw-card mx-auto max-w-md">
+          <h1 className="pw-section-title">CMS access required</h1>
+          <p className="pw-subtitle">Ask a portfolio administrator to grant this account access.</p>
+        </div>
+      </AdminWorkspace>
     );
   }
 
   return (
-    <div className="admin-workspace mx-auto grid w-full min-w-0 max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8">
-      <AdminSidebar
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        userEmail={auth.sessionUser?.email}
-        userRole={auth.adminRole}
-      />
+    <AdminWorkspace
+      date={date}
+      signedIn
+      userEmail={auth.sessionUser?.email}
+      sidebar={<AdminSidebar activeTab={activeTab} onChange={handleTabChange} userRole={auth.adminRole} />}
+    >
+      <WorkspaceHeader activeTab={activeTab} message={message} />
+      {activeTab === "overview" && (
+        <StudioOverview
+          posts={blog}
+          products={marketplace.length}
+          graphics={graphics.length}
+          testimonials={testimonials.length}
+          loaded={loaded}
+          busy={busy}
+          isAdmin={auth.adminRole === "admin"}
+          onOpen={handleTabChange}
+          onEditDraft={(draft) => {
+            handleTabChange("blog");
+            setInitialDraft(draft);
+          }}
+        />
+      )}
 
-      <div className="min-w-0 space-y-5">
-        <WorkspaceHeader activeTab={activeTab} message={message} busy={busy} />
+      {activeTab === "graphics" && (
+        <GraphicsPanel
+          records={graphics}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+          adminName={auth.adminName}
+        />
+      )}
 
-        {activeTab === "overview" && (
-          <StudioOverview
-            posts={blog}
-            products={marketplace.length}
-            graphics={graphics.length}
-            testimonials={testimonials.length}
-            loaded={loaded}
-            busy={busy}
-            isAdmin={auth.adminRole === "admin"}
-            onOpen={handleTabChange}
-            onEditDraft={(draft) => {
-              handleTabChange("blog");
-              setInitialDraft(draft);
-            }}
-          />
-        )}
+      {activeTab === "marketplace" && (
+        <MarketplacePanel
+          records={marketplace}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+          adminName={auth.adminName}
+        />
+      )}
 
-        {activeTab === "graphics" && (
-          <GraphicsPanel
-            records={graphics}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-            adminName={auth.adminName}
-          />
-        )}
+      {activeTab === "blog" && (
+        <BlogPanel
+          key={initialDraft?.id ?? "blog"}
+          initialDraft={initialDraft}
+          records={blog}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+          adminName={auth.adminName}
+        />
+      )}
 
-        {activeTab === "marketplace" && (
-          <MarketplacePanel
-            records={marketplace}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-            adminName={auth.adminName}
-          />
-        )}
+      {activeTab === "testimonials" && (
+        <TestimonialsPanel
+          records={testimonials}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "blog" && (
-          <BlogPanel
-            key={initialDraft?.id ?? "blog"}
-            initialDraft={initialDraft}
-            records={blog}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-            adminName={auth.adminName}
-          />
-        )}
+      {activeTab === "hero" && auth.adminRole === "admin" && (
+        <HeroPanel
+          record={hero}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "testimonials" && (
-          <TestimonialsPanel
-            records={testimonials}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
+      {activeTab === "dev-journey" && auth.adminRole === "admin" && (
+        <DevJourneyPanel
+          records={devJourney}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "hero" && auth.adminRole === "admin" && (
-          <HeroPanel
-            record={hero}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
+      {activeTab === "certifications" && auth.adminRole === "admin" && (
+        <CertificationsPanel
+          records={certifications}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "dev-journey" && auth.adminRole === "admin" && (
-          <DevJourneyPanel
-            records={devJourney}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
+      {activeTab === "stats" && auth.adminRole === "admin" && (
+        <StatsPanel
+          records={stats}
+          reload={reload}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "certifications" && auth.adminRole === "admin" && (
-          <CertificationsPanel
-            records={certifications}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
+      {activeTab === "users" && auth.adminRole === "admin" && (
+        <UsersPanel
+          currentUserId={auth.sessionUser?.id}
+          currentUserEmail={auth.sessionUser?.email}
+          adminName={auth.adminName}
+          onAdminNameChange={auth.updateDisplayName}
+          busy={busy}
+          setBusy={setBusy}
+          setMessage={setMessage}
+        />
+      )}
 
-        {activeTab === "stats" && auth.adminRole === "admin" && (
-          <StatsPanel
-            records={stats}
-            reload={reload}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
+      {activeTab === "resume" && auth.adminRole === "admin" && <ResumePanel />}
+      {activeTab === "notes" && auth.adminRole === "admin" && (
+        <NotesPanel setMessage={setMessage} />
+      )}
+      {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
 
-        {activeTab === "users" && auth.adminRole === "admin" && (
-          <UsersPanel
-            currentUserId={auth.sessionUser?.id}
-            currentUserEmail={auth.sessionUser?.email}
-            adminName={auth.adminName}
-            onAdminNameChange={auth.updateDisplayName}
-            busy={busy}
-            setBusy={setBusy}
-            setMessage={setMessage}
-          />
-        )}
-
-        {activeTab === "resume" && auth.adminRole === "admin" && <ResumePanel />}
-        {activeTab === "notes" && auth.adminRole === "admin" && (
-          <NotesPanel setMessage={setMessage} />
-        )}
-        {activeTab === "mcp" && auth.adminRole === "admin" && <McpPanel />}
-
-        {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole) && (
-          <div className={sectionClass}>
-            <p className="text-sm text-[var(--color-on-surface-variant)]">
-              You do not have access to this section.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      {activeTab !== "overview" && !isTabAllowedForRole(activeTab, auth.adminRole) && (
+        <div className={sectionClass}>
+          <p className="text-sm text-[var(--color-on-surface-variant)]">
+            You do not have access to this section.
+          </p>
+        </div>
+      )}
+    </AdminWorkspace>
   );
 }

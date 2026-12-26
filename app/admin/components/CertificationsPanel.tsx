@@ -282,7 +282,6 @@ export default function CertificationsPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Certifications"
         subtitle="Credentials"
         count={records.length}
         views={[

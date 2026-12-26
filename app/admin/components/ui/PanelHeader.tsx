@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 export type PanelHeaderView = { key: string; label: string };
 
 export type PanelHeaderProps = {
-  title: string;
   subtitle?: string;
   count?: number | null;
   views?: PanelHeaderView[];
@@ -15,7 +14,6 @@ export type PanelHeaderProps = {
 };
 
 export default function PanelHeader({
-  title,
   subtitle,
   count,
   views,
@@ -26,16 +24,13 @@ export default function PanelHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="font-heading text-[28px] text-[var(--color-on-surface)]">
-          {title}
-        </h2>
         {count !== undefined && count !== null ? (
-          <span className="rounded-full bg-[var(--color-surface-container)] px-3 py-1 text-xs font-semibold text-[var(--color-on-surface-variant)]">
+          <span className="pw-badge">
             {count}
           </span>
         ) : null}
         {subtitle ? (
-          <span className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">
+          <span className="pw-meta">
             {subtitle}
           </span>
         ) : null}
@@ -47,11 +42,7 @@ export default function PanelHeader({
             type="button"
             onClick={() => onViewChange?.(item.key)}
             aria-pressed={view === item.key}
-            className={`rounded-lg px-4 py-2 text-xs font-medium ${
-              view === item.key
-                ? "studio-primary"
-                : "border border-[var(--color-surface-border)] text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-container-low)]"
-            }`}
+            className={`pw-btn pw-btn-sm ${view === item.key ? "pw-btn-primary" : ""}`}
           >
             {item.label}
           </button>

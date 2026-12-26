@@ -325,7 +325,6 @@ export default function DevJourneyPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Dev Journey"
         subtitle="Project highlights"
         count={records.length}
         views={[

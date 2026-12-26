@@ -193,7 +193,6 @@ export default function UsersPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Users"
         subtitle="Admin accounts"
         count={users.length}
         views={[]}

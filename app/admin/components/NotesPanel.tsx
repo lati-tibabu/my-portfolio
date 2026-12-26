@@ -75,7 +75,6 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
   return (
     <div className="min-w-0 space-y-4">
       <PanelHeader
-        title="Notes"
         subtitle="Private notes"
         count={notes.length}
         views={[

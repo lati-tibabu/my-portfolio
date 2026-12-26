@@ -248,7 +248,6 @@ export default function McpPanel() {
   return (
     <div className="space-y-5">
       <PanelHeader
-        title="MCP & Agents"
         subtitle="Connect Antigravity, Claude, or Cursor to manage blog posts and CMS content"
         count={testResult?.tools?.length}
       />

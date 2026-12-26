@@ -11,7 +11,7 @@ import { decodeAnalyticsValue } from "../lib/analytics";
 import Pagination from "./ui/Pagination";
 import Button from "./ui/Button";
 
-const cardClass = "rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4";
+const cardClass = "pw-card pw-card-muted p-4";
 const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 type ClearRange = "week" | "month" | "quarter" | "year" | "all";
 type AnalyticsTab = "overview" | "audience" | "navigation" | "technical";
@@ -129,7 +129,7 @@ export default function AnalyticsPanel() {
             <h2 className="mt-2 font-heading text-3xl">Visitor analytics</h2>
             <p className="mt-2 text-sm text-[var(--color-on-surface-variant)]">Understand your audience, discover popular pages, and follow visitor activity. Based on the latest 500 page views.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="button" onClick={exportCsv} disabled={events.length === 0} className="rounded-lg border border-[var(--color-on-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent-text)] disabled:cursor-not-allowed disabled:opacity-40"><FiDownload className="mr-2 inline" aria-hidden />Export CSV</button>
             <button type="button" onClick={() => void loadEvents()} className="rounded-lg border border-[var(--color-on-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent-text)]"><FiRefreshCw className="mr-2 inline" aria-hidden />Refresh</button>
             <div className="relative">
@@ -160,11 +160,11 @@ export default function AnalyticsPanel() {
             </div>
           </div>
         </div>
-        {error && <p className="mt-4 text-sm text-red-600">Could not load analytics: {error}</p>}
-        <div className="analytics-metrics mt-6 grid gap-4 sm:grid-cols-3">
-          <div className={cardClass}><FiActivity size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Page views</p><p className="mt-1 text-3xl font-semibold">{events.length}</p></div>
-          <div className={cardClass}><FiUsers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Unique visitors</p><p className="mt-1 text-3xl font-semibold">{uniqueVisitors}</p></div>
-          <div className={cardClass}><FiLayers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Sessions</p><p className="mt-1 text-3xl font-semibold">{sessions}</p></div>
+        {error && <p className="pw-error">Could not load analytics: {error}</p>}
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <div className={cardClass}><FiActivity size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Page views</p><p className="pa-figure mt-2">{events.length}</p></div>
+          <div className={cardClass}><FiUsers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Unique visitors</p><p className="pa-figure mt-2">{uniqueVisitors}</p></div>
+          <div className={cardClass}><FiLayers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Sessions</p><p className="pa-figure mt-2">{sessions}</p></div>
         </div>
       </section>
 

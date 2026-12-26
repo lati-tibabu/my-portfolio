@@ -30,10 +30,10 @@ export default function ListCard({
 }: ListCardProps) {
   return (
     <article
-      className={`studio-list-card group rounded-xl border p-4 shadow-sm transition-all sm:p-5 ${
+      className={`studio-list-card group rounded-[20px] border p-4 transition-colors sm:p-5 ${
         selected
           ? "border-[var(--color-electric-blue)] bg-[var(--color-electric-blue)]/5"
-          : "border-[var(--color-surface-border)] hover:shadow-md"
+          : "border-[var(--color-surface-border)]"
       }`}
     >
       <div

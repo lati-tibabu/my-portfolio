@@ -233,7 +233,6 @@ export default function GraphicsPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Graphics"
         subtitle="Visual work"
         count={records.length}
         views={[

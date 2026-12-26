@@ -165,7 +165,6 @@ export default function StatsPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Stats"
         subtitle="Home page cards"
         count={records.length}
         views={[

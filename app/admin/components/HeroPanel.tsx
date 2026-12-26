@@ -139,7 +139,6 @@ export default function HeroPanel({
   return (
     <div className="space-y-4">
       <PanelHeader
-        title="Hero"
         subtitle="Home page header"
         views={[]}
         view="edit"
