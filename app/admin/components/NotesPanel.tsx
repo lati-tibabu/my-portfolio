@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import NoteEditor from "../../components/NoteEditor";
 import WorkspaceHeader from "./WorkspaceHeader";
+import AdminNoteWorkspace from "./AdminNoteWorkspace";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { NOTE_COLUMNS, noteFromRow, readingMinutes, type Note } from "../../lib/notesShared";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
@@ -13,7 +14,6 @@ import {
   ConfirmDialog,
   EmptyState,
   ListCard,
-  EditorHeader,
   RowMenu,
   Pagination,
   StatusPill,
@@ -80,8 +80,8 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
         <NoteEditor
           key={editing?.id ?? "new"}
           note={editing}
-          renderActions={(actions) => (
-            <EditorHeader tab="notes" title={editing ? "Edit note" : "New note"}>{actions}</EditorHeader>
+          renderWorkspace={(slots) => (
+            <AdminNoteWorkspace editing={Boolean(editing)} slots={slots} />
           )}
           onCancel={() => setView("list")}
           onSaved={() => {

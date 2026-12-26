@@ -490,3 +490,9 @@ button.studio-record-title:hover { text-decoration: underline; text-underline-of
 .studio-mcp-connections > li + li {
   border-top: 1px solid var(--cd-outline-variant);
 }
+
+.studio-note-preview-content {
+  min-width: 0;
+  max-height: 65vh;
+  overflow: auto;
+}

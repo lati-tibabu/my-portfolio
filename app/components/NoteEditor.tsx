@@ -17,7 +17,24 @@ type NoteEditorProps = {
   /** Called after a successful save/delete instead of navigating (admin tab). */
   onSaved?: (note: Note) => void;
   onCancel?: () => void;
-  renderActions?: (actions: ReactNode) => ReactNode;
+  renderWorkspace?: (slots: NoteEditorSlots) => ReactNode;
+};
+
+export type NoteEditorSlots = {
+  saveAction: ReactNode;
+  cancelAction: ReactNode;
+  titleInput: ReactNode;
+  tagsInput: ReactNode;
+  contentInput: ReactNode;
+  preview: ReactNode;
+  cover: ReactNode;
+  layoutSetting: ReactNode;
+  pinSetting: ReactNode;
+  uploadHtml: ReactNode;
+  error: string;
+  dirty: boolean;
+  format: "html" | "md";
+  hasCover: boolean;
 };
 
 const STARTER = "# Title\n\nWrite Markdown, or start with `<!DOCTYPE html>` or an HTML tag for an interactive note (HTML + CSS + JS, sandboxed).\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
@@ -38,7 +55,7 @@ const ensureUniqueSlug = async (base: string, excludeId?: string) => {
   }
 };
 
-export default function NoteEditor({ note, onSaved, onCancel, renderActions }: NoteEditorProps) {
+export default function NoteEditor({ note, onSaved, onCancel, renderWorkspace }: NoteEditorProps) {
   const router = useRouter();
   const [title, setTitle] = useState(note?.title ?? "");
   const [content, setContent] = useState(note?.content ?? STARTER);
@@ -202,135 +219,191 @@ export default function NoteEditor({ note, onSaved, onCancel, renderActions }: N
     setDirty(true);
   };
 
-  const actions = (
-    <>
-      <button
-        type="button"
-        onClick={() => void save()}
-        disabled={saving}
-        className={renderActions ? "pw-btn pw-btn-primary disabled:opacity-60" : "rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"}
-      >
-        {saving ? "Saving…" : note ? "Save changes" : "Create note"}
-      </button>
-      {onCancel ? (
-        <button type="button" onClick={onCancel} className={renderActions ? "pw-btn" : "rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"}>
-          Cancel
-        </button>
-      ) : (
-        <Link
-          href={note ? `/notes/${note.slug}` : "/notes"}
-          className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"
-        >
-          Cancel
-        </Link>
-      )}
-    </>
+  const saveAction = (
+    <button
+      type="button"
+      onClick={() => void save()}
+      disabled={saving}
+      className={renderWorkspace
+        ? "pw-btn pw-btn-primary disabled:opacity-60"
+        : "rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"}
+    >
+      {saving ? "Saving…" : note ? "Save changes" : "Create note"}
+    </button>
+  );
+  const cancelAction = onCancel ? (
+    <button
+      type="button"
+      onClick={onCancel}
+      disabled={renderWorkspace ? saving : undefined}
+      className={renderWorkspace ? "pw-btn" : "rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"}
+    >
+      Cancel
+    </button>
+  ) : (
+    <Link
+      href={note ? `/notes/${note.slug}` : "/notes"}
+      className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"
+    >
+      Cancel
+    </Link>
   );
 
-  return (
-    <div className="space-y-4">
-      {renderActions?.(actions)}
-      {!note && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <input
-            ref={htmlInputRef}
-            type="file"
-            accept=".html,.htm,text/html"
-            aria-label="HTML file"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              // Reset so the same file can be chosen again.
-              event.target.value = "";
-              if (file) void importHtml(file);
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => htmlInputRef.current?.click()}
-            disabled={saving}
-            className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm font-semibold hover:bg-[var(--color-surface-container-low)] disabled:opacity-60"
-          >
-            Upload HTML file
-          </button>
-          <p className="text-xs text-[var(--color-on-surface-variant)]">
-            You choose how it looks, then the note is created. The title comes from the file unless you enter one below.
-          </p>
-        </div>
-      )}
-      {pendingHtml && (
-        <HtmlLayoutDialog
-          fileName={pendingHtml.fileName}
-          replacesDraft={content !== STARTER && content.trim() !== ""}
-          onChoose={createFromHtml}
-          onCancel={() => setPendingHtml(null)}
-        />
-      )}
-
-      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-        <input
-          aria-label="Title"
-          placeholder="Note title"
-          className={`${field} font-heading text-lg`}
-          value={title}
-          onChange={(event) => touch(setTitle)(event.target.value)}
-        />
-        <input
-          aria-label="Tags"
-          placeholder="tags, comma separated"
-          className={field}
-          value={tagsText}
-          onChange={(event) => touch(setTagsText)(event.target.value)}
-        />
-      </div>
-
-      <fieldset disabled={saving} className="min-w-0">
-        <legend className="mb-2 text-sm font-semibold">Cover image (optional)</legend>
-        <ImageUploader
-          file={coverFile}
-          onFileChange={touch(setCoverFile)}
-          imageUrl={coverUrl}
-          onImageUrlChange={touch(setCoverUrl)}
-          title={title || "Note cover"}
-          accept={COVER_IMAGE_TYPES.join(",")}
-          description="Uploaded covers are publicly accessible by their image URL."
-        />
-        {(coverFile || coverUrl.trim()) && (
-          <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              role="switch"
-              className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
-              checked={showCoverOnNote}
-              onChange={(event) => touch(setShowCoverOnNote)(event.target.checked)}
-            />
-            <span>
-              Show cover on the note
-              <span className="block text-xs text-[var(--color-on-surface-variant)]">
-                Shared link previews still use the cover when this is off.
-              </span>
-            </span>
-          </label>
-        )}
-      </fieldset>
-
-      {format === "html" && (
-        <label className="flex cursor-pointer items-center gap-3 text-sm">
+  const titleInput = (
+    <input
+      aria-label="Title"
+      placeholder="Note title"
+      className={renderWorkspace ? "studio-blog-title" : `${field} font-heading text-lg`}
+      value={title}
+      onChange={(event) => touch(setTitle)(event.target.value)}
+    />
+  );
+  const tagsInput = (
+    <input
+      aria-label="Tags"
+      placeholder="tags, comma separated"
+      className={renderWorkspace ? "pw-input" : field}
+      value={tagsText}
+      onChange={(event) => touch(setTagsText)(event.target.value)}
+    />
+  );
+  const contentInput = (
+    <textarea
+      aria-label="Note content (Markdown or HTML)"
+      spellCheck
+      className={renderWorkspace
+        ? "pw-textarea studio-blog-markdown"
+        : `${field} min-h-[60vh] resize-y font-mono leading-relaxed ${mobileTab === "preview" ? "hidden lg:block" : ""}`}
+      value={content}
+      onChange={(event) => touch(setContent)(event.target.value)}
+    />
+  );
+  const pinSetting = (
+    <label className={renderWorkspace ? "studio-blog-check" : "ml-auto flex items-center gap-2 text-sm"}>
+      <input
+        type="checkbox"
+        className="h-4 w-4 accent-[var(--color-electric-blue)]"
+        checked={isPinned}
+        onChange={(event) => touch(setIsPinned)(event.target.checked)}
+      />
+      Pin to top
+    </label>
+  );
+  const cover = (
+    <fieldset disabled={saving} className="min-w-0">
+      {!renderWorkspace && <legend className="mb-2 text-sm font-semibold">Cover image (optional)</legend>}
+      <ImageUploader
+        file={coverFile}
+        onFileChange={touch(setCoverFile)}
+        imageUrl={coverUrl}
+        onImageUrlChange={touch(setCoverUrl)}
+        title={title || "Note cover"}
+        accept={COVER_IMAGE_TYPES.join(",")}
+        description="Uploaded covers are publicly accessible by their image URL."
+      />
+      {(coverFile || coverUrl.trim()) && (
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
           <input
             type="checkbox"
             role="switch"
             className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
-            checked={htmlFullPage}
-            onChange={(event) => touch(setHtmlFullPage)(event.target.checked)}
+            checked={showCoverOnNote}
+            onChange={(event) => touch(setShowCoverOnNote)(event.target.checked)}
           />
           <span>
-            Show the HTML as it is
+            Show cover on the note
             <span className="block text-xs text-[var(--color-on-surface-variant)]">
-              Fills the whole window with its own styles, without the note&apos;s title, cover or theme.
+              Shared link previews still use the cover when this is off.
             </span>
           </span>
         </label>
       )}
+    </fieldset>
+  );
+  const layoutSetting = format === "html" ? (
+    <label className={renderWorkspace ? "studio-blog-check" : "flex cursor-pointer items-center gap-3 text-sm"}>
+      <input
+        type="checkbox"
+        role="switch"
+        className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
+        checked={htmlFullPage}
+        onChange={(event) => touch(setHtmlFullPage)(event.target.checked)}
+      />
+      <span>
+        Show the HTML as it is
+        <span className="block text-xs text-[var(--color-on-surface-variant)]">
+          Fills the whole window with its own styles, without the note&apos;s title, cover or theme.
+        </span>
+      </span>
+    </label>
+  ) : null;
+  const uploadHtml = note ? null : (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <input
+        ref={htmlInputRef}
+        type="file"
+        accept=".html,.htm,text/html"
+        aria-label="HTML file"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Reset so the same file can be chosen again.
+          event.target.value = "";
+          if (file) void importHtml(file);
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => htmlInputRef.current?.click()}
+        disabled={saving}
+        className={renderWorkspace
+          ? "pw-btn disabled:opacity-60"
+          : "rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm font-semibold hover:bg-[var(--color-surface-container-low)] disabled:opacity-60"}
+      >
+        Upload HTML file
+      </button>
+      {!renderWorkspace && (
+        <p className="text-xs text-[var(--color-on-surface-variant)]">
+          You choose how it looks, then the note is created. The title comes from the file unless you enter one below.
+        </p>
+      )}
+    </div>
+  );
+  const importDialog = pendingHtml ? (
+    <HtmlLayoutDialog
+      fileName={pendingHtml.fileName}
+      replacesDraft={content !== STARTER && content.trim() !== ""}
+      onChoose={createFromHtml}
+      onCancel={() => setPendingHtml(null)}
+    />
+  ) : null;
+  const previewContent = debouncedContent.trim() ? preview : (
+    <p className="text-sm text-[var(--color-on-surface-variant)]">Preview appears here.</p>
+  );
+
+  if (renderWorkspace) {
+    return (
+      <>
+        {renderWorkspace({
+          saveAction, cancelAction, titleInput, tagsInput, contentInput, cover, layoutSetting, pinSetting,
+          uploadHtml, error, dirty, format, hasCover: Boolean(coverFile || coverUrl.trim()),
+          preview: previewContent,
+        })}
+        {importDialog}
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {uploadHtml}
+      {importDialog}
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+        {titleInput}
+        {tagsInput}
+      </div>
+      {cover}
+      {layoutSetting}
 
       <div className="flex items-center justify-between gap-3 lg:hidden">
         <div className="inline-flex rounded-full border border-[var(--color-surface-border)] p-1 text-xs font-semibold">
@@ -350,39 +423,22 @@ export default function NoteEditor({ note, onSaved, onCancel, renderActions }: N
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-        <textarea
-          aria-label="Note content (Markdown or HTML)"
-          spellCheck
-          className={`${field} min-h-[60vh] resize-y font-mono leading-relaxed ${
-            mobileTab === "preview" ? "hidden lg:block" : ""
-          }`}
-          value={content}
-          onChange={(event) => touch(setContent)(event.target.value)}
-        />
+        {contentInput}
         <div
           className={`min-w-0 overflow-auto rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] p-5 lg:max-h-[75vh] ${
             mobileTab === "write" ? "hidden lg:block" : ""
           }`}
         >
-          {debouncedContent.trim() ? preview : (
-            <p className="text-sm text-[var(--color-on-surface-variant)]">Preview appears here.</p>
-          )}
+          {previewContent}
         </div>
       </div>
 
       {error ? <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p> : null}
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-3 shadow-lg">
-        {!renderActions && actions}
-        <label className="ml-auto flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-[var(--color-electric-blue)]"
-            checked={isPinned}
-            onChange={(event) => touch(setIsPinned)(event.target.checked)}
-          />
-          Pin to top
-        </label>
+        {saveAction}
+        {cancelAction}
+        {pinSetting}
         <span className="hidden text-xs text-[var(--color-on-surface-variant)] sm:inline">
           {dirty ? "Unsaved changes · " : ""}Ctrl/⌘+S to save
         </span>
