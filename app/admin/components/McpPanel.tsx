@@ -10,6 +10,7 @@ import {
   FiTerminal,
   FiZap,
 } from "react-icons/fi";
+import { TOOL_GROUPS } from "../../lib/mcp/toolDirectory";
 import { sectionClass } from "../lib/constants";
 import { Button, FormField, FormSection, PanelHeader, StatusPill } from "./ui";
 
@@ -26,73 +27,6 @@ type LiveTestResult = {
   resources?: Array<{ name: string; uri: string }>;
   prompts?: Array<{ name: string; description?: string }>;
 };
-
-const TOOL_GROUPS = [
-  {
-    group: "Blog & Comments",
-    items: [
-      { name: "list_blog_posts", desc: "List published or draft posts with view counts" },
-      { name: "get_blog_post", desc: "Read full markdown/HTML body by slug or id" },
-      { name: "create_blog_post", desc: "Publish or save draft Markdown/HTML post with auto-slug" },
-      { name: "update_blog_post", desc: "Update title, slug, content, tags, cover, or draft state" },
-      { name: "set_blog_publish_state", desc: "Toggle between published and draft" },
-      { name: "delete_blog_post", desc: "Delete a blog post" },
-      { name: "get_most_viewed_blogs", desc: "Top published posts ranked by view_count" },
-      { name: "list_blog_comments", desc: "Inspect reader comments" },
-      { name: "moderate_blog_comment", desc: "Approve, hide, or delete a comment" },
-    ],
-  },
-  {
-    group: "Products & Graphics",
-    items: [
-      { name: "list_marketplace_items", desc: "List Odoo apps, themes, and digital tools" },
-      { name: "create_marketplace_item", desc: "Publish a new product listing" },
-      { name: "update_marketplace_item", desc: "Update product metadata, price, or HTML details" },
-      { name: "delete_marketplace_item", desc: "Delete a product listing" },
-      { name: "list_graphics", desc: "List graphics portfolio items" },
-      { name: "create_graphic", desc: "Add a new poster, banner, or brand item" },
-      { name: "update_graphic", desc: "Edit an existing graphic entry" },
-      { name: "delete_graphic", desc: "Remove a graphic entry" },
-    ],
-  },
-  {
-    group: "Notes",
-    items: [
-      { name: "set_note_cover_image", desc: "Set or clear the cover image shown in a note’s shared link preview" },
-    ],
-  },
-  {
-    group: "Movies & Watch Tracker",
-    items: [
-      { name: "list_movies / get_movie / create_movie / import_movies / update_movie / delete_movie", desc: "Manage movie descriptions, cast, posters, banners, trailers, and ratings" },
-      { name: "list_movie_viewings / log_movie_viewing / update_movie_viewing / delete_movie_viewing", desc: "Manage watch and rewatch history" },
-      { name: "list_movie_projects / get_movie_project / create_movie_project / update_movie_project / delete_movie_project", desc: "Manage watch projects, schedules, and archives" },
-      { name: "replace_movie_project_queue / set_project_movie_watched", desc: "Reorder movie queues and track progress" },
-    ],
-  },
-  {
-    group: "Resume",
-    items: [
-      { name: "upload_resume", desc: "Publish a PDF from an attachment, URL, or base64" },
-      { name: "get_current_resume", desc: "Get the published resume and public URL" },
-      { name: "list_resume_versions", desc: "List saved resume versions and IDs" },
-      { name: "restore_resume_version", desc: "Publish a saved resume version by ID" },
-    ],
-  },
-  {
-    group: "Site Sections, Media & Analytics",
-    items: [
-      { name: "get_hero_content / update_hero_content", desc: "Read or update homepage hero & availability" },
-      { name: "list_testimonials / create_testimonial / update_testimonial / delete_testimonial", desc: "Manage client testimonials" },
-      { name: "list_dev_journey / upsert_dev_journey / delete_dev_journey", desc: "Manage project journey slides" },
-      { name: "list_stats / upsert_stat / delete_stat", desc: "Manage homepage numbers panel" },
-      { name: "list_certifications / upsert_certification / delete_certification", desc: "Manage About certifications" },
-      { name: "upload_media", desc: "Upload an image from an attachment, HTTPS URL, or base64. Local stdio also accepts a file path." },
-      { name: "search_portfolio_content", desc: "Search across blogs, products, graphics, and projects" },
-      { name: "get_portfolio_analytics", desc: "Visitor traffic summary + top blog posts" },
-    ],
-  },
-];
 
 export default function McpPanel() {
   const [origin, setOrigin] = useState("https://latitibabu.com");

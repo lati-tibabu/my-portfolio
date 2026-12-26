@@ -109,6 +109,27 @@ const errorResult = (error: unknown) => {
   };
 };
 
+const catalogTarget = {
+  id: z.string().uuid().optional(),
+  slug: z.string().trim().min(1).optional(),
+};
+
+async function resolveCatalogItem(
+  table: "graphics_items" | "marketplace_items",
+  { id, slug }: { id?: string; slug?: string },
+) {
+  const identifier = id ?? slug;
+  if (!identifier || (id && slug)) throw new Error("Provide exactly one ID or slug.");
+  const { data, error } = await getServiceClient()
+    .from(table)
+    .select("*")
+    .eq(id ? "id" : "slug", identifier)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error(`Item not found (${identifier}).`);
+  return data;
+}
+
 const resolveBlogTarget = async (
   client: SupabaseClient,
   id?: string,
@@ -688,6 +709,20 @@ export function createPortfolioMcpServer({
     },
   );
 
+  server.registerTool("get_graphic", {
+    title: "Get graphics item",
+    description: "Fetch a graphics entry by ID or slug, including its image and full HTML.",
+    inputSchema: catalogTarget,
+    annotations: { readOnlyHint: true },
+  }, async (target) => {
+    try {
+      const item = await resolveCatalogItem("graphics_items", target);
+      return jsonResult({ item, galleryUrl: `${getSiteUrl()}/graphics` });
+    } catch (err) {
+      return errorResult(err);
+    }
+  });
+
   server.registerTool(
     "create_graphic",
     {
@@ -830,23 +865,25 @@ export function createPortfolioMcpServer({
     "list_marketplace_items",
     {
       title: "List marketplace products",
-      description: "List digital products / Odoo apps in the marketplace.",
+      description: "List marketplace products, or inspect the homepage selection in display order with featuredOnly.",
       inputSchema: {
         category: z.string().optional(),
+        featuredOnly: z.boolean().optional().describe("Return explicitly featured products in homepage order."),
         limit: z.number().int().min(1).max(100).optional().default(30),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ category, limit }) => {
+    async ({ category, featuredOnly, limit }) => {
       try {
         const client = getServiceClient();
         let query = client
           .from("marketplace_items")
-          .select("*")
-          .order("published_at", { ascending: false })
-          .limit(limit);
+          .select("*");
+        if (featuredOnly) {
+          query = query.eq("is_featured", true).order("featured_order", { ascending: true, nullsFirst: false });
+        }
         if (category) query = query.eq("category", category);
-        const { data, error } = await query;
+        const { data, error } = await query.order("published_at", { ascending: false }).limit(limit);
         if (error) throw error;
         const siteUrl = getSiteUrl();
         return jsonResult({
@@ -861,6 +898,43 @@ export function createPortfolioMcpServer({
       }
     },
   );
+
+  server.registerTool("get_marketplace_item", {
+    title: "Get marketplace product",
+    description: "Fetch a product by ID or slug, including its full listing and featured status when available.",
+    inputSchema: catalogTarget,
+    annotations: { readOnlyHint: true },
+  }, async (target) => {
+    try {
+      const item = await resolveCatalogItem("marketplace_items", target);
+      return jsonResult({ item, url: `${getSiteUrl()}/marketplace/${item.slug}` });
+    } catch (err) {
+      return errorResult(err);
+    }
+  });
+
+  server.registerTool("set_featured_marketplace_items", {
+    title: "Set homepage featured products",
+    description: "Replace the complete homepage product selection in the supplied order. Pass up to six product IDs, or an empty list to restore the newest-products fallback. Only call when the user asks to change the homepage selection.",
+    inputSchema: {
+      ids: z.array(z.string().uuid()).max(6).describe("Marketplace product IDs in homepage display order."),
+    },
+    annotations: { destructiveHint: true, idempotentHint: true },
+  }, async ({ ids }) => {
+    try {
+      if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) {
+        throw new Error("Product IDs must be distinct.");
+      }
+      const { data, error } = await getServiceClient().rpc("set_featured_marketplace_items", { p_ids: ids });
+      if (error?.code === "PGRST202") {
+        throw new Error("Apply 20261226_set_featured_marketplace_items.sql to Supabase first.");
+      }
+      if (error) throw error;
+      return jsonResult({ items: data, usesNewestFallback: ids.length === 0 });
+    } catch (err) {
+      return errorResult(err);
+    }
+  });
 
   server.registerTool(
     "create_marketplace_item",

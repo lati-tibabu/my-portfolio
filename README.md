@@ -55,6 +55,8 @@ Browser clients on additional origins require `MCP_ALLOWED_ORIGINS`, a comma-sep
 
 `upload_media` accepts PNG, JPEG, GIF, or WebP images. Provide one of `file` (an attachment with `download_url` and `file_id`), `sourceUrl` (a direct HTTPS image download URL), or `base64Data`. Attachments and URLs support up to 10 MiB. Base64 and local stdio file paths support up to 3 MiB. For a note cover, upload to `folder: "note-covers"`, then pass the returned `imageUrl` to `set_note_cover_image` as `coverImageUrl`.
 
+Use `get_marketplace_item` and `get_graphic` to fetch full entries by ID or slug. Set `featuredOnly: true` on `list_marketplace_items` to see the explicit homepage selection in display order. `set_featured_marketplace_items` replaces that selection with up to six product IDs in order. An empty list restores the homepage's newest-products fallback. Existing Supabase projects must apply `supabase/migrations/20261226_set_featured_marketplace_items.sql` to enable the write tool.
+
 ## Database Migrations
 
 Run `supabase/schema.sql` for fresh setups, or apply incremental files in `supabase/migrations/` (including `supabase/migrations/20261203_blog_views.sql` for blog post `view_count` tracking and the `increment_blog_view` RPC).

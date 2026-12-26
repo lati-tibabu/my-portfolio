@@ -12,6 +12,7 @@
     "seed:stats": "tsx scripts/seed-stats-only.ts",
     "seed:dev-journey": "tsx scripts/seed-dev-journey-only.ts",
     "seed:certifications": "tsx scripts/seed-certifications-only.ts",
+    "test:mcp": "node --import tsx scripts/mcp-tools.test.ts",
     "test:resume": "node --import tsx scripts/resume.test.ts"
   },
   "dependencies": {
