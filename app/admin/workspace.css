@@ -90,3 +90,123 @@
     padding: 12px;
   }
 }
+
+.studio-blog {
+  --studio-blog-top: 68px;
+  container-type: inline-size;
+}
+
+.studio-blog-header {
+  position: sticky;
+  top: var(--studio-blog-top);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface);
+}
+
+.studio-blog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-blog-status {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.studio-blog-layout,
+.studio-blog-details,
+.studio-blog-settings {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.studio-blog-layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.studio-blog-writing {
+  min-width: 0;
+}
+
+.studio-blog-title {
+  padding-block: 6px 12px;
+  border-bottom: 1px solid var(--cd-outline-variant);
+  color: var(--cd-on-surface);
+  font: 400 clamp(1.75rem, 4vw, 2.75rem)/1.2 var(--font-heading), Georgia, serif;
+  letter-spacing: -.035em;
+}
+
+.studio-blog-title::placeholder {
+  color: var(--cd-outline);
+}
+
+.studio-blog-body-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 24px 12px;
+}
+
+.studio-blog-writing .studio-editor,
+.studio-blog-writing textarea {
+  min-height: 360px;
+}
+
+.studio-blog-markdown {
+  font-family: var(--font-mono), monospace;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.studio-blog-preview [tabindex="-1"] {
+  scroll-margin-top: calc(var(--studio-blog-top) + 190px);
+}
+
+.studio-blog-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .84rem;
+  color: var(--cd-on-surface-variant);
+}
+
+@container (min-width: 740px) {
+  .studio-blog-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
+  }
+
+  .studio-blog-layout-preview {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .studio-blog { --studio-blog-top: 76px; }
+}
+
+@media (max-width: 639px) {
+  .studio-blog-header .pw-title { font-size: 2rem; }
+  .studio-blog .pw-card { padding: 16px; }
+  .studio-blog-actions .pw-btn { min-height: 36px; padding-inline: 10px; }
+}
+
+@media (max-width: 480px) {
+  .studio-blog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}

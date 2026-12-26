@@ -150,7 +150,7 @@ export default function AdminConsole({ date }: { date: string }) {
       userEmail={auth.sessionUser?.email}
       sidebar={<AdminSidebar activeTab={activeTab} onChange={handleTabChange} userRole={auth.adminRole} />}
     >
-      <WorkspaceHeader activeTab={activeTab} message={message} />
+      {activeTab !== "blog" && <WorkspaceHeader activeTab={activeTab} message={message} />}
       {activeTab === "overview" && (
         <StudioOverview
           posts={blog}
@@ -197,6 +197,7 @@ export default function AdminConsole({ date }: { date: string }) {
           records={blog}
           reload={reload}
           busy={busy}
+          message={message}
           setBusy={setBusy}
           setMessage={setMessage}
           adminName={auth.adminName}
