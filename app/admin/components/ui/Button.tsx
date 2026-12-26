@@ -11,13 +11,6 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   children: ReactNode;
 };
 
-const variantClass: Record<Variant, string> = {
-  primary: "pw-btn-primary",
-  secondary: "",
-  danger: "text-[var(--color-error)] hover:bg-[var(--cd-error-container)]",
-  ghost: "border-transparent bg-transparent text-[var(--color-on-surface-variant)]",
-};
-
 export default function Button({
   variant = "secondary",
   size = "md",
@@ -29,7 +22,8 @@ export default function Button({
   return (
     <button
       type={type}
-      className={`pw-btn ${variantClass[variant]} ${size === "sm" ? "pw-btn-sm" : ""} disabled:pointer-events-none disabled:opacity-60 ${className}`}
+      data-variant={variant}
+      className={`pw-btn ${variant === "primary" ? "pw-btn-primary" : ""} ${size === "sm" ? "pw-btn-sm" : ""} disabled:pointer-events-none disabled:opacity-60 ${className}`}
       {...rest}
     >
       {children}

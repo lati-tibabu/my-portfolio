@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import { useState } from "react";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { inputClass } from "../lib/constants";
@@ -15,7 +16,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   Toolbar,
 } from "./ui";
@@ -164,16 +166,9 @@ export default function StatsPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Home page cards"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-        ]}
-        view={view}
-        onViewChange={(next) => (next === "edit" ? startNew() : setView("list"))}
-      />
+      {view === "list" && (
+        <WorkspaceHeader activeTab="stats" count={records.length} actions={<Button variant="primary" onClick={startNew}>Add stat</Button>} />
+      )}
 
       {view === "list" ? (
         <div className="space-y-4">
@@ -212,7 +207,6 @@ export default function StatsPanel({
               <EmptyState
                 title="No stats yet"
                 description="Add stat cards to display on the home page."
-                action={<Button variant="primary" onClick={startNew}>New stat</Button>}
               />
             ) : (
               <EmptyState
@@ -221,7 +215,7 @@ export default function StatsPanel({
               />
             )
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((item) => (
                 <ListCard
                   key={item.id}
@@ -233,15 +227,11 @@ export default function StatsPanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
+                      <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                      <RowMenu label={item.label}>
+                        <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                        <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />
@@ -256,56 +246,59 @@ export default function StatsPanel({
           />
         </div>
       ) : (
-        <FormSection
-          title={form.id ? "Update stat" : "Create stat"}
-          columns={2}
-        >
-          <FormField label="Label" className="sm:col-span-2">
-            <input
-              className={inputClass}
-              value={form.label}
-              placeholder="Odoo apps published"
-              onChange={(e) => setForm({ ...form, label: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Value" hint="Shown as the large number.">
-            <input
-              className={inputClass}
-              value={form.value}
-              placeholder="12+"
-              onChange={(e) => setForm({ ...form, value: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Sort order" hint="Lower numbers appear first.">
-            <input
-              className={inputClass}
-              type="number"
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-            />
-          </FormField>
-
-          <div className="flex flex-wrap gap-3 sm:col-span-2">
+        <div className="studio-edit-view">
+          <EditorHeader tab="stats" title={form.id ? "Edit stat" : "New stat"}>
             <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
+              {form.id ? "Save changes" : "Create stat"}
             </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
-              </Button>
-            ) : null}
-          </div>
-        </FormSection>
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="stat">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <FormSection
+            title="Value and placement"
+            columns={2}
+          >
+            <FormField label="Label" className="sm:col-span-2">
+              <input
+                className={inputClass}
+                value={form.label}
+                placeholder="Odoo apps published"
+                onChange={(e) => setForm({ ...form, label: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Value" hint="Shown as the large number.">
+              <input
+                className={inputClass}
+                value={form.value}
+                placeholder="12+"
+                onChange={(e) => setForm({ ...form, value: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Sort order" hint="Lower numbers appear first.">
+              <input
+                className={inputClass}
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </FormField>
+
+
+          </FormSection>
+        </div>
       )}
 
       <ConfirmDialog {...dialogProps} />

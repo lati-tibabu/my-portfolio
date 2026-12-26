@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import BlogContent from "../../components/BlogContent";
 import Icon from "../../components/Icon";
 import WorkspaceHeader from "./WorkspaceHeader";
+import { useAdminStatus } from "./AdminWorkspace";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { DEFAULT_PLACEHOLDER_IMAGE, inputClass } from "../lib/constants";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
@@ -26,7 +27,7 @@ import {
   EmptyState,
   FormField,
   ListCard,
-  PanelHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -56,7 +57,6 @@ export type BlogPanelProps = {
   records: BlogRecord[];
   reload: () => Promise<void>;
   busy: boolean;
-  message: string;
   setBusy: (value: boolean) => void;
   setMessage: (value: string) => void;
   adminName: string;
@@ -67,11 +67,11 @@ export default function BlogPanel({
   records,
   reload,
   busy,
-  message,
   setBusy,
   setMessage,
   adminName,
 }: BlogPanelProps) {
+  const message = useAdminStatus();
   const [form, setForm] = useState<BlogForm>(() => initialDraft ? toBlogForm(initialDraft) : emptyBlogForm());
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -274,12 +274,12 @@ export default function BlogPanel({
     <div className="space-y-4">
       {view === "list" ? (
         <>
-          <WorkspaceHeader activeTab="blog" message={message} />
+          <WorkspaceHeader
+            activeTab="blog"
+            count={records.length}
+            actions={<Button variant="primary" onClick={startNew}>New post</Button>}
+          />
           <div className="space-y-4">
-            <PanelHeader
-              count={records.length}
-              actions={<Button variant="primary" onClick={startNew}>New post</Button>}
-            />
             <Toolbar
               query={list.query}
               onQueryChange={list.setQuery}
@@ -323,7 +323,7 @@ export default function BlogPanel({
                 />
               )
             ) : (
-              <div className="space-y-3">
+              <div className="studio-record-list">
                 {list.paged.map((item) => (
                   <ListCard
                     key={item.id}
@@ -348,15 +348,12 @@ export default function BlogPanel({
                     onOpen={() => editRecord(item)}
                     actions={
                       <>
-                        <Button size="sm" onClick={() => duplicateRecord(item)}>
-                          Duplicate
-                        </Button>
-                        <Button size="sm" onClick={() => editRecord(item)}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                          Delete
-                        </Button>
+                        <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                        <RowMenu label={item.title}>
+                          {!item.is_draft && <a href={`/blog/${item.slug}`} target="_blank" rel="noreferrer">View post ↗</a>}
+                          <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                          <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                        </RowMenu>
                       </>
                     }
                   />

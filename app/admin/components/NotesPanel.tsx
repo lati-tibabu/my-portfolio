@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import NoteEditor from "../../components/NoteEditor";
+import WorkspaceHeader from "./WorkspaceHeader";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { NOTE_COLUMNS, noteFromRow, readingMinutes, type Note } from "../../lib/notesShared";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
@@ -12,7 +13,8 @@ import {
   ConfirmDialog,
   EmptyState,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -74,29 +76,13 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
 
   return (
     <div className="min-w-0 space-y-4">
-      <PanelHeader
-        subtitle="Private notes"
-        count={notes.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-        ]}
-        view={view}
-        onViewChange={(next) => (next === "edit" ? startNew() : setView("list"))}
-        actions={
-          <Link
-            href="/notes"
-            className="rounded-lg border border-[var(--color-surface-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--color-surface-container-low)]"
-          >
-            Open notes ↗
-          </Link>
-        }
-      />
-
       {view === "edit" ? (
         <NoteEditor
           key={editing?.id ?? "new"}
           note={editing}
+          renderActions={(actions) => (
+            <EditorHeader tab="notes" title={editing ? "Edit note" : "New note"}>{actions}</EditorHeader>
+          )}
           onCancel={() => setView("list")}
           onSaved={() => {
             setMessage("Note saved.");
@@ -106,6 +92,16 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
         />
       ) : (
         <div className="space-y-4">
+          <WorkspaceHeader
+            activeTab="notes"
+            count={loading ? undefined : notes.length}
+            actions={
+              <>
+                <Link href="/notes" className="pw-btn">Open notes ↗</Link>
+                <Button variant="primary" onClick={startNew}>New note</Button>
+              </>
+            }
+          />
           <Toolbar
             query={list.query}
             onQueryChange={list.setQuery}
@@ -119,10 +115,9 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
             <EmptyState
               title={notes.length ? "No matches" : "No notes yet"}
               description={notes.length ? "Try a different search." : "Create a Markdown or interactive HTML note."}
-              action={notes.length ? undefined : <Button variant="primary" onClick={startNew}>New note</Button>}
             />
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((note) => (
                 <ListCard
                   key={note.id}
@@ -143,12 +138,6 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
                   }}
                   actions={
                     <>
-                      <Link
-                        href={`/notes/${note.slug}`}
-                        className="rounded-lg border border-[var(--color-surface-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--color-surface-container-low)]"
-                      >
-                        View
-                      </Link>
                       <Button
                         size="sm"
                         onClick={() => {
@@ -158,9 +147,10 @@ export default function NotesPanel({ setMessage }: { setMessage: (value: string)
                       >
                         Edit
                       </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(note)}>
-                        Delete
-                      </Button>
+                      <RowMenu label={note.title}>
+                        <Link href={`/notes/${note.slug}`}>View note ↗</Link>
+                        <Button size="sm" variant="danger" onClick={() => remove(note)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />

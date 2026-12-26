@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FiSearch, FiX } from "react-icons/fi";
 import { inputClass } from "../../lib/constants";
 
 export type ToolbarProps = {
@@ -18,39 +19,32 @@ export default function Toolbar({
   resultCount,
   total,
   children,
-  placeholder = "Search...",
+  placeholder = "Search records…",
 }: ToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="relative min-w-[220px] flex-1">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--color-on-surface-variant)]">
-          ⌕
-        </span>
+    <div className="studio-list-toolbar" role="search" aria-label="Search records">
+      <div className="studio-list-search">
+        <FiSearch size={16} aria-hidden />
         <input
-          className={`${inputClass} pl-9 pr-9`}
+          type="search"
+          aria-label="Search records"
+          className={inputClass}
           value={query}
           placeholder={placeholder}
           onChange={(event) => onQueryChange(event.target.value)}
         />
-        {query ? (
-          <button
-            type="button"
-            onClick={() => onQueryChange("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-0.5 text-xs text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-container-low)]"
-            aria-label="Clear search"
-          >
-            ✕
+        {query && (
+          <button type="button" className="pa-icon-button" onClick={() => onQueryChange("")} aria-label="Clear search">
+            <FiX size={15} aria-hidden />
           </button>
-        ) : null}
+        )}
       </div>
-      {children}
-      {resultCount !== undefined && total !== undefined ? (
-        <span className="text-xs text-[var(--color-on-surface-variant)]">
-          {query
-            ? `${resultCount} of ${total} match`
-            : `${total} total`}
-        </span>
-      ) : null}
+      <div className="studio-list-filters">
+        {children}
+        {query.trim() && resultCount !== undefined && total !== undefined && (
+          <span className="pw-meta" role="status">{resultCount} of {total} match</span>
+        )}
+      </div>
     </div>
   );
 }

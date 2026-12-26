@@ -64,9 +64,13 @@ export default function AdminConsole({ date }: { date: string }) {
     }
   };
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(
-    "Sign in to manage content.",
-  );
+  const [message, setMessage] = useState("");
+  const [loadMessage, setLoadMessage] = useState("");
+  useEffect(() => {
+    setMessage("");
+    window.scrollTo(0, 0);
+  }, [activeTab]);
+
   const [graphics, setGraphics] = useState<GraphicsRecord[]>([]);
   const [marketplace, setMarketplace] = useState<MarketplaceRecord[]>([]);
   const [blog, setBlog] = useState<BlogRecord[]>([]);
@@ -78,7 +82,6 @@ export default function AdminConsole({ date }: { date: string }) {
 
   const reload = async () => {
     setBusy(true);
-    setMessage("Loading content...");
     try {
       const result = await loadAll(supabaseBrowser);
       setGraphics(result.graphics);
@@ -90,10 +93,10 @@ export default function AdminConsole({ date }: { date: string }) {
       setCertifications(result.certifications);
       setStats(result.stats);
       setLoaded(result.overviewAvailable);
-      setMessage(result.message);
+      setLoadMessage(result.message);
     } catch (error) {
       setLoaded(false);
-      setMessage(
+      setLoadMessage(
         error instanceof Error
           ? error.message
           : "Could not load CMS content.",
@@ -147,10 +150,11 @@ export default function AdminConsole({ date }: { date: string }) {
     <AdminWorkspace
       date={date}
       signedIn
+      message={loadMessage || message || (busy && !loaded ? "Loading content…" : "")}
       userEmail={auth.sessionUser?.email}
       sidebar={<AdminSidebar activeTab={activeTab} onChange={handleTabChange} userRole={auth.adminRole} />}
     >
-      {activeTab !== "blog" && <WorkspaceHeader activeTab={activeTab} message={message} />}
+      {["overview", "resume"].includes(activeTab) && <WorkspaceHeader activeTab={activeTab} />}
       {activeTab === "overview" && (
         <StudioOverview
           posts={blog}
@@ -197,7 +201,6 @@ export default function AdminConsole({ date }: { date: string }) {
           records={blog}
           reload={reload}
           busy={busy}
-          message={message}
           setBusy={setBusy}
           setMessage={setMessage}
           adminName={auth.adminName}

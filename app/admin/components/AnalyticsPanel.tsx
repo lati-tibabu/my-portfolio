@@ -1,12 +1,14 @@
 "use client";
 
-import { FiActivity, FiUsers, FiLayers, FiGlobe, FiNavigation, FiCpu, FiDownload, FiRefreshCw, FiMoreVertical, FiTrash2 } from "react-icons/fi";
+import { FiActivity, FiUsers, FiLayers, FiGlobe, FiNavigation, FiCpu, FiDownload, FiRefreshCw, FiTrash2 } from "react-icons/fi";
 
 import { useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { sectionClass } from "../lib/constants";
 import type { VisitorEvent } from "../lib/types";
 import AnalyticsCharts from "./AnalyticsCharts";
+import WorkspaceHeader from "./WorkspaceHeader";
+import RowMenu from "./ui/RowMenu";
 import { decodeAnalyticsValue } from "../lib/analytics";
 import Pagination from "./ui/Pagination";
 import Button from "./ui/Button";
@@ -32,7 +34,6 @@ export default function AnalyticsPanel() {
   const [clearRange, setClearRange] = useState<ClearRange>("month");
   const [activeTab, setActiveTab] = useState<AnalyticsTab>("overview");
   const [recentPage, setRecentPage] = useState(1);
-  const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -122,57 +123,41 @@ export default function AnalyticsPanel() {
   return (
     <>
     <div className="space-y-5">
-      <section className={sectionClass}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="font-label text-[10px] uppercase tracking-[0.2em] text-[var(--color-on-surface-variant)]">Portfolio performance</p>
-            <h2 className="mt-2 font-heading text-3xl">Visitor analytics</h2>
-            <p className="mt-2 text-sm text-[var(--color-on-surface-variant)]">Understand your audience, discover popular pages, and follow visitor activity. Based on the latest 500 page views.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportCsv} disabled={events.length === 0} className="rounded-lg border border-[var(--color-on-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent-text)] disabled:cursor-not-allowed disabled:opacity-40"><FiDownload className="mr-2 inline" aria-hidden />Export CSV</button>
-            <button type="button" onClick={() => void loadEvents()} className="rounded-lg border border-[var(--color-on-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent-text)]"><FiRefreshCw className="mr-2 inline" aria-hidden />Refresh</button>
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Analytics actions"
-                aria-haspopup="menu"
-                aria-expanded={isActionsOpen}
-                title="Analytics actions"
-                onClick={() => setIsActionsOpen((open) => !open)}
-                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-[var(--color-on-surface)] hover:bg-[var(--studio-accent-soft)] hover:text-[var(--studio-accent-text)]"
-              >
-                <FiMoreVertical aria-hidden />
-              </button>
-              {isActionsOpen && (
-                <div className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-1.5 shadow-lg" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => { setIsActionsOpen(false); setIsDeleteDialogOpen(true); }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
-                  >
-                    <FiTrash2 aria-hidden />
-                    Delete analytics
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      <WorkspaceHeader
+        activeTab="analytics"
+        actions={
+          <>
+            <Button onClick={exportCsv} disabled={events.length === 0}><FiDownload aria-hidden /> Export CSV</Button>
+            <Button onClick={() => void loadEvents()} disabled={busy}><FiRefreshCw aria-hidden /> Refresh</Button>
+            <RowMenu label="analytics">
+              <Button variant="danger" onClick={() => setIsDeleteDialogOpen(true)}><FiTrash2 aria-hidden /> Delete analytics</Button>
+            </RowMenu>
+          </>
+        }
+      />
+      <section className="pa-panel" aria-labelledby="studio-analytics-overview">
+        <h2 id="studio-analytics-overview" className="pw-kicker">Traffic · Latest 500 page views</h2>
         {error && <p className="pw-error">Could not load analytics: {error}</p>}
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <div className={cardClass}><FiActivity size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Page views</p><p className="pa-figure mt-2">{events.length}</p></div>
-          <div className={cardClass}><FiUsers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Unique visitors</p><p className="pa-figure mt-2">{uniqueVisitors}</p></div>
-          <div className={cardClass}><FiLayers size={20} className="mb-4 text-[var(--color-electric-blue)]" aria-hidden /><p className="text-xs text-[var(--color-on-surface-variant)]">Sessions</p><p className="pa-figure mt-2">{sessions}</p></div>
+        <div className="studio-analytics-stats">
+          {[
+            { label: "Page views", value: events.length, Icon: FiActivity },
+            { label: "Unique visitors", value: uniqueVisitors, Icon: FiUsers },
+            { label: "Sessions", value: sessions, Icon: FiLayers },
+          ].map(({ label, value, Icon }) => (
+            <div key={label}>
+              <Icon size={17} aria-hidden />
+              <p className="pa-stat-value">{value.toLocaleString()}</p>
+              <p className="pa-stat-label">{label}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       <nav className="flex flex-wrap gap-2" aria-label="Analytics views">
         {(["overview", "audience", "navigation", "technical"] as AnalyticsTab[]).map((tab) => (
-          <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-pressed={activeTab === tab} className={`rounded-lg border px-4 py-2 text-sm font-semibold capitalize transition-colors ${activeTab === tab ? "border-[var(--color-electric-blue)] bg-[var(--studio-accent-soft)] text-[var(--studio-accent-text)]" : "border-[var(--color-surface-border)] hover:border-[var(--color-on-surface)]"}`}>
+          <Button key={tab} onClick={() => setActiveTab(tab)} aria-pressed={activeTab === tab} variant={activeTab === tab ? "primary" : "secondary"} className="capitalize">
             {tab === "overview" ? <FiActivity className="mr-2 inline" aria-hidden /> : tab === "audience" ? <FiGlobe className="mr-2 inline" aria-hidden /> : tab === "navigation" ? <FiNavigation className="mr-2 inline" aria-hidden /> : <FiCpu className="mr-2 inline" aria-hidden />}{tab}
-          </button>
+          </Button>
         ))}
       </nav>
 

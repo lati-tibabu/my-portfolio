@@ -1,5 +1,6 @@
 "use client";
 
+import { FiDownload, FiExternalLink, FiFileText } from "react-icons/fi";
 import { useEffect, useState, type FormEvent } from "react";
 import { MAX_RESUME_BYTES, RESUME_DOWNLOAD_PATH, RESUME_FILE_PATH, RESUME_MIME, type ResumeMetadata } from "../../lib/resume/shared";
 import { inputClass, labelClass, sectionClass } from "../lib/constants";
@@ -94,32 +95,30 @@ export default function ResumePanel() {
   }
 
   return (
-    <section className={`${sectionClass} space-y-5`}>
-      <div>
-        <h2 className="font-heading text-xl">Resume management</h2>
-        <p className="mt-1 text-sm text-[var(--color-on-surface-variant)]">
-          Publish the PDF visitors receive from the portfolio.
-        </p>
-      </div>
-      <div className="space-y-3 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4">
-        <h3 className="font-semibold">Current resume</h3>
+    <div className="studio-split studio-resume">
+      <section className={`${sectionClass} space-y-4`}>
+        <div className="flex items-center gap-3">
+          <span className="pa-avatar"><FiFileText size={18} aria-hidden /></span>
+          <h2 className="pw-section-title">Published resume</h2>
+        </div>
         {loading ? <p>Loading resume…</p> : current ? (
           <>
-            <p className="break-all">{current.filename}</p>
+            <p className="break-all font-medium">{current.filename}</p>
             <p className="text-sm text-[var(--color-on-surface-variant)]">
               Version {current.version} · {new Date(current.uploadedAt).toLocaleDateString()} · {new Intl.NumberFormat(undefined, {
                 style: "unit", unit: "kilobyte", maximumFractionDigits: 1,
               }).format(current.fileSize / 1024)}
             </p>
             <div className="flex flex-wrap gap-2">
-              <a className="portfolio-button" href={RESUME_FILE_PATH} target="_blank" rel="noreferrer">Open PDF</a>
-              <a className="portfolio-button" href={RESUME_DOWNLOAD_PATH}>Download PDF</a>
+              <a className="pw-btn" href={RESUME_FILE_PATH} target="_blank" rel="noreferrer"><FiExternalLink aria-hidden /> Open PDF</a>
+              <a className="pw-btn" href={RESUME_DOWNLOAD_PATH}><FiDownload aria-hidden /> Download PDF</a>
             </div>
           </>
         ) : !notice?.error && <p>No resume has been published.</p>}
-      </div>
+      </section>
 
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className={`${sectionClass} space-y-4`}>
+        <h2 className="pw-section-title">{current ? "Replace PDF" : "Upload PDF"}</h2>
         <label className={labelClass}>
           <span>PDF file (up to 10 MB)</span>
           <input
@@ -136,7 +135,7 @@ export default function ResumePanel() {
             <progress className="progress w-full" max={100} value={progress} aria-label="PDF upload progress" />
           </div>
         )}
-        <button type="submit" disabled={!file || busy || loading} className="portfolio-button portfolio-button-primary disabled:opacity-50">
+        <button type="submit" disabled={!file || busy || loading} className="pw-btn pw-btn-primary disabled:opacity-50">
           {current ? "Replace resume" : "Publish resume"}
         </button>
         {notice && (
@@ -145,6 +144,6 @@ export default function ResumePanel() {
           </p>
         )}
       </form>
-    </section>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import { useState } from "react";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { inputClass, sectionClass } from "../lib/constants";
@@ -15,7 +16,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   Toolbar,
 } from "./ui";
@@ -281,23 +283,25 @@ export default function CertificationsPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Credentials"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-          { key: "import", label: "Import" },
-        ]}
-        view={view}
-        onViewChange={(next) => {
-          if (next === "edit") startNew();
-          else if (next === "import") {
-            setImportResult(null);
-            setView("import");
-          } else setView("list");
-        }}
-      />
+      {view === "list" && (
+        <WorkspaceHeader
+          activeTab="certifications"
+          count={records.length}
+          actions={
+            <>
+              <Button onClick={() => { setImportResult(null); setView("import"); }}>Import JSON</Button>
+              <Button variant="primary" onClick={startNew}>Add certification</Button>
+            </>
+          }
+        />
+      )}
+      {view === "import" && (
+        <WorkspaceHeader
+          activeTab="certifications"
+          title="Import certifications"
+          actions={<Button onClick={() => setView("list")}>Back to list</Button>}
+        />
+      )}
 
       {view === "list" ? (
         <div className="space-y-4">
@@ -336,7 +340,6 @@ export default function CertificationsPanel({
               <EmptyState
                 title="No certifications yet"
                 description="Add credentials to list on the home and about pages."
-                action={<Button variant="primary" onClick={startNew}>New certification</Button>}
               />
             ) : (
               <EmptyState
@@ -345,7 +348,7 @@ export default function CertificationsPanel({
               />
             )
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((item) => (
                 <ListCard
                   key={item.id}
@@ -361,15 +364,11 @@ export default function CertificationsPanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
+                      <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                      <RowMenu label={item.title}>
+                        <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                        <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />
@@ -464,71 +463,74 @@ export default function CertificationsPanel({
           </div>
         </div>
       ) : (
-        <FormSection
-          title={form.id ? "Update certification" : "Create certification"}
-          columns={2}
-        >
-          <FormField label="Title" className="sm:col-span-2">
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Issuer (optional)">
-            <input
-              className={inputClass}
-              value={form.issuer}
-              placeholder="Kaggle, freeCodeCamp"
-              onChange={(e) => setForm({ ...form, issuer: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Date (optional)">
-            <input
-              className={inputClass}
-              type="date"
-              value={form.issuedAt}
-              onChange={(e) => setForm({ ...form, issuedAt: e.target.value })}
-            />
-          </FormField>
-          <FormField label="URL (optional)" className="sm:col-span-2">
-            <input
-              className={inputClass}
-              value={form.url}
-              placeholder="https://..."
-              onChange={(e) => setForm({ ...form, url: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Sort order" hint="Lower numbers appear first.">
-            <input
-              className={inputClass}
-              type="number"
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-            />
-          </FormField>
-
-          <div className="flex flex-wrap gap-3 sm:col-span-2">
+        <div className="studio-edit-view">
+          <EditorHeader tab="certifications" title={form.id ? "Edit certification" : "New certification"}>
             <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
+              {form.id ? "Save changes" : "Create certification"}
             </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
-              </Button>
-            ) : null}
-          </div>
-        </FormSection>
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="certification">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <FormSection
+            title="Credential details"
+            columns={2}
+          >
+            <FormField label="Title" className="sm:col-span-2">
+              <input
+                className={inputClass}
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Issuer (optional)">
+              <input
+                className={inputClass}
+                value={form.issuer}
+                placeholder="Kaggle, freeCodeCamp"
+                onChange={(e) => setForm({ ...form, issuer: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Date (optional)">
+              <input
+                className={inputClass}
+                type="date"
+                value={form.issuedAt}
+                onChange={(e) => setForm({ ...form, issuedAt: e.target.value })}
+              />
+            </FormField>
+            <FormField label="URL (optional)" className="sm:col-span-2">
+              <input
+                className={inputClass}
+                value={form.url}
+                placeholder="https://..."
+                onChange={(e) => setForm({ ...form, url: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Sort order" hint="Lower numbers appear first.">
+              <input
+                className={inputClass}
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </FormField>
+
+
+          </FormSection>
+        </div>
       )}
 
       <ConfirmDialog {...dialogProps} />

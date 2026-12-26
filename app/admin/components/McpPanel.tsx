@@ -10,9 +10,10 @@ import {
   FiTerminal,
   FiZap,
 } from "react-icons/fi";
+import WorkspaceHeader from "./WorkspaceHeader";
 import { TOOL_GROUPS } from "../../lib/mcp/toolDirectory";
 import { sectionClass } from "../lib/constants";
-import { Button, FormField, FormSection, PanelHeader, StatusPill } from "./ui";
+import { Button, FormField, FormSection, StatusPill, Toolbar } from "./ui";
 
 type EndpointState =
   | { status: "checking" }
@@ -29,6 +30,17 @@ type LiveTestResult = {
 };
 
 export default function McpPanel() {
+  const [toolQuery, setToolQuery] = useState("");
+  const search = toolQuery.trim().toLowerCase();
+  const groups = TOOL_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter(({ name, desc }) =>
+      `${group.group} ${name} ${desc}`.toLowerCase().includes(search),
+    ),
+  })).filter((group) => group.items.length > 0);
+  const countTools = (directory: typeof TOOL_GROUPS) =>
+    directory.reduce((total, { items }) => total + items.reduce((count, { name }) => count + name.split(" / ").length, 0), 0);
+
   const [origin, setOrigin] = useState("https://latitibabu.com");
   const [endpointState, setEndpointState] = useState<EndpointState>({
     status: "checking",
@@ -181,9 +193,9 @@ export default function McpPanel() {
 
   return (
     <div className="space-y-5">
-      <PanelHeader
-        subtitle="Connect Antigravity, Claude, or Cursor to manage blog posts and CMS content"
-        count={testResult?.tools?.length}
+      <WorkspaceHeader
+        activeTab="mcp"
+        actions={<Button onClick={() => document.getElementById("mcp-capabilities")?.focus()}>Browse tools</Button>}
       />
 
       {/* Live Endpoint Status + Token Generator */}
@@ -412,7 +424,7 @@ export default function McpPanel() {
       </FormSection>
 
       {/* Capabilities Directory */}
-      <section className={`min-w-0 ${sectionClass}`}>
+      <section id="mcp-capabilities" tabIndex={-1} className={`studio-tool-directory ${sectionClass}`}>
         <div className="flex items-center gap-3 border-b border-[var(--color-surface-border)] pb-4">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--studio-accent-soft)] text-[var(--studio-accent-text)]">
             <FiTerminal size={17} aria-hidden />
@@ -450,8 +462,18 @@ export default function McpPanel() {
             </div>
           </details>
         )}
+        <div className="mt-5">
+          <Toolbar
+            query={toolQuery}
+            onQueryChange={setToolQuery}
+            resultCount={countTools(groups)}
+            total={countTools(TOOL_GROUPS)}
+            placeholder="Search tools by name, action, or category…"
+          />
+          {groups.length === 0 && <p className="pw-empty">No tools match your search.</p>}
+        </div>
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {TOOL_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div
               key={group.group}
               className="rounded-xl border border-[var(--color-surface-border)] bg-[var(--studio-muted)] p-4"
@@ -462,7 +484,7 @@ export default function McpPanel() {
               <ul className="mt-3 space-y-2.5">
                 {group.items.map((tool) => (
                   <li key={tool.name} className="text-xs">
-                    <code className="font-mono font-semibold text-[var(--color-on-surface)]">
+                    <code className="break-all font-mono font-semibold text-[var(--color-on-surface)]">
                       {tool.name}
                     </code>
                     <p className="mt-0.5 leading-relaxed text-[var(--color-on-surface-variant)]">

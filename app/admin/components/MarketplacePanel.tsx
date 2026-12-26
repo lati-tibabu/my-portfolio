@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import ImageUploader from "./ImageUploader";
 import ListInput from "./ListInput";
 import ContentEditor from "./ContentEditor";
@@ -8,6 +9,7 @@ import { featuredInOrder, MAX_FEATURED, saveFeatured, supportsFeatured } from ".
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { FiImage } from "react-icons/fi";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { DEFAULT_PLACEHOLDER_IMAGE, inputClass } from "../lib/constants";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
@@ -27,7 +29,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -312,421 +315,434 @@ export default function MarketplacePanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Apps and themes"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "+ Add product" },
-        ]}
-        view={view}
-        onViewChange={(next) => (next === "edit" ? startNew() : setView("list"))}
-      />
+      {view === "list" && (
+        <WorkspaceHeader activeTab="marketplace" count={records.length} actions={<Button variant="primary" onClick={startNew}>Add product</Button>} />
+      )}
 
       {view === "list" ? (
-        <div className="space-y-4">
-          <Toolbar
-            query={list.query}
-            onQueryChange={list.setQuery}
-            resultCount={list.filtered.length}
-            total={records.length}
-            placeholder="Search name, slug, or category..."
-          >
-            <label className="flex items-center gap-2 text-xs text-[var(--color-on-surface-variant)]">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[var(--color-electric-blue)]"
-                checked={list.allSelected}
-                onChange={() =>
-                  list.allSelected ? list.clearSelection() : list.selectAll()
-                }
-                disabled={list.filtered.length === 0}
-              />
-              Select all
-            </label>
-          </Toolbar>
-
-          {canFeature ? (
-            <FeaturedProducts items={featured} busy={busy} onChange={changeFeatured} />
-          ) : records.length > 0 ? (
-            <p role="note" className="rounded-xl border border-[var(--color-surface-border)] p-4 text-xs">
-              To choose which products appear on the home page, run <code>supabase/migrations/20261225_featured_products.sql</code> in the Supabase SQL editor.
-            </p>
-          ) : null}
-
-          <BulkActionBar
-            selectedCount={list.selectedCount}
-            onClear={list.clearSelection}
-          >
-            <Button variant="danger" size="sm" onClick={removeSelected}>
-              Delete selected
-            </Button>
-          </BulkActionBar>
-
-          {list.filtered.length === 0 ? (
-            records.length === 0 ? (
-              <EmptyState
-                title="No products yet"
-                description="Add apps, themes, templates, and other digital products to the catalog."
-                action={<Button variant="primary" onClick={startNew}>New product</Button>}
-              />
-            ) : (
-              <EmptyState
-                title="No matches"
-                description={`No products match "${list.query}". Try a different search.`}
-              />
-            )
-          ) : (
-            <div className="space-y-3">
-              {list.paged.map((item) => (
-                <ListCard
-                  key={item.id}
-                  title={item.name}
-                  meta={`${item.slug} · ${item.price}`}
-                  pills={
-                    <>
-                      <StatusPill tone="info">{item.category}</StatusPill>
-                      {item.is_featured && <StatusPill tone="success">Featured #{featuredIds.indexOf(item.id) + 1}</StatusPill>}
-                    </>
-                  }
-                  thumbnail={
-                    item.cover_image_url?.trim() &&
-                    item.cover_image_url.trim() !== DEFAULT_PLACEHOLDER_IMAGE &&
-                    !failedThumbnails[item.id] ? (
-                      <Image
-                        src={item.cover_image_url.trim()}
-                        alt={item.name}
-                        unoptimized
-                        width={56}
-                        height={56}
-                        onError={() =>
-                          setFailedThumbnails((current) => ({
-                            ...current,
-                            [item.id]: true,
-                          }))
-                        }
-                        className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-md border border-[var(--color-surface-border)] text-[10px] uppercase tracking-[0.12em] text-[var(--color-on-surface-variant)]">
-                        No image
-                      </div>
-                    )
-                  }
-                  selectable
-                  selected={list.selected.has(item.id)}
-                  onSelectChange={(checked) => list.setSelected(item.id, checked)}
-                  onOpen={() => editRecord(item)}
-                  actions={
-                    <>
-                      {canFeature && (
-                        <Button
-                          size="sm"
-                          aria-pressed={Boolean(item.is_featured)}
-                          disabled={busy || (!item.is_featured && featured.length >= MAX_FEATURED)}
-                          title={!item.is_featured && featured.length >= MAX_FEATURED ? `${MAX_FEATURED} products are already featured` : undefined}
-                          onClick={() => changeFeatured(item.is_featured ? featuredIds.filter((id) => id !== item.id) : [...featuredIds, item.id])}
-                        >
-                          {item.is_featured ? "Unfeature" : "Feature"}
-                        </Button>
-                      )}
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
-                    </>
-                  }
-                />
-              ))}
-            </div>
-          )}
-
-          <Pagination
-            page={list.page}
-            pageCount={list.pageCount}
-            onPageChange={list.setPage}
-          />
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <FormSection
-            title={form.id ? "Update product" : "Create product"}
-            description="Core listing content shown on the product page."
-          >
-            <FormField label="Product name" hint="Start with a clear, recognizable name.">
-              <input
-                className={inputClass}
-                value={form.name}
-                onChange={(event) =>
-                  setForm({ ...form, name: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField
-              label="Slug"
-              hint="Auto-generated from the name. A numeric suffix is added on conflict when saving."
+        <div className="studio-split">
+          <div className="space-y-4">
+            <Toolbar
+              query={list.query}
+              onQueryChange={list.setQuery}
+              resultCount={list.filtered.length}
+              total={records.length}
+              placeholder="Search products…"
             >
-              <input
-                className={inputClass}
-                value={form.slug}
-                onChange={(event) => {
-                  setSlugManuallyEdited(true);
-                  setForm({ ...form, slug: slugify(event.target.value) });
-                }}
-              />
-            </FormField>
-            <FormField label="Description">
-              <textarea
-                className={inputClass}
-                rows={3}
-                value={form.description}
-                onChange={(event) =>
-                  setForm({ ...form, description: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Detailed content">
-              <ContentEditor key={form.id ?? "new"} value={form.detailsHtml} onChange={(detailsHtml) => setForm({ ...form, detailsHtml })} />
-            </FormField>
-          </FormSection>
-
-          {canFeature && (
-            <FormSection
-              title="Home page"
-              columns={2}
-              description={`Up to ${MAX_FEATURED} products can be featured.`}
-            >
-              <label className="flex items-center gap-3 text-sm">
+              <label className="flex items-center gap-2 text-xs text-[var(--color-on-surface-variant)]">
                 <input
                   type="checkbox"
-                  role="switch"
-                  className="h-5 w-5 accent-[var(--color-electric-blue)]"
-                  checked={form.isFeatured}
-                  disabled={slotsFull}
-                  onChange={(event) =>
-                    setForm({ ...form, isFeatured: event.target.checked })
+                  className="h-4 w-4 accent-[var(--color-electric-blue)]"
+                  checked={list.allSelected}
+                  onChange={() =>
+                    list.allSelected ? list.clearSelection() : list.selectAll()
                   }
+                  disabled={list.filtered.length === 0}
                 />
-                {slotsFull ? `All ${MAX_FEATURED} slots are taken. Unfeature one first.` : "Feature on the home page"}
+                Select all
               </label>
-              {form.isFeatured && (
-                <FormField label="Position" hint="1 is shown first. Others shift to make room.">
-                  <select
-                    className={inputClass}
-                    value={Math.min(form.featuredPosition, positions)}
-                    onChange={(event) =>
-                      setForm({ ...form, featuredPosition: Number(event.target.value) })
-                    }
-                  >
-                    {Array.from({ length: positions }, (_, index) => (
-                      <option key={index} value={index + 1}>{index + 1}</option>
-                    ))}
-                  </select>
-                </FormField>
+              {canFeature && (
+                <Button
+                  size="sm"
+                  className="studio-mobile-lineup"
+                  onClick={() => {
+                    const lineup = document.getElementById("featured-products");
+                    lineup?.focus({ preventScroll: true });
+                    lineup?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  Homepage lineup
+                </Button>
               )}
-            </FormSection>
-          )}
+            </Toolbar>
 
-          <FormSection
-            title="Pricing & category"
-            columns={2}
-            description="How the product is classified and priced."
-          >
-            <FormField label="Price" hint="For example: Free or $29.99.">
-              <input
-                className={inputClass}
-                value={form.price}
-                onChange={(event) =>
-                  setForm({ ...form, price: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Category">
-              <input
-                className={inputClass}
-                value={form.category}
-                onChange={(event) =>
-                  setForm({ ...form, category: event.target.value })
-                }
-              />
-            </FormField>
-            <div className="sm:col-span-2"><ImageUploader file={file} onFileChange={setFile} imageUrl={form.coverImageUrl} onImageUrlChange={(coverImageUrl) => setForm({ ...form, coverImageUrl })} title={form.name || "Product cover"} description="Upload a cover image or paste an existing image URL." /></div>
-            <FormField label="Published date">
-              <input
-                className={inputClass}
-                type="date"
-                value={form.publishedAt}
-                onChange={(event) =>
-                  setForm({ ...form, publishedAt: event.target.value })
-                }
-              />
-            </FormField>
-          </FormSection>
-
-          <FormSection
-            title="Technical"
-            columns={2}
-            collapsible
-            defaultOpen={false}
-            description="Versioning and compatibility metadata."
-          >
-            <FormField label="Version">
-              <input
-                className={inputClass}
-                value={form.version}
-                onChange={(event) =>
-                  setForm({ ...form, version: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="License">
-              <input
-                className={inputClass}
-                value={form.license}
-                onChange={(event) =>
-                  setForm({ ...form, license: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Technical name">
-              <input
-                className={inputClass}
-                value={form.technicalName}
-                onChange={(event) =>
-                  setForm({ ...form, technicalName: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Website">
-              <input
-                className={inputClass}
-                value={form.website}
-                onChange={(event) =>
-                  setForm({ ...form, website: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Compatibility">
-              <input
-                className={inputClass}
-                value={form.compatibility}
-                onChange={(event) =>
-                  setForm({ ...form, compatibility: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Warning">
-              <input
-                className={inputClass}
-                value={form.warning}
-                onChange={(event) =>
-                  setForm({ ...form, warning: event.target.value })
-                }
-              />
-            </FormField>
-          </FormSection>
-
-          <FormSection
-            title="Links & support"
-            columns={2}
-            collapsible
-            defaultOpen={false}
-            description="External links shown on the product page."
-          >
-            <FormField label="Live preview URL">
-              <input
-                className={inputClass}
-                value={form.livePreview}
-                onChange={(event) =>
-                  setForm({ ...form, livePreview: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Support URL">
-              <input
-                className={inputClass}
-                value={form.supportUrl}
-                onChange={(event) =>
-                  setForm({ ...form, supportUrl: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Contact email">
-              <input
-                className={inputClass}
-                value={form.contactEmail}
-                onChange={(event) =>
-                  setForm({ ...form, contactEmail: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Listing URL">
-              <input
-                className={inputClass}
-                value={form.link}
-                onChange={(event) =>
-                  setForm({ ...form, link: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Downloads">
-              <input
-                className={inputClass}
-                value={form.downloads}
-                onChange={(event) =>
-                  setForm({ ...form, downloads: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Upgrade URL">
-              <input
-                className={inputClass}
-                value={form.upgradeUrl}
-                onChange={(event) =>
-                  setForm({ ...form, upgradeUrl: event.target.value })
-                }
-              />
-            </FormField>
-          </FormSection>
-
-          <FormSection
-            title="Highlights & screenshots"
-            collapsible
-            defaultOpen={false}
-            description="Add a feature or preview image in each row."
-          >
-            <FormField label="Highlights">
-              <ListInput key={`${form.id}-highlightsText`} label="Highlight" placeholder="e.g. Easy to customize" value={form.highlightsText} onChange={(highlightsText) => setForm({ ...form, highlightsText })} />
-            </FormField>
-            <FormField label="Screenshots">
-              <ListInput key={`${form.id}-screenshotsText`} label="Screenshot" placeholder="https://…" value={form.screenshotsText} onChange={(screenshotsText) => setForm({ ...form, screenshotsText })} />
-            </FormField>
-          </FormSection>
-
-          <div className="studio-save-bar">
-            <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
-            </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
+            <BulkActionBar
+              selectedCount={list.selectedCount}
+              onClear={list.clearSelection}
+            >
+              <Button variant="danger" size="sm" onClick={removeSelected}>
+                Delete selected
               </Button>
+            </BulkActionBar>
+
+            {list.filtered.length === 0 ? (
+              records.length === 0 ? (
+                <EmptyState
+                  title="No products yet"
+                  description="Add apps, themes, templates, and other digital products to the catalog."
+                />
+              ) : (
+                <EmptyState
+                  title="No matches"
+                  description={`No products match "${list.query}". Try a different search.`}
+                />
+              )
+            ) : (
+              <div className="studio-record-list">
+                {list.paged.map((item) => (
+                  <ListCard
+                    key={item.id}
+                    title={item.name}
+                    meta={`${item.price} · ${item.slug}`}
+                    pills={
+                      <>
+                        <StatusPill>{item.category}</StatusPill>
+                        {item.is_featured && <StatusPill tone="success">Featured #{featuredIds.indexOf(item.id) + 1}</StatusPill>}
+                      </>
+                    }
+                    thumbnail={
+                      item.cover_image_url?.trim() &&
+                      item.cover_image_url.trim() !== DEFAULT_PLACEHOLDER_IMAGE &&
+                      !failedThumbnails[item.id] ? (
+                        <Image
+                          src={item.cover_image_url.trim()}
+                          alt={item.name}
+                          unoptimized
+                          width={56}
+                          height={56}
+                          onError={() =>
+                            setFailedThumbnails((current) => ({
+                              ...current,
+                              [item.id]: true,
+                            }))
+                          }
+                          className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] object-cover"
+                        />
+                      ) : (
+                        <span className="studio-record-image-empty" aria-label="No image" role="img"><FiImage size={18} aria-hidden /></span>
+                      )
+                    }
+                    selectable
+                    selected={list.selected.has(item.id)}
+                    onSelectChange={(checked) => list.setSelected(item.id, checked)}
+                    onOpen={() => editRecord(item)}
+                    actions={
+                      <>
+                        {canFeature && (
+                          <Button
+                            size="sm"
+                            aria-pressed={Boolean(item.is_featured)}
+                            disabled={busy || (!item.is_featured && featured.length >= MAX_FEATURED)}
+                            title={!item.is_featured && featured.length >= MAX_FEATURED ? `${MAX_FEATURED} products are already featured` : undefined}
+                            onClick={() => changeFeatured(item.is_featured ? featuredIds.filter((id) => id !== item.id) : [...featuredIds, item.id])}
+                          >
+                            {item.is_featured ? "Unfeature" : "Feature"}
+                          </Button>
+                        )}
+                        <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                        <RowMenu label={item.name}>
+                          <a href={`/marketplace/${item.slug}`} target="_blank" rel="noreferrer">View listing ↗</a>
+                          <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                          <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                        </RowMenu>
+                      </>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+
+            <Pagination
+              page={list.page}
+              pageCount={list.pageCount}
+              onPageChange={list.setPage}
+            />
+          </div>
+          <aside className="min-w-0">
+            {canFeature ? (
+              <FeaturedProducts items={featured} busy={busy} onChange={changeFeatured} />
+            ) : records.length > 0 ? (
+              <p role="note" className="rounded-xl border border-[var(--color-surface-border)] p-4 text-xs">
+                To choose which products appear on the home page, run <code>supabase/migrations/20261225_featured_products.sql</code> in the Supabase SQL editor.
+              </p>
             ) : null}
+          </aside>
+        </div>
+      ) : (
+        <div className="studio-edit-view">
+          <EditorHeader tab="marketplace" title={form.id ? "Edit product" : "New product"}>
+            <Button variant="primary" onClick={save} disabled={busy}>
+              {form.id ? "Save changes" : "Create product"}
+            </Button>
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="product">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <div className="studio-split studio-editor-columns">
+            <div className="space-y-4">
+              <FormSection
+                title="Listing content"
+                description="Core listing content shown on the product page."
+              >
+                <FormField label="Product name">
+                  <input
+                    className={inputClass}
+                    value={form.name}
+                    onChange={(event) =>
+                      setForm({ ...form, name: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField
+                  label="Slug"
+                  hint="Auto-generated from the name. A numeric suffix is added on conflict when saving."
+                >
+                  <input
+                    className={inputClass}
+                    value={form.slug}
+                    onChange={(event) => {
+                      setSlugManuallyEdited(true);
+                      setForm({ ...form, slug: slugify(event.target.value) });
+                    }}
+                  />
+                </FormField>
+                <FormField label="Description">
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={form.description}
+                    onChange={(event) =>
+                      setForm({ ...form, description: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Detailed content">
+                  <ContentEditor key={form.id ?? "new"} value={form.detailsHtml} onChange={(detailsHtml) => setForm({ ...form, detailsHtml })} />
+                </FormField>
+              </FormSection>
+
+              <FormSection
+                title="Technical"
+                columns={2}
+                collapsible
+                defaultOpen={!form.id}
+                description="Versioning and compatibility metadata."
+              >
+                <FormField label="Version">
+                  <input
+                    className={inputClass}
+                    value={form.version}
+                    onChange={(event) =>
+                      setForm({ ...form, version: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="License">
+                  <input
+                    className={inputClass}
+                    value={form.license}
+                    onChange={(event) =>
+                      setForm({ ...form, license: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Technical name">
+                  <input
+                    className={inputClass}
+                    value={form.technicalName}
+                    onChange={(event) =>
+                      setForm({ ...form, technicalName: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Website">
+                  <input
+                    className={inputClass}
+                    value={form.website}
+                    onChange={(event) =>
+                      setForm({ ...form, website: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Compatibility">
+                  <input
+                    className={inputClass}
+                    value={form.compatibility}
+                    onChange={(event) =>
+                      setForm({ ...form, compatibility: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Warning">
+                  <input
+                    className={inputClass}
+                    value={form.warning}
+                    onChange={(event) =>
+                      setForm({ ...form, warning: event.target.value })
+                    }
+                  />
+                </FormField>
+              </FormSection>
+
+              <FormSection
+                title="Links & support"
+                columns={2}
+                collapsible
+                defaultOpen={!form.id}
+                description="External links shown on the product page."
+              >
+                <FormField label="Live preview URL">
+                  <input
+                    className={inputClass}
+                    value={form.livePreview}
+                    onChange={(event) =>
+                      setForm({ ...form, livePreview: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Support URL">
+                  <input
+                    className={inputClass}
+                    value={form.supportUrl}
+                    onChange={(event) =>
+                      setForm({ ...form, supportUrl: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Contact email">
+                  <input
+                    className={inputClass}
+                    value={form.contactEmail}
+                    onChange={(event) =>
+                      setForm({ ...form, contactEmail: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Listing URL">
+                  <input
+                    className={inputClass}
+                    value={form.link}
+                    onChange={(event) =>
+                      setForm({ ...form, link: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Downloads">
+                  <input
+                    className={inputClass}
+                    value={form.downloads}
+                    onChange={(event) =>
+                      setForm({ ...form, downloads: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Upgrade URL">
+                  <input
+                    className={inputClass}
+                    value={form.upgradeUrl}
+                    onChange={(event) =>
+                      setForm({ ...form, upgradeUrl: event.target.value })
+                    }
+                  />
+                </FormField>
+              </FormSection>
+
+              <FormSection
+                title="Highlights & screenshots"
+                collapsible
+                defaultOpen={false}
+                description="Add a feature or preview image in each row."
+              >
+                <FormField label="Highlights">
+                  <ListInput key={`${form.id}-highlightsText`} label="Highlight" placeholder="e.g. Easy to customize" value={form.highlightsText} onChange={(highlightsText) => setForm({ ...form, highlightsText })} />
+                </FormField>
+                <FormField label="Screenshots">
+                  <ListInput key={`${form.id}-screenshotsText`} label="Screenshot" placeholder="https://…" value={form.screenshotsText} onChange={(screenshotsText) => setForm({ ...form, screenshotsText })} />
+                </FormField>
+              </FormSection>
+            </div>
+            <aside className="space-y-4">
+              <FormSection title="Product settings">
+                <FormField label="Price" hint="For example: Free or $29.99.">
+                  <input
+                    className={inputClass}
+                    value={form.price}
+                    onChange={(event) =>
+                      setForm({ ...form, price: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Category">
+                  <input
+                    className={inputClass}
+                    value={form.category}
+                    onChange={(event) =>
+                      setForm({ ...form, category: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Published date">
+                  <input
+                    className={inputClass}
+                    type="date"
+                    value={form.publishedAt}
+                    onChange={(event) =>
+                      setForm({ ...form, publishedAt: event.target.value })
+                    }
+                  />
+                </FormField>
+              </FormSection>
+
+              <FormSection title="Cover image">
+                <ImageUploader
+                  file={file}
+                  onFileChange={setFile}
+                  imageUrl={form.coverImageUrl}
+                  onImageUrlChange={(coverImageUrl) => setForm({ ...form, coverImageUrl })}
+                  title={form.name || "Product cover"}
+                  description={form.description}
+                />
+              </FormSection>
+
+              {canFeature && (
+                <FormSection
+                  title="Home page"
+                  columns={2}
+                  description={`Up to ${MAX_FEATURED} products can be featured.`}
+                >
+                  <label className="flex items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="h-5 w-5 accent-[var(--color-electric-blue)]"
+                      checked={form.isFeatured}
+                      disabled={slotsFull}
+                      onChange={(event) =>
+                        setForm({ ...form, isFeatured: event.target.checked })
+                      }
+                    />
+                    {slotsFull ? `All ${MAX_FEATURED} slots are taken. Unfeature one first.` : "Feature on the home page"}
+                  </label>
+                  {form.isFeatured && (
+                    <FormField label="Position" hint="1 is shown first. Others shift to make room.">
+                      <select
+                        className={inputClass}
+                        value={Math.min(form.featuredPosition, positions)}
+                        onChange={(event) =>
+                          setForm({ ...form, featuredPosition: Number(event.target.value) })
+                        }
+                      >
+                        {Array.from({ length: positions }, (_, index) => (
+                          <option key={index} value={index + 1}>{index + 1}</option>
+                        ))}
+                      </select>
+                    </FormField>
+                  )}
+                </FormSection>
+              )}
+            </aside>
           </div>
         </div>
       )}

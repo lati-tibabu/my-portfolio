@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { inputClass, sectionClass } from "../lib/constants";
+import { inputClass } from "../lib/constants";
+import WorkspaceHeader from "./WorkspaceHeader";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
 import {
   type AdminUser,
@@ -17,7 +18,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  RowMenu,
+  Toolbar,
 } from "./ui";
 
 export type UsersPanelProps = {
@@ -188,214 +190,209 @@ export default function UsersPanel({
     }
   };
 
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLowerCase();
+  const visibleUsers = users.filter((user) =>
+    [user.displayName, user.email, user.role].some((value) => value?.toLowerCase().includes(search)),
+  );
+
   const isSelf = (id: string) => id === currentUserId;
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Admin accounts"
-        count={users.length}
-        views={[]}
-        view="list"
-        onViewChange={() => {}}
-        actions={
-          <Button variant="secondary" onClick={refresh} disabled={busy || loading}>
-            Refresh
-          </Button>
-        }
+      <WorkspaceHeader
+        activeTab="users"
+        count={loading ? undefined : users.length}
+        actions={<Button onClick={refresh} disabled={busy || loading}>Refresh</Button>}
       />
-
-      <FormSection title="Your profile" description="Display name used as the author on content.">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <FormField label="Signed in as" className="flex-1">
-            <input
-              className={inputClass}
-              value={currentUserEmail ?? ""}
-              disabled
-            />
-          </FormField>
-          <FormField label="Display name" className="flex-1">
-            <input
-              className={inputClass}
-              value={localAdminName}
-              placeholder="latitibabu"
-              onChange={(e) => setLocalAdminName(e.target.value)}
-            />
-          </FormField>
-          <Button
-            variant="primary"
-            onClick={handleSaveAdminName}
-            disabled={busy || !localAdminName.trim()}
-          >
-            Save
-          </Button>
-        </div>
-      </FormSection>
-
-      <FormSection
-        title="Invite admin user"
-        columns={2}
-        description="Create a new Supabase auth user. They can sign in with the email and password below."
-      >
-        <FormField label="Email">
-          <input
-            className={inputClass}
-            type="email"
-            value={newUser.email}
-            placeholder="editor@example.com"
-            onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-          />
-        </FormField>
-        <FormField label="Password">
-          <input
-            className={inputClass}
-            type="password"
-            value={newUser.password}
-            placeholder="Minimum 6 characters"
-            onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-          />
-        </FormField>
-        <FormField label="Display name">
-          <input
-            className={inputClass}
-            value={newUser.displayName}
-            placeholder="Jane Doe"
-            onChange={(e) =>
-              setNewUser({ ...newUser, displayName: e.target.value })
-            }
-          />
-        </FormField>
-        <FormField label="Role">
-          <select
-            className={inputClass}
-            value={newUser.role}
-            onChange={(e) =>
-              setNewUser({
-                ...newUser,
-                role: e.target.value as "admin" | "editor",
-              })
-            }
-          >
-            {roleOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <div className="sm:col-span-2">
-          <Button
-            variant="primary"
-            onClick={handleCreate}
-            disabled={busy || !newUser.email.trim() || !newUser.password.trim()}
-          >
-            Create user
-          </Button>
-        </div>
-      </FormSection>
-
-      <div className={sectionClass}>
-        <h3 className="font-heading text-[20px] text-[var(--color-on-surface)]">
-          All users
-        </h3>
-
-        {users.length === 0 && !loading ? (
-          <EmptyState
-            title="No users found"
-            description="There are no admin accounts to display."
-          />
-        ) : (
-          <div className="mt-4 space-y-3">
-            {users.map((user) => {
-              const editing = editingId === user.id;
-              return (
-                <ListCard
-                  key={user.id}
-                  title={user.displayName || user.email || "Unnamed user"}
-                  meta={user.email ?? undefined}
-                  pills={
-                    <>
-                      <span className="inline-flex items-center rounded-full bg-[var(--color-surface-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-on-surface-variant)]">
-                        {user.role}
-                      </span>
-                      {isSelf(user.id) ? (
-                        <span className="inline-flex items-center rounded-full bg-[var(--color-electric-blue)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-electric-blue)]">
-                          You
+      <div className="studio-split">
+        <section className="min-w-0 space-y-4" aria-label="User accounts">
+          <Toolbar query={query} onQueryChange={setQuery} resultCount={visibleUsers.length} total={users.length} placeholder="Search name, email, or role…" />
+          {loading ? (
+            <p role="status" className="pw-meta">Loading users…</p>
+          ) : visibleUsers.length === 0 ? (
+            <EmptyState title={search ? "No matching users" : "No users found"} />
+          ) : (
+            <div className="studio-record-list">
+              {visibleUsers.map((user) => {
+                const editing = editingId === user.id;
+                return (
+                  <ListCard
+                    key={user.id}
+                    title={user.displayName || user.email || "Unnamed user"}
+                    meta={user.displayName ? user.email : undefined}
+                    pills={
+                      <>
+                        <span className="inline-flex items-center rounded-full bg-[var(--color-surface-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-on-surface-variant)]">
+                          {user.role}
                         </span>
-                      ) : null}
-                    </>
-                  }
-                  actions={
-                    editing ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => handleUpdate(user.id)}
-                          disabled={busy}
-                        >
-                          Save
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={cancelEdit} disabled={busy}>
-                          Cancel
-                        </Button>
+                        {isSelf(user.id) ? (
+                          <span className="inline-flex items-center rounded-full bg-[var(--color-electric-blue)]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-electric-blue)]">
+                            You
+                          </span>
+                        ) : null}
                       </>
-                    ) : (
-                      <>
-                        <Button size="sm" onClick={() => startEdit(user)} disabled={busy}>
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => handleDelete(user)}
-                          disabled={busy || isSelf(user.id)}
-                        >
-                          Delete
-                        </Button>
-                      </>
-                    )
-                  }
-                >
-                  {editing ? (
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <FormField label="Display name">
-                        <input
-                          className={inputClass}
-                          value={editForm.displayName}
-                          onChange={(e) =>
-                            setEditForm({
-                              ...editForm,
-                              displayName: e.target.value,
-                            })
-                          }
-                        />
-                      </FormField>
-                      <FormField label="Role">
-                        <select
-                          className={inputClass}
-                          value={editForm.role}
-                          onChange={(e) =>
-                            setEditForm({
-                              ...editForm,
-                              role: e.target.value as "admin" | "editor",
-                            })
-                          }
-                        >
-                          {roleOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </FormField>
-                    </div>
-                  ) : null}
-                </ListCard>
-              );
-            })}
-          </div>
-        )}
+                    }
+                    actions={
+                      editing ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => handleUpdate(user.id)}
+                            disabled={busy}
+                          >
+                            Save
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={cancelEdit} disabled={busy}>
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Button size="sm" onClick={() => startEdit(user)} disabled={busy}>
+                            Edit
+                          </Button>
+                          {!isSelf(user.id) && (
+                            <RowMenu label={user.displayName || user.email || "user"}>
+                              <Button size="sm" variant="danger" onClick={() => handleDelete(user)} disabled={busy}>Delete</Button>
+                            </RowMenu>
+                          )}
+                        </>
+                      )
+                    }
+                  >
+                    {editing ? (
+                      <div className="studio-user-fields">
+                        <FormField label="Display name">
+                          <input
+                            className={inputClass}
+                            value={editForm.displayName}
+                            onChange={(e) =>
+                              setEditForm({
+                                ...editForm,
+                                displayName: e.target.value,
+                              })
+                            }
+                          />
+                        </FormField>
+                        <FormField label="Role">
+                          <select
+                            className={inputClass}
+                            value={editForm.role}
+                            onChange={(e) =>
+                              setEditForm({
+                                ...editForm,
+                                role: e.target.value as "admin" | "editor",
+                              })
+                            }
+                          >
+                            {roleOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </FormField>
+                      </div>
+                    ) : null}
+                  </ListCard>
+                );
+              })}
+            </div>
+          )}
+        </section>
+        <aside className="space-y-4">
+          <FormSection title="Your profile" description="Display name used as the author on content.">
+            <div className="space-y-4">
+              <FormField label="Signed in as" className="flex-1">
+                <input
+                  className={inputClass}
+                  value={currentUserEmail ?? ""}
+                  disabled
+                />
+              </FormField>
+              <FormField label="Display name" className="flex-1">
+                <input
+                  className={inputClass}
+                  value={localAdminName}
+                  placeholder="latitibabu"
+                  onChange={(e) => setLocalAdminName(e.target.value)}
+                />
+              </FormField>
+              <Button
+                variant="primary"
+                onClick={handleSaveAdminName}
+                disabled={busy || !localAdminName.trim()}
+              >
+                Save
+              </Button>
+            </div>
+          </FormSection>
+
+          <FormSection
+            title="Invite admin user"
+            collapsible
+            defaultOpen={false}
+            description="Create an account for an administrator or editor."
+          >
+            <FormField label="Email">
+              <input
+                className={inputClass}
+                type="email"
+                value={newUser.email}
+                placeholder="editor@example.com"
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Password">
+              <input
+                className={inputClass}
+                type="password"
+                value={newUser.password}
+                placeholder="Minimum 6 characters"
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Display name">
+              <input
+                className={inputClass}
+                value={newUser.displayName}
+                placeholder="Jane Doe"
+                onChange={(e) =>
+                  setNewUser({ ...newUser, displayName: e.target.value })
+                }
+              />
+            </FormField>
+            <FormField label="Role">
+              <select
+                className={inputClass}
+                value={newUser.role}
+                onChange={(e) =>
+                  setNewUser({
+                    ...newUser,
+                    role: e.target.value as "admin" | "editor",
+                  })
+                }
+              >
+                {roleOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <div className="sm:col-span-2">
+              <Button
+                variant="primary"
+                onClick={handleCreate}
+                disabled={busy || !newUser.email.trim() || !newUser.password.trim()}
+              >
+                Create user
+              </Button>
+            </div>
+          </FormSection>
+        </aside>
       </div>
 
       <ConfirmDialog {...dialogProps} />

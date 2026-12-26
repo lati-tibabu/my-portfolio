@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ImageUploader from "../admin/components/ImageUploader";
@@ -17,6 +17,7 @@ type NoteEditorProps = {
   /** Called after a successful save/delete instead of navigating (admin tab). */
   onSaved?: (note: Note) => void;
   onCancel?: () => void;
+  renderActions?: (actions: ReactNode) => ReactNode;
 };
 
 const STARTER = "# Title\n\nWrite Markdown, or start with `<!DOCTYPE html>` or an HTML tag for an interactive note (HTML + CSS + JS, sandboxed).\n\n```mermaid\nflowchart LR\n  Idea --> Draft --> Done\n```\n";
@@ -37,7 +38,7 @@ const ensureUniqueSlug = async (base: string, excludeId?: string) => {
   }
 };
 
-export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps) {
+export default function NoteEditor({ note, onSaved, onCancel, renderActions }: NoteEditorProps) {
   const router = useRouter();
   const [title, setTitle] = useState(note?.title ?? "");
   const [content, setContent] = useState(note?.content ?? STARTER);
@@ -201,8 +202,34 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
     setDirty(true);
   };
 
+  const actions = (
+    <>
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={saving}
+        className={renderActions ? "pw-btn pw-btn-primary disabled:opacity-60" : "rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"}
+      >
+        {saving ? "Saving…" : note ? "Save changes" : "Create note"}
+      </button>
+      {onCancel ? (
+        <button type="button" onClick={onCancel} className={renderActions ? "pw-btn" : "rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"}>
+          Cancel
+        </button>
+      ) : (
+        <Link
+          href={note ? `/notes/${note.slug}` : "/notes"}
+          className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"
+        >
+          Cancel
+        </Link>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-4">
+      {renderActions?.(actions)}
       {!note && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <input
@@ -346,26 +373,7 @@ export default function NoteEditor({ note, onSaved, onCancel }: NoteEditorProps)
       {error ? <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p> : null}
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--color-surface-border)] bg-[var(--color-surface)] p-3 shadow-lg">
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving}
-          className="rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"
-        >
-          {saving ? "Saving…" : note ? "Save changes" : "Create note"}
-        </button>
-        {onCancel ? (
-          <button type="button" onClick={onCancel} className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm">
-            Cancel
-          </button>
-        ) : (
-          <Link
-            href={note ? `/notes/${note.slug}` : "/notes"}
-            className="rounded-full border border-[var(--color-surface-border)] px-5 py-2.5 text-sm"
-          >
-            Cancel
-          </Link>
-        )}
+        {!renderActions && actions}
         <label className="ml-auto flex items-center gap-2 text-sm">
           <input
             type="checkbox"

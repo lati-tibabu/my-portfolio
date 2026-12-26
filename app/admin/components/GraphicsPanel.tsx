@@ -1,9 +1,11 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import ContentEditor from "./ContentEditor";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { FiImage } from "react-icons/fi";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { DEFAULT_PLACEHOLDER_IMAGE, inputClass } from "../lib/constants";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
@@ -24,7 +26,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -232,16 +235,9 @@ export default function GraphicsPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Visual work"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-        ]}
-        view={view}
-        onViewChange={(next) => (next === "edit" ? startNew() : setView("list"))}
-      />
+      {view === "list" && (
+        <WorkspaceHeader activeTab="graphics" count={records.length} actions={<Button variant="primary" onClick={startNew}>Add graphic</Button>} />
+      )}
 
       {view === "list" ? (
         <div className="space-y-4">
@@ -280,7 +276,6 @@ export default function GraphicsPanel({
               <EmptyState
                 title="No graphics items yet"
                 description="Upload visual work to populate the gallery."
-                action={<Button variant="primary" onClick={startNew}>New item</Button>}
               />
             ) : (
               <EmptyState
@@ -289,13 +284,13 @@ export default function GraphicsPanel({
               />
             )
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((item) => (
                 <ListCard
                   key={item.id}
                   title={item.title}
                   meta={item.slug}
-                  pills={<StatusPill tone="info">{item.category}</StatusPill>}
+                  pills={<StatusPill>{item.category}</StatusPill>}
                   thumbnail={
                     item.image_url?.trim() ? (
                       <Image
@@ -307,9 +302,7 @@ export default function GraphicsPanel({
                         className="h-14 w-14 rounded-md border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] object-cover"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-md border border-[var(--color-surface-border)] text-[10px] uppercase tracking-[0.12em] text-[var(--color-on-surface-variant)]">
-                        No image
-                      </div>
+                      <span className="studio-record-image-empty" aria-label="No image" role="img"><FiImage size={18} aria-hidden /></span>
                     )
                   }
                   selectable
@@ -318,15 +311,11 @@ export default function GraphicsPanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
+                      <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                      <RowMenu label={item.title}>
+                        <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                        <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />
@@ -341,91 +330,97 @@ export default function GraphicsPanel({
           />
         </div>
       ) : (
-        <div className="space-y-4">
-          <FormSection title={form.id ? "Update graphics item" : "Create graphics item"}>
-            <ImageUploader
-              file={file}
-              onFileChange={setFile}
-              imageUrl={form.imageUrl}
-              onImageUrlChange={(value) => setForm({ ...form, imageUrl: value })}
-              title={form.title}
-              description={form.description}
-            />
-            <FormField label="Title">
-              <input
-                className={inputClass}
-                value={form.title}
-                onChange={(event) =>
-                  setForm({ ...form, title: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Slug" hint="Auto-generated from the title. A numeric suffix is added on conflict when saving.">
-              <input
-                className={inputClass}
-                value={form.slug}
-                onChange={(event) => {
-                  setSlugManuallyEdited(true);
-                  setForm({ ...form, slug: slugify(event.target.value) });
-                }}
-              />
-            </FormField>
-            <FormField label="Description">
-              <textarea
-                className={inputClass}
-                rows={3}
-                value={form.description}
-                onChange={(event) =>
-                  setForm({ ...form, description: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Detailed content">
-              <ContentEditor key={form.id ?? "new"} value={form.detailsHtml} onChange={(detailsHtml) => setForm({ ...form, detailsHtml })} />
-            </FormField>
-          </FormSection>
-
-          <FormSection title="Meta" columns={2} collapsible defaultOpen={false}>
-            <FormField label="Category">
-              <input
-                className={inputClass}
-                value={form.category}
-                onChange={(event) =>
-                  setForm({ ...form, category: event.target.value })
-                }
-              />
-            </FormField>
-            <FormField label="Published date">
-              <input
-                className={inputClass}
-                type="date"
-                value={form.publishedAt}
-                onChange={(event) =>
-                  setForm({ ...form, publishedAt: event.target.value })
-                }
-              />
-            </FormField>
-          </FormSection>
-
-          <div className="studio-save-bar">
+        <div className="studio-edit-view">
+          <EditorHeader tab="graphics" title={form.id ? "Edit graphic" : "New graphic"}>
             <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
+              {form.id ? "Save changes" : "Create graphic"}
             </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
-              </Button>
-            ) : null}
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="graphic">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <div className="studio-split studio-editor-columns">
+            <div className="space-y-4">
+              <FormSection title="Artwork and description">
+                <FormField label="Title">
+                  <input
+                    className={inputClass}
+                    value={form.title}
+                    onChange={(event) =>
+                      setForm({ ...form, title: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Slug" hint="Auto-generated from the title. A numeric suffix is added on conflict when saving.">
+                  <input
+                    className={inputClass}
+                    value={form.slug}
+                    onChange={(event) => {
+                      setSlugManuallyEdited(true);
+                      setForm({ ...form, slug: slugify(event.target.value) });
+                    }}
+                  />
+                </FormField>
+                <FormField label="Description">
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={form.description}
+                    onChange={(event) =>
+                      setForm({ ...form, description: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Detailed content">
+                  <ContentEditor key={form.id ?? "new"} value={form.detailsHtml} onChange={(detailsHtml) => setForm({ ...form, detailsHtml })} />
+                </FormField>
+              </FormSection>
+            </div>
+            <aside className="space-y-4">
+              <FormSection title="Artwork image">
+                <ImageUploader
+                  file={file}
+                  onFileChange={setFile}
+                  imageUrl={form.imageUrl}
+                  onImageUrlChange={(value) => setForm({ ...form, imageUrl: value })}
+                  title={form.title}
+                  description={form.description}
+                />
+              </FormSection>
+              <FormSection title="Publication">
+                <FormField label="Category">
+                  <input
+                    className={inputClass}
+                    value={form.category}
+                    onChange={(event) =>
+                      setForm({ ...form, category: event.target.value })
+                    }
+                  />
+                </FormField>
+                <FormField label="Published date">
+                  <input
+                    className={inputClass}
+                    type="date"
+                    value={form.publishedAt}
+                    onChange={(event) =>
+                      setForm({ ...form, publishedAt: event.target.value })
+                    }
+                  />
+                </FormField>
+              </FormSection>
+            </aside>
           </div>
         </div>
       )}

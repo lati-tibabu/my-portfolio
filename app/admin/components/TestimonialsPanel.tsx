@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import { useState } from "react";
 import Image from "next/image";
 import { supabaseBrowser } from "../../lib/supabase/browser";
@@ -18,7 +19,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -301,23 +303,25 @@ export default function TestimonialsPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Client feedback"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-          { key: "import", label: "Import" },
-        ]}
-        view={view}
-        onViewChange={(next) => {
-          if (next === "edit") startNew();
-          else if (next === "import") {
-            setImportResult(null);
-            setView("import");
-          } else setView("list");
-        }}
-      />
+      {view === "list" && (
+        <WorkspaceHeader
+          activeTab="testimonials"
+          count={records.length}
+          actions={
+            <>
+              <Button onClick={() => { setImportResult(null); setView("import"); }}>Import JSON</Button>
+              <Button variant="primary" onClick={startNew}>Add testimonial</Button>
+            </>
+          }
+        />
+      )}
+      {view === "import" && (
+        <WorkspaceHeader
+          activeTab="testimonials"
+          title="Import testimonials"
+          actions={<Button onClick={() => setView("list")}>Back to list</Button>}
+        />
+      )}
 
       {view === "list" ? (
         <div className="space-y-4">
@@ -356,7 +360,6 @@ export default function TestimonialsPanel({
               <EmptyState
                 title="No testimonials yet"
                 description="Collect client feedback and publish it on the home page."
-                action={<Button variant="primary" onClick={startNew}>New testimonial</Button>}
               />
             ) : (
               <EmptyState
@@ -365,7 +368,7 @@ export default function TestimonialsPanel({
               />
             )
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((item) => (
                 <ListCard
                   key={item.id}
@@ -398,15 +401,11 @@ export default function TestimonialsPanel({
                   onOpen={() => editRecord(item)}
                   actions={
                     <>
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
+                      <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                      <RowMenu label={item.name}>
+                        <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                        <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />
@@ -499,70 +498,73 @@ export default function TestimonialsPanel({
           </div>
         </div>
       ) : (
-        <FormSection title={form.id ? "Update testimonial" : "Create testimonial"}>
-          <ImageUploader
-            file={file}
-            onFileChange={setFile}
-            imageUrl={form.photoUrl}
-            onImageUrlChange={(value) => setForm({ ...form, photoUrl: value })}
-            title={form.name}
-            description={form.role}
-          />
-          <FormField label="Client name">
-            <input
-              className={inputClass}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Role / company (optional)">
-            <input
-              className={inputClass}
-              value={form.role}
-              placeholder="Operations Lead, Aurora Distributors"
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-            />
-          </FormField>
-          <FormField
-            label="Comment (Markdown)"
-            hint="Supports Markdown — e.g. **bold**, *italic*, and links."
-          >
-            <textarea
-              className={inputClass}
-              rows={5}
-              value={form.quoteMd}
-              onChange={(e) => setForm({ ...form, quoteMd: e.target.value })}
-            />
-          </FormField>
-          <label className="flex items-center gap-3 rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-3 text-sm font-medium text-[var(--color-on-surface)]">
-            <input
-              type="checkbox"
-              checked={form.isPublished}
-              onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-            />
-            Published (visible on the home page)
-          </label>
-          <div className="flex flex-wrap gap-3">
+        <div className="studio-edit-view">
+          <EditorHeader tab="testimonials" title={form.id ? "Edit testimonial" : "New testimonial"}>
             <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
+              {form.id ? "Save changes" : "Create testimonial"}
             </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
-              </Button>
-            ) : null}
-          </div>
-        </FormSection>
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="testimonial">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <FormSection title="Testimonial details">
+            <ImageUploader
+              file={file}
+              onFileChange={setFile}
+              imageUrl={form.photoUrl}
+              onImageUrlChange={(value) => setForm({ ...form, photoUrl: value })}
+              title={form.name}
+              description={form.role}
+            />
+            <FormField label="Client name">
+              <input
+                className={inputClass}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Role / company (optional)">
+              <input
+                className={inputClass}
+                value={form.role}
+                placeholder="Operations Lead, Aurora Distributors"
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+              />
+            </FormField>
+            <FormField
+              label="Comment (Markdown)"
+              hint="Supports Markdown — e.g. **bold**, *italic*, and links."
+            >
+              <textarea
+                className={inputClass}
+                rows={5}
+                value={form.quoteMd}
+                onChange={(e) => setForm({ ...form, quoteMd: e.target.value })}
+              />
+            </FormField>
+            <label className="flex items-center gap-3 rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-3 text-sm font-medium text-[var(--color-on-surface)]">
+              <input
+                type="checkbox"
+                checked={form.isPublished}
+                onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              />
+              Published (visible on the home page)
+            </label>
+
+          </FormSection>
+        </div>
       )}
 
       <ConfirmDialog {...dialogProps} />

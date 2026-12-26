@@ -5,14 +5,13 @@ import { supabaseBrowser } from "../../lib/supabase/browser";
 import {
   HERO_SINGLETON_ID,
   inputClass,
-  sectionClass,
 } from "../lib/constants";
 import { defaultHeroForm, emptyHeroForm, textValue } from "../lib/forms";
 import { uploadHeroImage } from "../lib/crud";
 import type { HeroForm, HeroRecord } from "../lib/types";
 import ImageUploader from "./ImageUploader";
 import HeroSkeletonPreview from "../../components/HeroSkeletonPreview";
-import { Button, FormField, FormSection, PanelHeader } from "./ui";
+import { Button, FormField, FormSection, EditorHeader, RowMenu } from "./ui";
 
 export type HeroPanelProps = {
   record: HeroRecord | null;
@@ -138,196 +137,182 @@ export default function HeroPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Home page header"
-        views={[]}
-        view="edit"
-        onViewChange={() => {}}
-      />
+      <EditorHeader tab="hero" title="Homepage hero">
+        {dirty && <span className="pw-meta self-center">Unsaved changes</span>}
+        <Button variant="primary" onClick={save} disabled={busy}>Save hero</Button>
+        <RowMenu label="hero">
+          <Button onClick={resetToStaticDefault} disabled={busy}>Reset to static default</Button>
+        </RowMenu>
+      </EditorHeader>
 
-      <div className={sectionClass}>
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-4">
-            <FormSection title="Header content">
-              <FormField label="Eyebrow">
-                <input
-                  className={inputClass}
-                  value={form.eyebrow}
-                  onChange={(e) => update({ eyebrow: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Headline">
-                <input
-                  className={inputClass}
-                  value={form.headline}
-                  onChange={(e) => update({ headline: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Body (Markdown)">
-                <textarea
-                  className={inputClass}
-                  rows={5}
-                  value={form.bodyMd}
-                  onChange={(e) => update({ bodyMd: e.target.value })}
-                />
-              </FormField>
-            </FormSection>
-
-            <FormSection
-              title="Calls to action"
-              columns={2}
-              description="Configure the home page buttons. The CV button opens the PDF published in Resume management."
-            >
-              <FormField label="Primary CTA label">
-                <input
-                  className={inputClass}
-                  value={form.cta1Label}
-                  placeholder="Get in touch"
-                  onChange={(e) => update({ cta1Label: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Primary CTA link">
-                <input
-                  className={inputClass}
-                  value={form.cta1Href}
-                  placeholder="/#contact"
-                  onChange={(e) => update({ cta1Href: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Secondary CTA label">
-                <input
-                  className={inputClass}
-                  value={form.cta2Label}
-                  placeholder="Download CV"
-                  onChange={(e) => update({ cta2Label: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Secondary CTA link">
-                <input
-                  className={inputClass}
-                  value={form.cta2Href}
-                  placeholder="/cv"
-                  onChange={(e) => update({ cta2Href: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Tertiary CTA label">
-                <input
-                  className={inputClass}
-                  value={form.cta3Label}
-                  placeholder="Hire me on Upwork"
-                  onChange={(e) => update({ cta3Label: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Tertiary CTA link">
-                <input
-                  className={inputClass}
-                  value={form.cta3Href}
-                  placeholder="https://upwork.com/..."
-                  onChange={(e) => update({ cta3Href: e.target.value })}
-                />
-              </FormField>
-            </FormSection>
-
-            <FormSection title="Layout & image">
-              <FormField label="Layout">
-                <select
-                  className={inputClass}
-                  value={form.layout}
-                  onChange={(e) =>
-                    update({ layout: e.target.value as HeroForm["layout"] })
-                  }
-                >
-                  {layoutOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-              <label className="flex items-center gap-3 text-sm font-medium text-[var(--color-on-surface)]">
-                <input
-                  type="checkbox"
-                  checked={form.imageEnabled}
-                  disabled={form.layout === "centered"}
-                  onChange={(e) => update({ imageEnabled: e.target.checked })}
-                />
-                Show portrait image
-                {form.layout === "centered" ? (
-                  <span className="text-xs text-[var(--color-on-surface-variant)]">
-                    (disabled in centered layout)
-                  </span>
-                ) : null}
-              </label>
-              <ImageUploader
-                file={file}
-                onFileChange={setFile}
-                imageUrl={form.imageUrl}
-                onImageUrlChange={(value) => update({ imageUrl: value })}
-                title={form.headline}
-                description={form.imageAlt}
+      <div className="studio-split studio-editor-columns">
+        <div className="space-y-4">
+          <FormSection title="Header content">
+            <FormField label="Eyebrow">
+              <input
+                className={inputClass}
+                value={form.eyebrow}
+                onChange={(e) => update({ eyebrow: e.target.value })}
               />
-              <FormField label="Image alt text">
-                <input
-                  className={inputClass}
-                  value={form.imageAlt}
-                  placeholder="Lati Tibabu portrait"
-                  onChange={(e) => update({ imageAlt: e.target.value })}
-                />
-              </FormField>
-            </FormSection>
+            </FormField>
+            <FormField label="Headline">
+              <input
+                className={inputClass}
+                value={form.headline}
+                onChange={(e) => update({ headline: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Body (Markdown)">
+              <textarea
+                className={inputClass}
+                rows={5}
+                value={form.bodyMd}
+                onChange={(e) => update({ bodyMd: e.target.value })}
+              />
+            </FormField>
+          </FormSection>
 
-            <FormSection title="Availability" columns={2}>
-              <FormField label="Availability label">
-                <input
-                  className={inputClass}
-                  value={form.availabilityLabel}
-                  placeholder="Availability"
-                  onChange={(e) =>
-                    update({ availabilityLabel: e.target.value })
-                  }
-                />
-              </FormField>
-              <FormField label="Availability value">
-                <input
-                  className={inputClass}
-                  value={form.availabilityValue}
-                  placeholder="Open for freelance work"
-                  onChange={(e) =>
-                    update({ availabilityValue: e.target.value })
-                  }
-                />
-              </FormField>
-            </FormSection>
+          <FormSection
+            title="Calls to action"
+            columns={2}
+            description="Configure the home page buttons. The CV button opens the PDF published in Resume management."
+          >
+            <FormField label="Primary CTA label">
+              <input
+                className={inputClass}
+                value={form.cta1Label}
+                placeholder="Get in touch"
+                onChange={(e) => update({ cta1Label: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Primary CTA link">
+              <input
+                className={inputClass}
+                value={form.cta1Href}
+                placeholder="/#contact"
+                onChange={(e) => update({ cta1Href: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Secondary CTA label">
+              <input
+                className={inputClass}
+                value={form.cta2Label}
+                placeholder="Download CV"
+                onChange={(e) => update({ cta2Label: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Secondary CTA link">
+              <input
+                className={inputClass}
+                value={form.cta2Href}
+                placeholder="/cv"
+                onChange={(e) => update({ cta2Href: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Tertiary CTA label">
+              <input
+                className={inputClass}
+                value={form.cta3Label}
+                placeholder="Hire me on Upwork"
+                onChange={(e) => update({ cta3Label: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Tertiary CTA link">
+              <input
+                className={inputClass}
+                value={form.cta3Href}
+                placeholder="https://upwork.com/..."
+                onChange={(e) => update({ cta3Href: e.target.value })}
+              />
+            </FormField>
+          </FormSection>
 
-            <div className="flex flex-wrap gap-3">
-              <Button variant="secondary" onClick={resetToStaticDefault} disabled={busy}>
-                Reset to static default
-              </Button>
-              <Button variant="primary" onClick={save} disabled={busy}>
-                Save hero
-              </Button>
-              {dirty ? (
-                <span className="self-center text-xs text-[var(--color-on-surface-variant)]">
-                  Unsaved changes
+          <FormSection title="Layout & image">
+            <FormField label="Layout">
+              <select
+                className={inputClass}
+                value={form.layout}
+                onChange={(e) =>
+                  update({ layout: e.target.value as HeroForm["layout"] })
+                }
+              >
+                {layoutOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <label className="flex items-center gap-3 text-sm font-medium text-[var(--color-on-surface)]">
+              <input
+                type="checkbox"
+                checked={form.imageEnabled}
+                disabled={form.layout === "centered"}
+                onChange={(e) => update({ imageEnabled: e.target.checked })}
+              />
+              Show portrait image
+              {form.layout === "centered" ? (
+                <span className="text-xs text-[var(--color-on-surface-variant)]">
+                  (disabled in centered layout)
                 </span>
               ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface-variant)]">
-              Layout preview
-            </p>
-            <HeroSkeletonPreview
-              layout={form.layout}
-              imageEnabled={form.imageEnabled}
+            </label>
+            <ImageUploader
+              file={file}
+              onFileChange={setFile}
+              imageUrl={form.imageUrl}
+              onImageUrlChange={(value) => update({ imageUrl: value })}
+              title={form.headline}
+              description={form.imageAlt}
             />
-            <p className="text-xs text-[var(--color-on-surface-variant)]">
-              Skeleton wireframe of the chosen layout. Save to publish to the
-              home page.
-            </p>
-          </div>
+            <FormField label="Image alt text">
+              <input
+                className={inputClass}
+                value={form.imageAlt}
+                placeholder="Lati Tibabu portrait"
+                onChange={(e) => update({ imageAlt: e.target.value })}
+              />
+            </FormField>
+          </FormSection>
+
+          <FormSection title="Availability" columns={2}>
+            <FormField label="Availability label">
+              <input
+                className={inputClass}
+                value={form.availabilityLabel}
+                placeholder="Availability"
+                onChange={(e) =>
+                  update({ availabilityLabel: e.target.value })
+                }
+              />
+            </FormField>
+            <FormField label="Availability value">
+              <input
+                className={inputClass}
+                value={form.availabilityValue}
+                placeholder="Open for freelance work"
+                onChange={(e) =>
+                  update({ availabilityValue: e.target.value })
+                }
+              />
+            </FormField>
+          </FormSection>
+
         </div>
+
+        <aside className="pw-card space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-on-surface-variant)]">
+            Layout preview
+          </p>
+          <HeroSkeletonPreview
+            layout={form.layout}
+            imageEnabled={form.imageEnabled}
+          />
+          <p className="text-xs text-[var(--color-on-surface-variant)]">
+            Skeleton wireframe of the chosen layout. Save to publish to the
+            home page.
+          </p>
+        </aside>
       </div>
     </div>
   );

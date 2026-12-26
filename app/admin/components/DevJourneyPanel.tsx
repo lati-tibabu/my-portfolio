@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceHeader from "./WorkspaceHeader";
 import { useState } from "react";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { inputClass, sectionClass } from "../lib/constants";
@@ -19,7 +20,8 @@ import {
   FormField,
   FormSection,
   ListCard,
-  PanelHeader,
+  EditorHeader,
+  RowMenu,
   Pagination,
   StatusPill,
   Toolbar,
@@ -324,23 +326,25 @@ export default function DevJourneyPanel({
 
   return (
     <div className="space-y-4">
-      <PanelHeader
-        subtitle="Project highlights"
-        count={records.length}
-        views={[
-          { key: "list", label: "List" },
-          { key: "edit", label: "New" },
-          { key: "import", label: "Import" },
-        ]}
-        view={view}
-        onViewChange={(next) => {
-          if (next === "edit") startNew();
-          else if (next === "import") {
-            setImportResult(null);
-            setView("import");
-          } else setView("list");
-        }}
-      />
+      {view === "list" && (
+        <WorkspaceHeader
+          activeTab="dev-journey"
+          count={records.length}
+          actions={
+            <>
+              <Button onClick={() => { setImportResult(null); setView("import"); }}>Import JSON</Button>
+              <Button variant="primary" onClick={startNew}>Add project highlight</Button>
+            </>
+          }
+        />
+      )}
+      {view === "import" && (
+        <WorkspaceHeader
+          activeTab="dev-journey"
+          title="Import project highlights"
+          actions={<Button onClick={() => setView("list")}>Back to list</Button>}
+        />
+      )}
 
       {view === "list" ? (
         <div className="space-y-4">
@@ -386,7 +390,6 @@ export default function DevJourneyPanel({
               <EmptyState
                 title="No dev journey items yet"
                 description="Add the projects you want to showcase on the home and about pages."
-                action={<Button variant="primary" onClick={startNew}>New item</Button>}
               />
             ) : (
               <EmptyState
@@ -395,7 +398,7 @@ export default function DevJourneyPanel({
               />
             )
           ) : (
-            <div className="space-y-3">
+            <div className="studio-record-list">
               {list.paged.map((item) => (
                 <ListCard
                   key={item.id}
@@ -427,15 +430,11 @@ export default function DevJourneyPanel({
                           {item.is_featured ? "Unfeature" : "Feature"}
                         </Button>
                       )}
-                      <Button size="sm" onClick={() => duplicateRecord(item)}>
-                        Duplicate
-                      </Button>
-                      <Button size="sm" onClick={() => editRecord(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="danger" onClick={() => remove(item)}>
-                        Delete
-                      </Button>
+                      <Button size="sm" onClick={() => editRecord(item)}>Edit</Button>
+                      <RowMenu label={item.title}>
+                        <Button size="sm" onClick={() => duplicateRecord(item)}>Duplicate</Button>
+                        <Button size="sm" variant="danger" onClick={() => remove(item)}>Delete</Button>
+                      </RowMenu>
                     </>
                   }
                 />
@@ -530,64 +529,67 @@ export default function DevJourneyPanel({
           </div>
         </div>
       ) : (
-        <FormSection title={form.id ? "Update dev journey item" : "Create dev journey item"}>
-          <FormField label="Title">
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Description">
-            <textarea
-              className={inputClass}
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
-          </FormField>
-          <FormField
-            label="Links (optional)"
-            hint={'One link per line as "Label | URL". A bare URL renders as "View project".'}
-          >
-            <textarea
-              className={`${inputClass} font-mono text-xs`}
-              rows={4}
-              value={form.linksText}
-              placeholder={"Live Demo | https://example.com\nhttps://bare-url.example"}
-              onChange={(e) => setForm({ ...form, linksText: e.target.value })}
-            />
-          </FormField>
-          <FormField label="Sort order" hint="Lower numbers appear first.">
-            <input
-              className={inputClass}
-              type="number"
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-            />
-          </FormField>
-
-          <div className="flex flex-wrap gap-3">
+        <div className="studio-edit-view">
+          <EditorHeader tab="dev-journey" title={form.id ? "Edit project highlight" : "New project highlight"}>
             <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Update" : "Create"}
+              {form.id ? "Save changes" : "Create project highlight"}
             </Button>
-            <Button variant="secondary" onClick={resetForm} disabled={busy}>
-              Cancel
-            </Button>
-            {form.id ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const editing = records.find((r) => r.id === form.id);
-                  if (editing) duplicateRecord(editing);
-                }}
-                disabled={busy}
-              >
-                Duplicate
-              </Button>
-            ) : null}
-          </div>
-        </FormSection>
+            <Button onClick={resetForm} disabled={busy}>Cancel</Button>
+            {form.id && (
+              <RowMenu label="project highlight">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const existing = records.find((record) => record.id === form.id);
+                    if (existing) duplicateRecord(existing);
+                  }}
+                  disabled={busy}
+                >
+                  Duplicate
+                </Button>
+              </RowMenu>
+            )}
+          </EditorHeader>
+          <FormSection title="Project details">
+            <FormField label="Title">
+              <input
+                className={inputClass}
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Description">
+              <textarea
+                className={inputClass}
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </FormField>
+            <FormField
+              label="Links (optional)"
+              hint={'One link per line as "Label | URL". A bare URL renders as "View project".'}
+            >
+              <textarea
+                className={`${inputClass} font-mono text-xs`}
+                rows={4}
+                value={form.linksText}
+                placeholder={"Live Demo | https://example.com\nhttps://bare-url.example"}
+                onChange={(e) => setForm({ ...form, linksText: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Sort order" hint="Lower numbers appear first.">
+              <input
+                className={inputClass}
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </FormField>
+
+
+          </FormSection>
+        </div>
       )}
 
       <ConfirmDialog {...dialogProps} />

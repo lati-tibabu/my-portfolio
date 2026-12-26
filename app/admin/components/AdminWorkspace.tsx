@@ -2,12 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { FiLogOut, FiSearch } from "react-icons/fi";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import CommandPalette from "../../components/CommandPalette";
 import WorkspaceTopbar from "../../components/WorkspaceTopbar";
 import WorkspaceWindow from "../../components/WorkspaceWindow";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import "../workspace.css";
+
+const AdminStatus = createContext("");
+
+export const useAdminStatus = () => useContext(AdminStatus);
 
 type AdminWorkspaceProps = {
   children: ReactNode;
@@ -15,9 +19,10 @@ type AdminWorkspaceProps = {
   sidebar?: ReactNode;
   userEmail?: string | null;
   signedIn?: boolean;
+  message?: string;
 };
 
-export default function AdminWorkspace({ children, date, sidebar, userEmail, signedIn }: AdminWorkspaceProps) {
+export default function AdminWorkspace({ children, date, sidebar, userEmail, signedIn, message = "" }: AdminWorkspaceProps) {
   const router = useRouter();
 
   async function signOut() {
@@ -60,7 +65,7 @@ export default function AdminWorkspace({ children, date, sidebar, userEmail, sig
     >
       <CommandPalette />
       <div className={sidebar ? "pw-shell admin-workspace" : "pw-shell admin-workspace admin-workspace-standalone"}>
-        {children}
+        <AdminStatus.Provider value={message}>{children}</AdminStatus.Provider>
       </div>
     </WorkspaceWindow>
   );

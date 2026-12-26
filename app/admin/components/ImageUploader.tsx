@@ -38,7 +38,7 @@ export default function ImageUploader({
   }, [file]);
 
   return (
-    <div className="grid gap-4 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4 lg:grid-cols-[1.1fr_0.9fr]">
+    <div className="studio-image-uploader grid gap-4 rounded-xl border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-4 lg:grid-cols-[1.1fr_0.9fr]">
       <div className="space-y-4">
         <label className={labelClass}>
           Upload an image file

@@ -155,7 +155,7 @@ export const loadAll = async (client: SupabaseClient): Promise<LoadAllResult> =>
       certificationsResult.error?.message ||
       statsResult.error?.message ||
       "Loaded with some empty sections."
-    : "Content loaded successfully.";
+    : "";
 
   return {
     graphics,

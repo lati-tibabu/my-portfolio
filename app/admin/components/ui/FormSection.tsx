@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
+import { FiChevronDown } from "react-icons/fi";
 
 export type FormSectionProps = {
   title: string;
@@ -23,67 +24,32 @@ export default function FormSection({
   className = "",
 }: FormSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
-
-  const body = (
-    <div
-      className={`grid min-w-0 grid-cols-1 gap-4 ${columns === 2 ? "sm:grid-cols-2" : ""} ${
-        collapsible ? "mt-4" : ""
-      }`}
-    >
-      {children}
-    </div>
-  );
-
-  if (!collapsible) {
-    return (
-      <section
-        className={`studio-form-section min-w-0 ${className}`}
-      >
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-heading text-[17px] text-[var(--color-on-surface)]">
-            {title}
-          </h3>
-        </div>
-        {description ? (
-          <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
-            {description}
-          </p>
-        ) : null}
-        <div className="mt-4">{body}</div>
-      </section>
-    );
-  }
+  const id = useId();
 
   return (
-    <section
-      className={`studio-form-section min-w-0 ${className}`}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-3 text-left"
-        aria-expanded={open}
-      >
-        <span className="min-w-0">
-          <span className="block font-heading text-[17px] text-[var(--color-on-surface)]">
-            {title}
-          </span>
-          {description ? (
-            <span className="mt-1 block text-xs text-[var(--color-on-surface-variant)]">
-              {description}
-            </span>
-          ) : null}
-        </span>
-        <span
-          className={`shrink-0 text-[var(--color-on-surface-variant)] transition-transform duration-200 ${
-            open ? "rotate-90" : ""
-          }`}
-          aria-hidden
-        >
-          ›
-        </span>
-      </button>
-      {open ? body : null}
+    <section className={`studio-form-section ${className}`} aria-labelledby={`${id}-heading`}>
+      <header className="studio-form-heading">
+        <h2 id={`${id}-heading`} className="pw-section-title">
+          {collapsible ? (
+            <button
+              type="button"
+              onClick={() => setOpen((current) => !current)}
+              className="studio-form-toggle"
+              aria-expanded={open}
+              aria-controls={id}
+            >
+              {title}
+              <FiChevronDown aria-hidden />
+            </button>
+          ) : title}
+        </h2>
+        {description && <p className="pw-meta">{description}</p>}
+      </header>
+      <div id={id} hidden={collapsible && !open}>
+        <div className={`studio-form-fields ${columns === 2 ? "sm:grid-cols-2" : ""}`}>
+          {children}
+        </div>
+      </div>
     </section>
   );
 }
