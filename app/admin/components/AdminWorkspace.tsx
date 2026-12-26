@@ -59,7 +59,9 @@ export default function AdminWorkspace({ children, date, sidebar, userEmail, sig
       }
     >
       <CommandPalette />
-      <div className="pw-shell admin-workspace">{children}</div>
+      <div className={sidebar ? "pw-shell admin-workspace" : "pw-shell admin-workspace admin-workspace-standalone"}>
+        {children}
+      </div>
     </WorkspaceWindow>
   );
 }

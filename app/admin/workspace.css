@@ -48,7 +48,12 @@
   width: 100%;
   min-width: 0;
 }
-.admin-workspace > *,
+.admin-workspace-standalone {
+  padding-block-start: clamp(32px, 8vh, 88px);
+}
+.admin-workspace > * {
+  min-width: 0;
+}
 .admin-workspace :is(section, article, form, fieldset, .studio-form-section) {
   min-width: 0;
   max-width: 100%;
