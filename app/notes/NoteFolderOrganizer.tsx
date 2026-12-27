@@ -109,61 +109,62 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
       },
       endDrag,
     } : null}>
-      <section className="notes-folder-bar" aria-labelledby="note-folders-title">
-        <div className="notes-folder-heading">
-          <h2 id="note-folders-title" className="pw-section-title">Folders</h2>
-          <div className="notes-folder-actions">
-            {active && (
-              <>
-                <button type="button" className="pa-icon-button" title="Rename folder" aria-label={`Rename folder ${active.name}`}
-                  aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "rename", folder: active })}>
-                  <FiEdit2 size={16} aria-hidden="true" />
-                </button>
-                <button type="button" className="pa-icon-button" title="Delete folder" aria-label={`Delete folder ${active.name}`}
-                  aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "delete", folder: active })}>
-                  <FiTrash2 size={16} aria-hidden="true" />
-                </button>
-              </>
-            )}
-            <button type="button" className="pw-btn" aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "create" })}>
-              <FiFolderPlus size={16} aria-hidden="true" /> New folder
+      <div className="notes-library-layout">
+        <aside className="notes-folder-sidebar" aria-labelledby="note-folders-title">
+          <div className="notes-folder-heading">
+            <h2 id="note-folders-title" className="pw-kicker">Folders</h2>
+            <button type="button" className="pa-icon-button" title="New folder" aria-label="New folder"
+              aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "create" })}>
+              <FiFolderPlus size={17} aria-hidden="true" />
             </button>
           </div>
-        </div>
-        <nav className="notes-folder-nav" aria-label="Note folders">
-          {destinations.map(({ id, name, icon: Icon }) => {
-            const target = id === "unfiled" ? null : id;
-            const canDrop = Boolean(dragged && id && dragged.folderId !== target && !pending);
-            return (
-              <Link key={id ?? "all"} href={notesLibraryHref({ folder: id, query, tag })}
-                className="notes-folder-link" aria-current={folder === id ? "page" : undefined}
-                data-drop-target={canDrop && dropTarget === id ? "" : undefined}
-                onDragOver={(event) => {
-                  if (!canDrop) return;
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  setDropTarget(id);
-                }}
-                onDragLeave={(event) => {
-                  if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-                    setDropTarget((current) => current === id ? undefined : current);
-                  }
-                }}
-                onDrop={(event) => {
-                  if (!canDrop || !dragged || target === undefined) return;
-                  event.preventDefault();
-                  endDrag();
-                  if (event.dataTransfer.getData("application/x-portfolio-note") === dragged.id) move(dragged, target);
-                }}>
-                <Icon size={16} aria-hidden="true" /> {name}
-              </Link>
-            );
-          })}
-        </nav>
-        {message && <p className="pw-meta" role="status">{message}</p>}
-        {!dialog && error && <p className="pw-meta" role="alert">{error}</p>}
-      </section>
-      {children}
+          <nav className="notes-folder-nav" aria-label="Note folders">
+            {destinations.map(({ id, name, icon: Icon }) => {
+              const target = id === "unfiled" ? null : id;
+              const canDrop = Boolean(dragged && id && dragged.folderId !== target && !pending);
+              return (
+                <Link key={id ?? "all"} href={notesLibraryHref({ folder: id, query, tag })}
+                  className="notes-folder-link" aria-current={folder === id ? "page" : undefined}
+                  data-drop-target={canDrop && dropTarget === id ? "" : undefined}
+                  onDragOver={(event) => {
+                    if (!canDrop) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setDropTarget(id);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+                      setDropTarget((current) => current === id ? undefined : current);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    if (!canDrop || !dragged || target === undefined) return;
+                    event.preventDefault();
+                    endDrag();
+                    if (event.dataTransfer.getData("application/x-portfolio-note") === dragged.id) move(dragged, target);
+                  }}>
+                  <Icon size={16} aria-hidden="true" /> {name}
+                </Link>
+              );
+            })}
+          </nav>
+          {active && (
+            <div className="notes-folder-actions">
+              <button type="button" className="pa-icon-button" title="Rename folder" aria-label={`Rename folder ${active.name}`}
+                aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "rename", folder: active })}>
+                <FiEdit2 size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="pa-icon-button" title="Delete folder" aria-label={`Delete folder ${active.name}`}
+                aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "delete", folder: active })}>
+                <FiTrash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {message && <p className="pw-meta" role="status">{message}</p>}
+          {!dialog && error && <p className="pw-meta" role="alert">{error}</p>}
+        </aside>
+        {children}
+      </div>
 
       <dialog ref={dialogRef} className="pa-dialog notes-folder-dialog" aria-labelledby="notes-folder-dialog-title"
         onClose={() => { setDialog(null); setError(""); }}

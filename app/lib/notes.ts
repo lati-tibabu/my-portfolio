@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { requirePersonalAdmin as requireNotesAdmin } from "./personalAuth";
+import { isNoteFolderSchemaMissing, readNoteFolders } from "./noteFolders";
 import {
   NOTE_COLUMNS,
   NOTES_PAGE_SIZE,
   noteFromRow,
-  type NoteFolder,
   type NoteRow,
 } from "./notesShared";
 
@@ -15,10 +15,12 @@ export { requireNotesAdmin };
 
 export async function listNoteFolders() {
   const supabase = await requireNotesAdmin();
-  const { data, error } = await supabase.from("note_folders").select("id,name").order("name").order("id");
-  if (error?.code === "42P01" || error?.code === "PGRST205") return null;
-  if (error) throw error;
-  return data as NoteFolder[];
+  try {
+    return await readNoteFolders(supabase);
+  } catch (error) {
+    if (isNoteFolderSchemaMissing(error)) return null;
+    throw error;
+  }
 }
 
 export async function loadNotesPage({

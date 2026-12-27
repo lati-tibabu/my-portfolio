@@ -36,7 +36,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
   const href = (nextPage = 1, nextTag = tag) => notesLibraryHref({ page: nextPage, query, tag: nextTag, folder });
 
   const library = (
-    <>
+    <section className="notes-library-content" aria-labelledby="notes-list-title">
       <div className="notes-toolbar">
         <form key={query} action="/notes" className="notes-search" role="search">
           <div className="notes-search-field">
@@ -51,6 +51,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
       </div>
 
       <div className="notes-results">
+        <h2 className="pw-section-title" id="notes-list-title">{activeFolder?.name ?? (folder === "unfiled" ? "Unfiled" : "All notes")}</h2>
         <p className="pw-meta">
           {total} {total === 1 ? "note" : "notes"}{query && ` matching “${query}”`}
         </p>
@@ -68,40 +69,44 @@ export default async function NotesPage({ searchParams }: PageProps) {
           {!query && !tag && page === 1 && <Link href={newNoteHref} className="pw-btn pw-btn-primary">New note</Link>}
         </div>
       ) : (
-        <ul className="notes-grid">
+        <ul className="notes-list">
           {notes.map((note) => {
             const preview = noteExcerpt(note.content, { title: note.title });
             const folderName = !folder && note.folderId ? folderNames.get(note.folderId) : undefined;
             return (
-              <li key={note.id} className={`pw-card notes-card${note.isPinned ? " notes-card-pinned" : ""}`}>
-                <Link href={`/notes/${note.slug}`} className="notes-card-link">
-                  <div className="notes-card-header">
-                    <time className="pw-meta" dateTime={note.updatedAt}>{formatDate(note.updatedAt)}</time>
-                    {note.isPinned && <span className="notes-pin"><FiStar size={12} aria-hidden="true" /> Pinned</span>}
-                    <FiArrowUpRight className="notes-card-arrow" aria-hidden="true" />
-                  </div>
-                  <div className="notes-card-body">
-                    <div className="min-w-0">
-                      <h2 className="pw-section-title line-clamp-2">{note.title}</h2>
-                      {preview && <p className="notes-card-preview line-clamp-3">{preview}</p>}
+              <li key={note.id} className="notes-list-row">
+                <Link href={`/notes/${note.slug}`} className="notes-list-link">
+                  {note.showCoverOnNote && note.coverImageUrl && (
+                    <div className="notes-list-cover">
+                      <Image src={note.coverImageUrl} alt="" fill sizes="52px" unoptimized referrerPolicy="no-referrer" />
                     </div>
-                    {note.showCoverOnNote && note.coverImageUrl && (
-                      <div className="notes-card-cover">
-                        <Image src={note.coverImageUrl} alt="" fill sizes="80px" unoptimized referrerPolicy="no-referrer" />
-                      </div>
-                    )}
-                  </div>
-                </Link>
-                <div className="notes-card-footer">
-                  {folderName && note.folderId && (
-                    <Link className="pw-badge notes-card-folder" href={notesLibraryHref({ folder: note.folderId })}>
-                      <FiFolder size={12} aria-hidden="true" /> {folderName}
-                    </Link>
                   )}
-                  {Array.from(new Set(note.tags)).map((item) => (
-                    <Link key={item} href={href(1, item)} className="pw-badge" aria-current={item === tag ? "true" : undefined}>{item}</Link>
-                  ))}
-                  <span className="pw-meta">{readingMinutes(note.content)} min read</span>
+                  <div className="notes-list-copy">
+                    <h3 className="pw-section-title">
+                      {note.isPinned && <FiStar size={13} role="img" aria-label="Pinned" />}
+                      <span className="line-clamp-2">{note.title}</span>
+                    </h3>
+                    {preview && <p className="notes-list-preview line-clamp-1">{preview}</p>}
+                  </div>
+                  <FiArrowUpRight className="notes-list-arrow" size={15} aria-hidden="true" />
+                </Link>
+                <div className="notes-list-details">
+                  <div className="notes-list-tags">
+                    {folderName && note.folderId && (
+                      <Link className="pw-badge notes-list-folder" href={notesLibraryHref({ folder: note.folderId })}>
+                        <FiFolder size={12} aria-hidden="true" /> {folderName}
+                      </Link>
+                    )}
+                    {Array.from(new Set(note.tags)).map((item) => (
+                      <Link key={item} href={href(1, item)} className="pw-badge" aria-current={item === tag ? "true" : undefined}>{item}</Link>
+                    ))}
+                  </div>
+                  <div className="notes-list-info">
+                    <time className="pw-meta" dateTime={note.updatedAt}>{formatDate(note.updatedAt)}</time>
+                    <span className="pw-meta">{readingMinutes(note.content)} min read</span>
+                  </div>
+                </div>
+                <div className="notes-list-action">
                   <NoteMoveButton note={{ id: note.id, title: note.title, folderId: note.folderId }} />
                 </div>
               </li>
@@ -117,7 +122,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
           {page < pageCount ? <Link href={href(page + 1)} className="pw-btn">Older →</Link> : null}
         </nav>
       ) : null}
-    </>
+    </section>
   );
 
   return (

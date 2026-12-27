@@ -100,3 +100,68 @@ test("catalog lookups and ordered homepage selection over MCP", async (t) => {
   missingMigration = true;
   assert.match((await call("set_featured_marketplace_items", { ids: [] })).text, /Apply 20261226_set_featured_marketplace_items.sql/);
 });
+
+test("note folders can be listed, created, and assigned over MCP", async (t) => {
+  const environment = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://fixture.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
+  };
+  for (const [key, value] of Object.entries(environment)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+
+  const folder = { id: "00000000-0000-4000-8000-000000000001", name: "Coursework" };
+  const note = { id: "00000000-0000-4000-8000-000000000002", slug: "study-notes", title: "Study notes", folder_id: null as string | null };
+  let foldersAvailable = true;
+  let writes = 0;
+  t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/note_folders")) {
+      if (!foldersAvailable) return Response.json({ code: "PGRST205" }, { status: 404 });
+      if (init?.method === "POST") {
+        assert.deepEqual(JSON.parse(String(init.body)), { name: folder.name });
+        return Response.json(folder);
+      }
+      return Response.json([folder]);
+    }
+    if (url.pathname.endsWith("/notes")) {
+      if (init?.method === "PATCH") {
+        assert.equal(url.searchParams.get("id"), `eq.${note.id}`);
+        note.folder_id = JSON.parse(String(init.body)).folder_id;
+        writes++;
+      }
+      if (url.searchParams.get("folder_id") === "is.null" && note.folder_id) return Response.json([]);
+      return Response.json([note]);
+    }
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  });
+
+  const server = createPortfolioMcpServer({ transport: "http" });
+  const client = new Client({ name: "mcp-note-folder-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  t.after(async () => { await client.close(); await server.close(); });
+
+  async function call(name: string, args: Record<string, unknown> = {}) {
+    const result = await client.callTool({ name, arguments: args });
+    const content = result.content as { text: string }[];
+    return { isError: result.isError, text: content[0].text };
+  }
+
+  assert.deepEqual(JSON.parse((await call("list_note_folders")).text).folders, [folder]);
+  assert.deepEqual(JSON.parse((await call("create_note_folder", { name: " Coursework " })).text).folder, folder);
+  assert.equal((await call("move_note_to_folder", { id: note.id, slug: note.slug, folderId: folder.id })).isError, true);
+  assert.equal(JSON.parse((await call("move_note_to_folder", { slug: note.slug, folderId: folder.id })).text).note.folder_id, folder.id);
+  assert.equal((await call("move_note_to_folder", { id: note.id, folderId: folder.id })).isError, undefined);
+  assert.equal(writes, 1);
+  assert.deepEqual(JSON.parse((await call("list_notes", { folderId: null })).text).notes, []);
+  assert.equal(JSON.parse((await call("move_note_to_folder", { id: note.id, folderId: null })).text).note.folder_id, null);
+  foldersAvailable = false;
+  assert.match((await call("list_note_folders")).text, /20261227_note_folders\.sql/);
+});

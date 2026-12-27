@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
+import { createNoteFolder, isNoteFolderSchemaMissing, moveNoteToFolder, noteFolderName, readNoteFolders } from "../noteFolders";
 import { noteShareUrl, shareNameProblem } from "../noteLinks";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
@@ -2081,6 +2082,9 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   const shareUrlOf = (token: unknown, name?: unknown) =>
     token ? noteShareUrl(String(token), name ? String(name) : null) : null;
   const noteUrl = (slug: unknown) => `${getSiteUrl()}/notes/${slug}`;
+  const folderErrorResult = (error: unknown) => errorResult(isNoteFolderSchemaMissing(error)
+    ? new Error("Note folders require the 20261227_note_folders.sql Supabase migration.")
+    : error);
   const resolveNote = async (client: SupabaseClient, id?: string, slug?: string) => {
     if (!id && !slug) throw new Error("Provide either id or slug.");
     let query = client.from("notes").select(NOTE_COLUMNS).limit(1);
@@ -2096,16 +2100,17 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     {
       title: "List notes",
       description:
-        "List private notes (pinned first, then most recently updated). Optionally search title/content or filter by tag. Content is omitted; use get_note for the body.",
+        "List private notes (pinned first, then most recently updated). Optionally search title/content or filter by tag and folder. Content is omitted; use get_note for the body.",
       inputSchema: {
         query: z.string().optional().describe("Case-insensitive text to find in title or content"),
         tag: z.string().optional(),
+        folderId: z.uuid().nullable().optional().describe("Filter to a folder from list_note_folders. Use null for Unfiled, or omit for all notes."),
         limit: z.number().int().min(1).max(100).optional().default(25),
         offset: z.number().int().min(0).optional().default(0),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ query, tag, limit, offset }) => {
+    async ({ query, tag, folderId, limit, offset }) => {
       try {
         const client = getServiceClient();
         let request = client
@@ -2117,6 +2122,8 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
         const cleaned = (query ?? "").replace(/[%,()*\\]/g, " ").trim();
         if (cleaned) request = request.or(`title.ilike.%${cleaned}%,content.ilike.%${cleaned}%`);
         if (tag) request = request.contains("tags", [tag]);
+        if (folderId === null) request = request.is("folder_id", null);
+        else if (folderId) request = request.eq("folder_id", folderId);
         const { data, count, error } = await request;
         if (error) throw error;
         return jsonResult({
@@ -2125,10 +2132,59 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
           notes: (data ?? []).map((row) => ({ ...row, url: noteUrl(row.slug), shareUrl: shareUrlOf(row.share_token) })),
         });
       } catch (err) {
-        return errorResult(err);
+        return folderId === undefined ? errorResult(err) : folderErrorResult(err);
       }
     },
   );
+
+  server.registerTool("list_note_folders", {
+    title: "List note folders",
+    description: "List private note folders with their names and IDs. Use a folder ID with list_notes or move_note_to_folder.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    try {
+      return jsonResult({ folders: await readNoteFolders(getServiceClient()) });
+    } catch (error) {
+      return folderErrorResult(error);
+    }
+  });
+
+  server.registerTool("create_note_folder", {
+    title: "Create note folder",
+    description: "Create a private folder for organizing notes. Names are unique regardless of case. Returns the folder ID for move_note_to_folder.",
+    inputSchema: { name: noteFolderName },
+    annotations: { destructiveHint: false },
+  }, async ({ name }) => {
+    try {
+      return jsonResult({ folder: await createNoteFolder(getServiceClient(), name) });
+    } catch (error) {
+      return folderErrorResult(error);
+    }
+  });
+
+  server.registerTool("move_note_to_folder", {
+    title: "Move note to folder",
+    description: "Move one private note by ID or slug. Use list_note_folders to find the destination ID or pass null to move the note to Unfiled.",
+    inputSchema: {
+      id: z.uuid().optional(),
+      slug: z.string().trim().min(1).optional(),
+      folderId: z.uuid().nullable(),
+    },
+    annotations: { destructiveHint: false, idempotentHint: true },
+  }, async ({ id, slug, folderId }) => {
+    try {
+      if (Boolean(id) === Boolean(slug)) throw new Error("Provide exactly one note ID or slug.");
+      const client = getServiceClient();
+      const note = await resolveNote(client, id, slug);
+      const moved = note.folder_id === folderId
+        ? { id: note.id, slug: note.slug, title: note.title, folder_id: folderId }
+        : await moveNoteToFolder(client, note.id, folderId);
+      return jsonResult({ note: moved, url: noteUrl(moved.slug) });
+    } catch (error) {
+      return folderErrorResult(error);
+    }
+  });
 
   server.registerTool(
     "get_note",
