@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type DragEvent, type ReactNode } from "react";
-import { FiEdit2, FiFolder, FiFolderPlus, FiGrid, FiInbox, FiMove, FiTrash2, FiX } from "react-icons/fi";
-import { notesLibraryHref, type NoteFolder } from "../lib/notesShared";
+import { FiChevronDown, FiChevronRight, FiEdit2, FiFolder, FiFolderPlus, FiGrid, FiInbox, FiMove, FiTrash2, FiX } from "react-icons/fi";
+import { noteFolderEntries, notesLibraryHref, type NoteFolder } from "../lib/notesShared";
 import { changeNoteFolder } from "./actions";
 
 type NoteToMove = { id: string; title: string; folderId: string | null };
-type FolderDialog = { type: "create" }
+type FolderDialog = { type: "create"; parentId?: string }
   | { type: "rename"; folder: NoteFolder }
   | { type: "delete"; folder: NoteFolder }
   | { type: "move"; note: NoteToMove };
@@ -42,10 +42,12 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
   const [dialog, setDialog] = useState<FolderDialog | null>(null);
   const [dragged, setDragged] = useState<NoteToMove | null>(null);
   const [dropTarget, setDropTarget] = useState<string>();
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const active = folders.find(({ id }) => id === folder);
+  const entries = noteFolderEntries(folders);
   const title = dialog?.type === "move" ? "Move note" : dialog?.type === "rename" ? "Rename folder"
     : dialog?.type === "delete" ? "Delete folder" : "New folder";
 
@@ -76,6 +78,9 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
         }
         dialogRef.current?.close();
         setMessage(success);
+        if (change.type === "create" && change.parentId) {
+          setCollapsed((current) => current.filter((id) => id !== change.parentId));
+        }
         if (change.type === "delete" && folder === change.id) router.replace(notesLibraryHref({ query, tag }));
       } catch {
         setError("Could not save the folder change. Try again.");
@@ -88,14 +93,15 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
       dialogRef.current?.close();
       return;
     }
-    const destination = folders.find(({ id }) => id === target)?.name ?? "Unfiled";
+    const destination = entries.find(({ folder }) => folder.id === target)?.path.join(" / ") ?? "Unfiled";
     save({ type: "move", id: note.id, folderId: target }, `Moved to ${destination}.`);
   }
 
   const destinations = [
-    { id: undefined, name: "All notes", icon: FiGrid },
-    { id: "unfiled", name: "Unfiled", icon: FiInbox },
-    ...folders.map((item) => ({ ...item, icon: FiFolder })),
+    { id: undefined, name: "All notes", icon: FiGrid, ancestors: [], hasChildren: false, path: ["All notes"] },
+    { id: "unfiled", name: "Unfiled", icon: FiInbox, ancestors: [], hasChildren: false, path: ["Unfiled"] },
+    ...entries.filter(({ ancestors }) => !ancestors.some((id) => collapsed.includes(id)))
+      .map(({ folder, ancestors, hasChildren, path }) => ({ ...folder, icon: FiFolder, ancestors, hasChildren, path })),
   ];
 
   return (
@@ -119,37 +125,53 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
             </button>
           </div>
           <nav className="notes-folder-nav" aria-label="Note folders">
-            {destinations.map(({ id, name, icon: Icon }) => {
+            {destinations.map(({ id, name, icon: Icon, ancestors, hasChildren, path }) => {
               const target = id === "unfiled" ? null : id;
               const canDrop = Boolean(dragged && id && dragged.folderId !== target && !pending);
+              const expanded = Boolean(id && !collapsed.includes(id));
+              const Chevron = expanded ? FiChevronDown : FiChevronRight;
               return (
-                <Link key={id ?? "all"} href={notesLibraryHref({ folder: id, query, tag })}
-                  className="notes-folder-link" aria-current={folder === id ? "page" : undefined}
-                  data-drop-target={canDrop && dropTarget === id ? "" : undefined}
-                  onDragOver={(event) => {
-                    if (!canDrop) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    setDropTarget(id);
-                  }}
-                  onDragLeave={(event) => {
-                    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-                      setDropTarget((current) => current === id ? undefined : current);
-                    }
-                  }}
-                  onDrop={(event) => {
-                    if (!canDrop || !dragged || target === undefined) return;
-                    event.preventDefault();
-                    endDrag();
-                    if (event.dataTransfer.getData("application/x-portfolio-note") === dragged.id) move(dragged, target);
-                  }}>
-                  <Icon size={16} aria-hidden="true" /> {name}
-                </Link>
+                <div key={id ?? "all"} className="notes-folder-row" style={{ paddingInlineStart: Math.min(ancestors.length, 4) * 12 }}>
+                  <Link href={notesLibraryHref({ folder: id, query, tag })}
+                    title={path.join(" / ")}
+                    className="notes-folder-link" aria-current={folder === id ? "page" : undefined}
+                    data-drop-target={canDrop && dropTarget === id ? "" : undefined}
+                    onDragOver={(event) => {
+                      if (!canDrop) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                      setDropTarget(id);
+                    }}
+                    onDragLeave={(event) => {
+                      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+                        setDropTarget((current) => current === id ? undefined : current);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      if (!canDrop || !dragged || target === undefined) return;
+                      event.preventDefault();
+                      endDrag();
+                      if (event.dataTransfer.getData("application/x-portfolio-note") === dragged.id) move(dragged, target);
+                    }}>
+                    <Icon size={16} aria-hidden="true" /> {name}
+                  </Link>
+                  {id && hasChildren && (
+                    <button type="button" className="pa-icon-button notes-folder-expand" aria-expanded={expanded}
+                      aria-label={`${expanded ? "Collapse" : "Expand"} ${path.join(" / ")}`}
+                      onClick={() => setCollapsed((current) => expanded ? [...current, id] : current.filter((item) => item !== id))}>
+                      <Chevron size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </nav>
           {active && (
             <div className="notes-folder-actions">
+              <button type="button" className="pa-icon-button" title="New subfolder" aria-label={`New subfolder in ${active.name}`}
+                aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "create", parentId: active.id })}>
+                <FiFolderPlus size={16} aria-hidden="true" />
+              </button>
               <button type="button" className="pa-icon-button" title="Rename folder" aria-label={`Rename folder ${active.name}`}
                 aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "rename", folder: active })}>
                 <FiEdit2 size={16} aria-hidden="true" />
@@ -176,7 +198,7 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
             if (pending) return;
             const form = new FormData(event.currentTarget);
             const name = String(form.get("name") ?? "");
-            if (dialog.type === "create") save({ type: "create", name }, "Folder created.");
+            if (dialog.type === "create") save({ type: "create", name, parentId: String(form.get("parent") || "") || null }, "Folder created.");
             else if (dialog.type === "rename") save({ type: "rename", id: dialog.folder.id, name }, "Folder renamed.");
             else if (dialog.type === "delete") save({ type: "delete", id: dialog.folder.id }, "Folder deleted. Its notes are in Unfiled.");
             else move(dialog.note, String(form.get("folder") || "") || null);
@@ -187,13 +209,15 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
                 onClick={() => dialogRef.current?.close()}><FiX size={18} aria-hidden="true" /></button>
             </div>
             {dialog.type === "delete" ? (
-              <p className="pw-meta">Delete “{dialog.folder.name}”? Its notes will move to Unfiled.</p>
+              <p className="pw-meta">{folders.some(({ parent_id }) => parent_id === dialog.folder.id)
+                ? "Delete this folder’s subfolders first."
+                : `Delete “${dialog.folder.name}”? Its notes will move to Unfiled.`}</p>
             ) : dialog.type === "move" ? (
               <label className="pw-label">
                 Move “{dialog.note.title}” to
                 <select className="pw-select" name="folder" defaultValue={dialog.note.folderId ?? ""} disabled={pending}>
                   <option value="">Unfiled</option>
-                  {folders.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                  {entries.map(({ folder, path }) => <option key={folder.id} value={folder.id}>{path.join(" / ")}</option>)}
                 </select>
               </label>
             ) : (
@@ -203,10 +227,20 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
                   maxLength={80} required disabled={pending} />
               </label>
             )}
+            {dialog.type === "create" && folders.length > 0 && (
+              <label className="pw-label mt-3">
+                Parent folder
+                <select className="pw-select" name="parent" defaultValue={dialog.parentId ?? ""} disabled={pending}>
+                  <option value="">Top level</option>
+                  {entries.map(({ folder, path }) => <option key={folder.id} value={folder.id}>{path.join(" / ")}</option>)}
+                </select>
+              </label>
+            )}
             {error && <p className="pw-meta mt-3" role="alert">{error}</p>}
             <div className="notes-folder-dialog-actions">
               <button type="button" className="pw-btn" disabled={pending} onClick={() => dialogRef.current?.close()}>Cancel</button>
-              <button type="submit" className="pw-btn pw-btn-primary" disabled={pending}>
+              <button type="submit" className="pw-btn pw-btn-primary"
+                disabled={pending || dialog.type === "delete" && folders.some(({ parent_id }) => parent_id === dialog.folder.id)}>
                 {pending ? "Saving…" : dialog.type === "move" ? "Move note" : dialog.type === "delete" ? "Delete folder" : "Save folder"}
               </button>
             </div>

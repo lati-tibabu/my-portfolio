@@ -115,7 +115,8 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
     });
   }
 
-  const folder = { id: "00000000-0000-4000-8000-000000000001", name: "Coursework" };
+  const folder = { id: "00000000-0000-4000-8000-000000000001", name: "Coursework", parent_id: null };
+  const subfolder = { id: "00000000-0000-4000-8000-000000000003", name: "Exams", parent_id: folder.id };
   const note = { id: "00000000-0000-4000-8000-000000000002", slug: "study-notes", title: "Study notes", folder_id: null as string | null };
   let foldersAvailable = true;
   let writes = 0;
@@ -124,10 +125,15 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
     if (url.pathname.endsWith("/note_folders")) {
       if (!foldersAvailable) return Response.json({ code: "PGRST205" }, { status: 404 });
       if (init?.method === "POST") {
-        assert.deepEqual(JSON.parse(String(init.body)), { name: folder.name });
+        const input = JSON.parse(String(init.body));
+        if (input.parent_id) {
+          assert.deepEqual(input, { name: subfolder.name, parent_id: folder.id });
+          return Response.json(subfolder);
+        }
+        assert.deepEqual(input, { name: folder.name });
         return Response.json(folder);
       }
-      return Response.json([folder]);
+      return Response.json([folder, subfolder]);
     }
     if (url.pathname.endsWith("/notes")) {
       if (init?.method === "PATCH") {
@@ -154,8 +160,9 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
     return { isError: result.isError, text: content[0].text };
   }
 
-  assert.deepEqual(JSON.parse((await call("list_note_folders")).text).folders, [folder]);
+  assert.deepEqual(JSON.parse((await call("list_note_folders")).text).folders, [folder, subfolder]);
   assert.deepEqual(JSON.parse((await call("create_note_folder", { name: " Coursework " })).text).folder, folder);
+  assert.deepEqual(JSON.parse((await call("create_note_folder", { name: "Exams", parentId: folder.id })).text).folder, subfolder);
   assert.equal((await call("move_note_to_folder", { id: note.id, slug: note.slug, folderId: folder.id })).isError, true);
   assert.equal(JSON.parse((await call("move_note_to_folder", { slug: note.slug, folderId: folder.id })).text).note.folder_id, folder.id);
   assert.equal((await call("move_note_to_folder", { id: note.id, folderId: folder.id })).isError, undefined);

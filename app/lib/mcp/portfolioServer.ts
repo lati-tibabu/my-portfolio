@@ -2139,7 +2139,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
 
   server.registerTool("list_note_folders", {
     title: "List note folders",
-    description: "List private note folders with their names and IDs. Use a folder ID with list_notes or move_note_to_folder.",
+    description: "List private note folders with their names, IDs and parent IDs. A null parent_id marks a top-level folder. Use folder IDs with create_note_folder, list_notes, or move_note_to_folder.",
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async () => {
@@ -2152,12 +2152,15 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
 
   server.registerTool("create_note_folder", {
     title: "Create note folder",
-    description: "Create a private folder for organizing notes. Names are unique regardless of case. Returns the folder ID for move_note_to_folder.",
-    inputSchema: { name: noteFolderName },
+    description: "Create a private folder or subfolder. Names are case-insensitively unique within the same parent. Returns the folder ID for organizing notes or creating deeper subfolders.",
+    inputSchema: {
+      name: noteFolderName,
+      parentId: z.uuid().nullable().optional().describe("Parent folder ID from list_note_folders. Omit or pass null for a top-level folder."),
+    },
     annotations: { destructiveHint: false },
-  }, async ({ name }) => {
+  }, async ({ name, parentId }) => {
     try {
-      return jsonResult({ folder: await createNoteFolder(getServiceClient(), name) });
+      return jsonResult({ folder: await createNoteFolder(getServiceClient(), name, parentId) });
     } catch (error) {
       return folderErrorResult(error);
     }

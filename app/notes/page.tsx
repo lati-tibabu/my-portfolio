@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { FiArrowUpRight, FiFileText, FiFolder, FiPlus, FiSearch, FiStar, FiX } from "react-icons/fi";
 import { listNoteFolders, loadNotesPage, noteExcerpt, NOTES_PAGE_SIZE, readingMinutes } from "../lib/notes";
-import { notesLibraryHref } from "../lib/notesShared";
+import { noteFolderEntries, notesLibraryHref } from "../lib/notesShared";
 import NoteFolderOrganizer, { NoteMoveButton } from "./NoteFolderOrganizer";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,8 @@ export default async function NotesPage({ searchParams }: PageProps) {
     foldersPromise,
   ]);
   const pageCount = Math.max(1, Math.ceil(total / NOTES_PAGE_SIZE));
-  const folderNames = new Map(availableFolders?.map(({ id, name }) => [id, name]));
+  const folderPaths = new Map(noteFolderEntries(availableFolders ?? []).map(({ folder, path }) => [folder.id, path]));
+  const activePath = folder ? folderPaths.get(folder) : undefined;
   const newNoteHref = activeFolder ? `/notes/new?folder=${activeFolder.id}` : "/notes/new";
   const href = (nextPage = 1, nextTag = tag) => notesLibraryHref({ page: nextPage, query, tag: nextTag, folder });
 
@@ -50,6 +51,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
         {(query || tag) && <Link href={notesLibraryHref({ folder })} className="notes-reset">Clear filters</Link>}
       </div>
 
+      {activePath && activePath.length > 1 && <p className="pw-meta notes-folder-path">{activePath.slice(0, -1).join(" / ")}</p>}
       <div className="notes-results">
         <h2 className="pw-section-title" id="notes-list-title">{activeFolder?.name ?? (folder === "unfiled" ? "Unfiled" : "All notes")}</h2>
         <p className="pw-meta">
@@ -72,7 +74,7 @@ export default async function NotesPage({ searchParams }: PageProps) {
         <ul className="notes-list">
           {notes.map((note) => {
             const preview = noteExcerpt(note.content, { title: note.title });
-            const folderName = !folder && note.folderId ? folderNames.get(note.folderId) : undefined;
+            const folderName = !folder && note.folderId ? folderPaths.get(note.folderId)?.join(" / ") : undefined;
             return (
               <li key={note.id} className="notes-list-row">
                 <Link href={`/notes/${note.slug}`} className="notes-list-link">

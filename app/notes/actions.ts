@@ -7,7 +7,7 @@ import { createNoteFolder, moveNoteToFolder, noteFolderName } from "../lib/noteF
 
 const id = z.uuid();
 const folderChange = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("create"), name: noteFolderName }),
+  z.object({ type: z.literal("create"), name: noteFolderName, parentId: id.nullable().optional() }),
   z.object({ type: z.literal("rename"), id, name: noteFolderName }),
   z.object({ type: z.literal("delete"), id }),
   z.object({ type: z.literal("move"), id, folderId: id.nullable() }),
@@ -20,13 +20,16 @@ export async function changeNoteFolder(input: z.input<typeof folderChange>): Pro
 
   const change = parsed.data;
   try {
-    if (change.type === "create") await createNoteFolder(client, change.name);
+    if (change.type === "create") await createNoteFolder(client, change.name, change.parentId);
     else if (change.type === "move") await moveNoteToFolder(client, change.id, change.folderId);
     else {
       const folders = client.from("note_folders");
       const request = change.type === "rename" ? folders.update({ name: change.name }) : folders.delete();
       const { data, error } = await request.eq("id", change.id).select("id").maybeSingle();
-      if (error?.code === "23505") return { error: "A folder with that name already exists." };
+      if (error?.code === "23505") return { error: "A folder with that name already exists at this location." };
+      if (change.type === "delete" && (error?.code === "23503" || error?.code === "23001")) {
+        return { error: "Delete this folder’s subfolders first." };
+      }
       if (error) throw error;
       if (!data) return { error: "That folder is no longer available." };
     }

@@ -23,7 +23,30 @@ export type Note = {
 };
 
 export const NOTES_PAGE_SIZE = 10;
-export type NoteFolder = { id: string; name: string };
+export type NoteFolder = { id: string; name: string; parent_id: string | null };
+
+export function noteFolderEntries(folders: NoteFolder[]) {
+  const children = new Map<string | null, NoteFolder[]>();
+  for (const folder of folders) {
+    const siblings = children.get(folder.parent_id);
+    if (siblings) siblings.push(folder);
+    else children.set(folder.parent_id, [folder]);
+  }
+
+  function entries(parentId: string | null, path: string[], ancestors: string[]): {
+    folder: NoteFolder; path: string[]; ancestors: string[]; hasChildren: boolean;
+  }[] {
+    return (children.get(parentId) ?? []).flatMap((folder) => {
+      const folderPath = [...path, folder.name];
+      return [
+        { folder, path: folderPath, ancestors, hasChildren: children.has(folder.id) },
+        ...entries(folder.id, folderPath, [...ancestors, folder.id]),
+      ];
+    });
+  }
+
+  return entries(null, [], []);
+}
 
 export function notesLibraryHref({ page = 1, query, tag, folder }: {
   page?: number; query?: string; tag?: string; folder?: string;
