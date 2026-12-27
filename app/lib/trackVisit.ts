@@ -13,7 +13,7 @@ const getId = (storage: Storage, key: string) => {
 };
 
 export async function trackVisit(pathname: string, search: string) {
-  if (pathname.startsWith("/admin")) return;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/share/folder/")) return;
 
   if (supabaseBrowser && hasSupabaseBrowserConfig()) {
     try {

@@ -35,6 +35,7 @@ export const TOOL_GROUPS = [
       { name: "list_notes / get_note / create_note / update_note / delete_note", desc: "Search and manage private Markdown and HTML notes" },
       { name: "set_note_cover_image / set_note_sharing", desc: "Manage cover images and public share links" },
       { name: "list_note_folders / create_note_folder / move_note_to_folder", desc: "Find and create folders and move notes between them" },
+      { name: "set_note_folder_sharing", desc: "Share a folder and its subfolders with one read-only link" },
     ],
   },
   {

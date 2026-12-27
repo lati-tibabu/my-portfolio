@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireNotesAdmin } from "../lib/notes";
 import { createNoteFolder, moveNoteToFolder, noteFolderName } from "../lib/noteFolders";
+import { changeFolderShare, folderShareError, type FolderShareOperation } from "../lib/noteFolderShares";
+import { noteFolderShareUrl } from "../lib/noteLinks";
 
 const id = z.uuid();
 const folderChange = z.discriminatedUnion("type", [
@@ -39,4 +41,17 @@ export async function changeNoteFolder(input: z.input<typeof folderChange>): Pro
 
   revalidatePath("/notes");
   return {};
+}
+
+export async function manageNoteFolderShare(folderId: string, operation: FolderShareOperation): Promise<{ url: string | null } | { error: string }> {
+  const client = await requireNotesAdmin();
+  if (!id.safeParse(folderId).success || !z.enum(["status", "enable", "disable"]).safeParse(operation).success) {
+    return { error: "Choose a valid folder and sharing action." };
+  }
+  try {
+    const token = await changeFolderShare(client, folderId, operation);
+    return { url: token ? noteFolderShareUrl(token) : null };
+  } catch (error) {
+    return { error: folderShareError(error) };
+  }
 }

@@ -119,11 +119,19 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
   const subfolder = { id: "00000000-0000-4000-8000-000000000003", name: "Exams", parent_id: folder.id };
   const note = { id: "00000000-0000-4000-8000-000000000002", slug: "study-notes", title: "Study notes", folder_id: null as string | null };
   let foldersAvailable = true;
+  let folderShareToken: string | null = null;
   let writes = 0;
   t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(input);
     if (url.pathname.endsWith("/note_folders")) {
       if (!foldersAvailable) return Response.json({ code: "PGRST205" }, { status: 404 });
+      if (init?.method === "PATCH") {
+        assert.equal(url.searchParams.get("id"), `eq.${folder.id}`);
+        if (url.searchParams.get("share_token") === "is.null" && folderShareToken) return Response.json([]);
+        folderShareToken = JSON.parse(String(init.body)).share_token;
+        return Response.json([{ share_token: folderShareToken }]);
+      }
+      if (url.searchParams.get("select") === "share_token") return Response.json([{ share_token: folderShareToken }]);
       if (init?.method === "POST") {
         const input = JSON.parse(String(init.body));
         if (input.parent_id) {
@@ -163,6 +171,10 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
   assert.deepEqual(JSON.parse((await call("list_note_folders")).text).folders, [folder, subfolder]);
   assert.deepEqual(JSON.parse((await call("create_note_folder", { name: " Coursework " })).text).folder, folder);
   assert.deepEqual(JSON.parse((await call("create_note_folder", { name: "Exams", parentId: folder.id })).text).folder, subfolder);
+  const sharing = await call("set_note_folder_sharing", { id: folder.id, enabled: true });
+  assert.match(JSON.parse(sharing.text).shareUrl, /\/share\/folder\/[a-f0-9]{36}$/);
+  assert.equal((await call("set_note_folder_sharing", { id: folder.id, enabled: true })).text, sharing.text);
+  assert.equal(JSON.parse((await call("set_note_folder_sharing", { id: folder.id, enabled: false })).text).shareUrl, null);
   assert.equal((await call("move_note_to_folder", { id: note.id, slug: note.slug, folderId: folder.id })).isError, true);
   assert.equal(JSON.parse((await call("move_note_to_folder", { slug: note.slug, folderId: folder.id })).text).note.folder_id, folder.id);
   assert.equal((await call("move_note_to_folder", { id: note.id, folderId: folder.id })).isError, undefined);

@@ -5,7 +5,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { NOTE_COLUMNS, parseNoteCoverImageUrl } from "../notesShared";
 import { createNoteFolder, isNoteFolderSchemaMissing, moveNoteToFolder, noteFolderName, readNoteFolders } from "../noteFolders";
-import { noteShareUrl, shareNameProblem } from "../noteLinks";
+import { noteFolderShareUrl, noteShareUrl, shareNameProblem } from "../noteLinks";
+import { changeFolderShare, folderShareError } from "../noteFolderShares";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
@@ -2186,6 +2187,20 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
       return jsonResult({ note: moved, url: noteUrl(moved.slug) });
     } catch (error) {
       return folderErrorResult(error);
+    }
+  });
+
+  server.registerTool("set_note_folder_sharing", {
+    title: "Share or unshare a note folder",
+    description: "Enable or revoke a read-only link for a note folder by ID from list_note_folders. Anyone with the link can read the folder and its subfolders, including notes added later. Only enable when the user asks to share the whole folder. Individual note links are managed separately.",
+    inputSchema: { id: z.uuid(), enabled: z.boolean() },
+    annotations: { idempotentHint: true },
+  }, async ({ id, enabled }) => {
+    try {
+      const token = await changeFolderShare(getServiceClient(), id, enabled ? "enable" : "disable");
+      return jsonResult({ shareUrl: token ? noteFolderShareUrl(token) : null });
+    } catch (error) {
+      return errorResult(new Error(folderShareError(error)));
     }
   });
 

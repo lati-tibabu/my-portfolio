@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition, 
 import { FiChevronDown, FiChevronRight, FiEdit2, FiFolder, FiFolderPlus, FiGrid, FiInbox, FiMove, FiTrash2, FiX } from "react-icons/fi";
 import { noteFolderEntries, notesLibraryHref, type NoteFolder } from "../lib/notesShared";
 import { changeNoteFolder } from "./actions";
+import NoteFolderShare from "./NoteFolderShare";
 
 type NoteToMove = { id: string; title: string; folderId: string | null };
 type FolderDialog = { type: "create"; parentId?: string }
@@ -168,6 +169,7 @@ export default function NoteFolderOrganizer({ folders, folder, query, tag, child
           </nav>
           {active && (
             <div className="notes-folder-actions">
+              <NoteFolderShare key={active.id} folder={active} />
               <button type="button" className="pa-icon-button" title="New subfolder" aria-label={`New subfolder in ${active.name}`}
                 aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "create", parentId: active.id })}>
                 <FiFolderPlus size={16} aria-hidden="true" />

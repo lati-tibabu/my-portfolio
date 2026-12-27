@@ -14,6 +14,18 @@ const isShareToken = (value: string) => /^[a-f0-9]{16,64}$/i.test(value);
 
 export const noteShareUrl = (token: string, shareName?: string | null) => `${NOTES_URL}/${shareName || token}`;
 
+export function noteFolderShareHref(token: string, { folderId, noteId, page }: {
+  folderId?: string; noteId?: string; page?: number;
+} = {}) {
+  const search = new URLSearchParams();
+  if (folderId) search.set("folder", folderId);
+  if (noteId) search.set("note", noteId);
+  if (page && page > 1) search.set("page", String(page));
+  return `/share/folder/${token}${search.size ? `?${search}` : ""}`;
+}
+
+export const noteFolderShareUrl = (token: string) => `${NOTES_URL}${noteFolderShareHref(token)}`;
+
 /** Returns the reason a custom link name can't be used, or null when it is fine. */
 export const shareNameProblem = (name: string): string | null => {
   if (name.length < 2 || name.length > 60) return "Use 2 to 60 characters.";
