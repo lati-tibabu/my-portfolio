@@ -14,6 +14,7 @@ import NoteContent from "./NoteContent";
 
 type NoteEditorProps = {
   note?: Note;
+  initialFolderId?: string;
   /** Called after a successful save/delete instead of navigating (admin tab). */
   onSaved?: (note: Note) => void;
   onCancel?: () => void;
@@ -55,8 +56,9 @@ const ensureUniqueSlug = async (base: string, excludeId?: string) => {
   }
 };
 
-export default function NoteEditor({ note, onSaved, onCancel, renderWorkspace }: NoteEditorProps) {
+export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, renderWorkspace }: NoteEditorProps) {
   const router = useRouter();
+  const [folderId, setFolderId] = useState(initialFolderId);
   const [title, setTitle] = useState(note?.title ?? "");
   const [content, setContent] = useState(note?.content ?? STARTER);
   const [tagsText, setTagsText] = useState(note?.tags.join(", ") ?? "");
@@ -133,10 +135,14 @@ export default function NoteEditor({ note, onSaved, onCancel, renderWorkspace }:
         ? await supabaseBrowser.from("notes").update(payload).eq("id", note.id).select(columns).single()
         : await supabaseBrowser
             .from("notes")
-            .insert({ ...payload, slug: await ensureUniqueSlug(cleanTitle) })
+            .insert({ ...payload, slug: await ensureUniqueSlug(cleanTitle), ...(folderId && { folder_id: folderId }) })
             .select(columns)
             .single();
       if (result.error) {
+        if (!note && folderId && result.error.code === "23503") {
+          setFolderId(undefined);
+          throw new Error("This folder was removed. Save again to put this note in Unfiled.");
+        }
         if (result.error.code === "PGRST204" && result.error.message.includes("html_full_page")) {
           throw new Error("Showing HTML as it is needs a database update first: run 20261225_note_html_full_page.sql in Supabase.");
         }
@@ -156,7 +162,7 @@ export default function NoteEditor({ note, onSaved, onCancel, renderWorkspace }:
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, htmlFullPage, note, onSaved, router]);
+  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, htmlFullPage, note, folderId, onSaved, router]);
 
   saveRef.current = () => void save();
 

@@ -1,0 +1,217 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type DragEvent, type ReactNode } from "react";
+import { FiEdit2, FiFolder, FiFolderPlus, FiGrid, FiInbox, FiMove, FiTrash2, FiX } from "react-icons/fi";
+import { notesLibraryHref, type NoteFolder } from "../lib/notesShared";
+import { changeNoteFolder } from "./actions";
+
+type NoteToMove = { id: string; title: string; folderId: string | null };
+type FolderDialog = { type: "create" }
+  | { type: "rename"; folder: NoteFolder }
+  | { type: "delete"; folder: NoteFolder }
+  | { type: "move"; note: NoteToMove };
+type MoveControls = {
+  pending: boolean;
+  openMove: (note: NoteToMove) => void;
+  startDrag: (event: DragEvent, note: NoteToMove) => void;
+  endDrag: () => void;
+};
+
+const MoveContext = createContext<MoveControls | null>(null);
+
+export function NoteMoveButton({ note }: { note: NoteToMove }) {
+  const controls = useContext(MoveContext);
+  if (!controls) return null;
+  return (
+    <button type="button" className="notes-move-button" draggable={!controls.pending} disabled={controls.pending}
+      aria-label={`Move ${note.title}`} aria-haspopup="dialog" title="Move note or drag to a folder"
+      onClick={() => controls.openMove(note)}
+      onDragStart={(event) => controls.startDrag(event, note)} onDragEnd={controls.endDrag}>
+      <FiMove size={15} aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function NoteFolderOrganizer({ folders, folder, query, tag, children }: {
+  folders: NoteFolder[]; folder?: string; query: string; tag: string; children: ReactNode;
+}) {
+  const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<FolderDialog | null>(null);
+  const [dragged, setDragged] = useState<NoteToMove | null>(null);
+  const [dropTarget, setDropTarget] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const active = folders.find(({ id }) => id === folder);
+  const title = dialog?.type === "move" ? "Move note" : dialog?.type === "rename" ? "Rename folder"
+    : dialog?.type === "delete" ? "Delete folder" : "New folder";
+
+  useEffect(() => {
+    if (dialog && !dialogRef.current?.open) dialogRef.current?.showModal();
+  }, [dialog]);
+
+  function openDialog(next: FolderDialog) {
+    setError("");
+    setMessage("");
+    setDialog(next);
+  }
+
+  function endDrag() {
+    setDragged(null);
+    setDropTarget(undefined);
+  }
+
+  function save(change: Parameters<typeof changeNoteFolder>[0], success: string) {
+    setError("");
+    setMessage("");
+    startTransition(async () => {
+      try {
+        const result = await changeNoteFolder(change);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        dialogRef.current?.close();
+        setMessage(success);
+        if (change.type === "delete" && folder === change.id) router.replace(notesLibraryHref({ query, tag }));
+      } catch {
+        setError("Could not save the folder change. Try again.");
+      }
+    });
+  }
+
+  function move(note: NoteToMove, target: string | null) {
+    if (note.folderId === target) {
+      dialogRef.current?.close();
+      return;
+    }
+    const destination = folders.find(({ id }) => id === target)?.name ?? "Unfiled";
+    save({ type: "move", id: note.id, folderId: target }, `Moved to ${destination}.`);
+  }
+
+  const destinations = [
+    { id: undefined, name: "All notes", icon: FiGrid },
+    { id: "unfiled", name: "Unfiled", icon: FiInbox },
+    ...folders.map((item) => ({ ...item, icon: FiFolder })),
+  ];
+
+  return (
+    <MoveContext.Provider value={folders.length ? {
+      pending,
+      openMove: (note) => openDialog({ type: "move", note }),
+      startDrag: (event, note) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("application/x-portfolio-note", note.id);
+        setDragged(note);
+      },
+      endDrag,
+    } : null}>
+      <section className="notes-folder-bar" aria-labelledby="note-folders-title">
+        <div className="notes-folder-heading">
+          <h2 id="note-folders-title" className="pw-section-title">Folders</h2>
+          <div className="notes-folder-actions">
+            {active && (
+              <>
+                <button type="button" className="pa-icon-button" title="Rename folder" aria-label={`Rename folder ${active.name}`}
+                  aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "rename", folder: active })}>
+                  <FiEdit2 size={16} aria-hidden="true" />
+                </button>
+                <button type="button" className="pa-icon-button" title="Delete folder" aria-label={`Delete folder ${active.name}`}
+                  aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "delete", folder: active })}>
+                  <FiTrash2 size={16} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button type="button" className="pw-btn" aria-haspopup="dialog" disabled={pending} onClick={() => openDialog({ type: "create" })}>
+              <FiFolderPlus size={16} aria-hidden="true" /> New folder
+            </button>
+          </div>
+        </div>
+        <nav className="notes-folder-nav" aria-label="Note folders">
+          {destinations.map(({ id, name, icon: Icon }) => {
+            const target = id === "unfiled" ? null : id;
+            const canDrop = Boolean(dragged && id && dragged.folderId !== target && !pending);
+            return (
+              <Link key={id ?? "all"} href={notesLibraryHref({ folder: id, query, tag })}
+                className="notes-folder-link" aria-current={folder === id ? "page" : undefined}
+                data-drop-target={canDrop && dropTarget === id ? "" : undefined}
+                onDragOver={(event) => {
+                  if (!canDrop) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setDropTarget(id);
+                }}
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+                    setDropTarget((current) => current === id ? undefined : current);
+                  }
+                }}
+                onDrop={(event) => {
+                  if (!canDrop || !dragged || target === undefined) return;
+                  event.preventDefault();
+                  endDrag();
+                  if (event.dataTransfer.getData("application/x-portfolio-note") === dragged.id) move(dragged, target);
+                }}>
+                <Icon size={16} aria-hidden="true" /> {name}
+              </Link>
+            );
+          })}
+        </nav>
+        {message && <p className="pw-meta" role="status">{message}</p>}
+        {!dialog && error && <p className="pw-meta" role="alert">{error}</p>}
+      </section>
+      {children}
+
+      <dialog ref={dialogRef} className="pa-dialog notes-folder-dialog" aria-labelledby="notes-folder-dialog-title"
+        onClose={() => { setDialog(null); setError(""); }}
+        onCancel={(event) => { if (pending) event.preventDefault(); }}
+        onClick={(event) => { if (!pending && event.target === event.currentTarget) event.currentTarget.close(); }}>
+        {dialog && (
+          <form className="pa-dialog-body" onSubmit={(event) => {
+            event.preventDefault();
+            if (pending) return;
+            const form = new FormData(event.currentTarget);
+            const name = String(form.get("name") ?? "");
+            if (dialog.type === "create") save({ type: "create", name }, "Folder created.");
+            else if (dialog.type === "rename") save({ type: "rename", id: dialog.folder.id, name }, "Folder renamed.");
+            else if (dialog.type === "delete") save({ type: "delete", id: dialog.folder.id }, "Folder deleted. Its notes are in Unfiled.");
+            else move(dialog.note, String(form.get("folder") || "") || null);
+          }}>
+            <div className="pw-section-head">
+              <h2 className="pw-section-title" id="notes-folder-dialog-title">{title}</h2>
+              <button type="button" className="pa-icon-button" aria-label="Close" disabled={pending}
+                onClick={() => dialogRef.current?.close()}><FiX size={18} aria-hidden="true" /></button>
+            </div>
+            {dialog.type === "delete" ? (
+              <p className="pw-meta">Delete “{dialog.folder.name}”? Its notes will move to Unfiled.</p>
+            ) : dialog.type === "move" ? (
+              <label className="pw-label">
+                Move “{dialog.note.title}” to
+                <select className="pw-select" name="folder" defaultValue={dialog.note.folderId ?? ""} disabled={pending}>
+                  <option value="">Unfiled</option>
+                  {folders.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <label className="pw-label">
+                Folder name
+                <input className="pw-input" name="name" defaultValue={dialog.type === "rename" ? dialog.folder.name : ""}
+                  maxLength={80} required disabled={pending} />
+              </label>
+            )}
+            {error && <p className="pw-meta mt-3" role="alert">{error}</p>}
+            <div className="notes-folder-dialog-actions">
+              <button type="button" className="pw-btn" disabled={pending} onClick={() => dialogRef.current?.close()}>Cancel</button>
+              <button type="submit" className="pw-btn pw-btn-primary" disabled={pending}>
+                {pending ? "Saving…" : dialog.type === "move" ? "Move note" : dialog.type === "delete" ? "Delete folder" : "Save folder"}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </MoveContext.Provider>
+  );
+}

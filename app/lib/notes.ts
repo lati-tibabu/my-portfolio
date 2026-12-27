@@ -4,6 +4,7 @@ import {
   NOTE_COLUMNS,
   NOTES_PAGE_SIZE,
   noteFromRow,
+  type NoteFolder,
   type NoteRow,
 } from "./notesShared";
 
@@ -12,14 +13,24 @@ export type { Note } from "./notesShared";
 
 export { requireNotesAdmin };
 
+export async function listNoteFolders() {
+  const supabase = await requireNotesAdmin();
+  const { data, error } = await supabase.from("note_folders").select("id,name").order("name").order("id");
+  if (error?.code === "42P01" || error?.code === "PGRST205") return null;
+  if (error) throw error;
+  return data as NoteFolder[];
+}
+
 export async function loadNotesPage({
   page,
   query,
   tag,
+  folder,
 }: {
   page: number;
   query?: string;
   tag?: string;
+  folder?: string;
 }) {
   const supabase = await requireNotesAdmin();
   const from = (page - 1) * NOTES_PAGE_SIZE;
@@ -35,6 +46,8 @@ export async function loadNotesPage({
     request = request.or(`title.ilike.%${cleaned}%,content.ilike.%${cleaned}%`);
   }
   if (tag) request = request.contains("tags", [tag]);
+  if (folder === "unfiled") request = request.is("folder_id", null);
+  else if (folder) request = request.eq("folder_id", folder);
 
   const { data, count, error } = await request;
   if (error) throw error;

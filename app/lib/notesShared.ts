@@ -7,6 +7,7 @@ export type Note = {
   content: string;
   tags: string[];
   isPinned: boolean;
+  folderId: string | null;
   shareToken: string | null;
   /** Readable name used in the public link instead of the token. */
   shareName: string | null;
@@ -22,6 +23,18 @@ export type Note = {
 };
 
 export const NOTES_PAGE_SIZE = 10;
+export type NoteFolder = { id: string; name: string };
+
+export function notesLibraryHref({ page = 1, query, tag, folder }: {
+  page?: number; query?: string; tag?: string; folder?: string;
+} = {}) {
+  const search = new URLSearchParams();
+  if (query) search.set("q", query);
+  if (tag) search.set("tag", tag);
+  if (folder) search.set("folder", folder);
+  if (page > 1) search.set("page", String(page));
+  return search.size ? `/notes?${search}` : "/notes";
+}
 
 export type NoteRow = {
   id: string;
@@ -30,6 +43,7 @@ export type NoteRow = {
   content: string | null;
   tags: string[] | string | null;
   is_pinned: boolean | null;
+  folder_id?: string | null;
   share_token?: string | null;
   share_name?: string | null;
   share_show_header?: boolean;
@@ -64,6 +78,7 @@ export const noteFromRow = (row: NoteRow): Note => ({
       ? row.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
       : [],
   isPinned: Boolean(row.is_pinned),
+  folderId: row.folder_id ?? null,
   shareToken: row.share_token ?? null,
   shareName: row.share_name ?? null,
   shareShowHeader: row.share_show_header ?? true,
