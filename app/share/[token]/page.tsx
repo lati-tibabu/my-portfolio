@@ -53,6 +53,7 @@ export default async function SharedNotePage({ params }: PageProps) {
   const isHtml = detectNoteFormat(note.content) === "html";
   const fullPage = isFullPageNote(note);
   const reader = note.shareReaderOptions;
+  const storageNoteId = isHtml && reader.persistentStorage ? note.id : undefined;
   const headerless = fullPage || !note.shareShowHeader;
   const standalone = headerless && isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
   const desktopLayout = isHtml && reader.htmlMobileLayout === "original";
@@ -76,7 +77,7 @@ export default async function SharedNotePage({ params }: PageProps) {
         {reader.pdfPlacement === "top" && pdfButton}
         <div data-shared-reading-content className={`min-h-0 flex-1${desktopLayout ? " shared-note-desktop" : ""}`}>
           <FullPageHtml source={note.content} title={note.title} allowSelection={reader.allowSelection}
-            responsive={reader.htmlMobileLayout === "responsive"} />
+            responsive={reader.htmlMobileLayout === "responsive"} storageNoteId={storageNoteId} />
         </div>
         {reader.pdfPlacement === "bottom" && pdfButton}
       </div>
@@ -94,7 +95,7 @@ export default async function SharedNotePage({ params }: PageProps) {
             <div id="note-body" data-shared-reading-content data-note-selection={reader.allowSelection ? undefined : "off"}
               className={desktopLayout ? "shared-note-desktop" : undefined}>
               <NoteContent content={note.content} title={note.title} allowSelection={reader.allowSelection}
-                responsiveHtml={!desktopLayout} eagerHtml />
+                responsiveHtml={!desktopLayout} storageNoteId={storageNoteId} eagerHtml />
             </div>
             {reader.pdfPlacement === "bottom" && pdfButton}
           </div>
@@ -139,7 +140,7 @@ export default async function SharedNotePage({ params }: PageProps) {
         </header>
         <div className="note-print-content px-6 pb-24 pt-10 md:pt-12">
           <div id="note-body" data-shared-reading-content className="mx-auto max-w-[820px]">
-            <NoteContent content={note.content} title={note.title} />
+            <NoteContent content={note.content} title={note.title} storageNoteId={storageNoteId} />
           </div>
         </div>
       </article>

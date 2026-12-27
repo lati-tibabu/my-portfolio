@@ -1,3 +1,81 @@
+.share-note-drawer {
+  --share-note-inset: clamp(1rem, 4vw, 1.5rem);
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 32rem);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--color-surface-border);
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  translate: 100% 0;
+  transition: translate 240ms ease, display 240ms allow-discrete, overlay 240ms allow-discrete;
+}
+
+.share-note-drawer[open] { translate: 0; }
+
+.share-note-drawer::backdrop {
+  background-color: transparent;
+  transition: background-color 240ms ease, display 240ms allow-discrete, overlay 240ms allow-discrete;
+}
+
+.share-note-drawer[open]::backdrop { background-color: rgb(0 0 0 / 50%); }
+
+@starting-style {
+  .share-note-drawer[open] { translate: 100% 0; }
+  .share-note-drawer[open]::backdrop { background-color: transparent; }
+}
+
+html:has(.share-note-drawer[open]) { overflow: hidden; }
+
+.share-note-drawer-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.share-note-drawer-header,
+.share-note-drawer-body,
+.share-note-drawer-footer { padding: 1rem var(--share-note-inset); }
+
+.share-note-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-surface-border);
+}
+
+.share-note-drawer-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.share-note-drawer-footer {
+  display: grid;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-surface-border);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.share-note-drawer-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.share-note-drawer-close:hover:not(:disabled) { background: var(--color-surface-container); }
+.share-note-drawer-close:disabled { opacity: 0.55; cursor: default; }
+
 .share-note-switch {
   appearance: none;
   display: inline-flex;
@@ -35,6 +113,7 @@
 .share-note-switch:disabled { opacity: 0.55; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
+  .share-note-drawer, .share-note-drawer::backdrop,
   .share-note-switch, .share-note-switch::before { transition: none; }
 }
 

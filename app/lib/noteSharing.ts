@@ -31,6 +31,7 @@ export type NoteReaderOptions = {
   htmlMobileLayout: "responsive" | "original";
   showOutline: boolean;
   htmlView: "default" | "reader" | "standalone";
+  persistentStorage: boolean;
   pdf: NotePdfOptions;
 };
 
@@ -42,6 +43,7 @@ const defaultReader: NoteReaderOptions = {
   htmlMobileLayout: "responsive",
   showOutline: true,
   htmlView: "default",
+  persistentStorage: false,
   pdf: defaultNotePdfOptions,
 };
 
@@ -75,6 +77,7 @@ export function parseNoteReaderOptions(input: unknown, fullPage: boolean): NoteR
       : fullPage ? "original" : "responsive",
     showOutline: options.showOutline !== false,
     htmlView,
+    persistentStorage: options.persistentStorage === true,
     pdf: parseNotePdfOptions(options.pdf),
   };
 }

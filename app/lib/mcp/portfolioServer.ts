@@ -27,6 +27,7 @@ const HTML_NOTE_GUIDELINES = [
   "Use the CSS variables provided by the note viewer for all UI colors. Use var(--color-surface) or var(--color-surface-container-low) for panels, var(--color-on-surface) for text, var(--color-on-surface-variant) for muted text, var(--color-surface-border) for borders, and var(--color-primary) with var(--color-on-primary) for primary controls.",
   "Use those variables in custom controls and SVG charts as well. Avoid fixed color palettes, separate theme toggles, and prefers-color-scheme overrides. For theme-specific styles, use :root[data-theme=\"light\"] or :root[data-theme=\"dark\"]. If JavaScript draws the colors, read the current variables from getComputedStyle(document.documentElement) and redraw when data-theme changes.",
   "Keep text, links and focus indicators clearly visible in both themes. Underline links, label keyboard-accessible controls and pair color cues with text or symbols. Use JavaScript only for useful interactions.",
+  "To remember progress or preferences across visits, use localStorage.getItem and localStorage.setItem. The note owner must turn on Allow persistent local storage in the website's Share settings for the published HTML note. Data stays in each visitor's browser and is scoped to that note. Handle unavailable storage gracefully so the private preview and readers with storage disabled can still use the note.",
 ].join("\n");
 
 const getSiteUrl = () =>
@@ -2290,7 +2291,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
     {
       title: "Share or unshare note",
       description:
-        "Turn the public read-only share link for a note on or off, and choose whether it shows the note's header. Enabling returns an unguessable public URL (anyone with the link can read it); disabling revokes the link. Notes are private by default — only enable when the user asks to share.",
+        "Turn a note's public read-only share link on or off, and choose whether to show its header. Anyone with the link can read the note while sharing is enabled. Notes are private by default, so only enable sharing when the user asks. To let a published HTML note save progress in each visitor's browser using localStorage, turn on Allow persistent local storage in the website's Share settings.",
       inputSchema: {
         slug: z.string().optional(),
         id: z.string().uuid().optional(),

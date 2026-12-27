@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useNoteFrameStorage } from "../lib/noteStorage";
 import ImageLightbox, { type LightboxImage } from "./ImageLightbox";
 
 /** Theme tokens mirrored into embedded notes, with light values for PDF export. */
@@ -184,7 +185,7 @@ const READER_SELECTION = `<style>
   }
 </style>`;
 
-type FrameReaderOptions = { allowSelection?: boolean; responsive?: boolean };
+type FrameReaderOptions = { allowSelection?: boolean; responsive?: boolean; storageScript?: string };
 
 // Start the document head before the author's markup and let the browser
 // handle explicit or implicit head and body tags.
@@ -192,9 +193,10 @@ const withHead = (source: string, head: string) =>
   `<!DOCTYPE html>\n${head}\n${source.replace(/^((?:\s|<!--[\s\S]*?-->)*)<!doctype\s+html\s*>/i, "$1")}`;
 
 /** The author's document untouched apart from the safety tags and print support. */
-export const buildRawSrcDoc = (source: string, { allowSelection = true, responsive = false }: FrameReaderOptions = {}) =>
+export const buildRawSrcDoc = (source: string, { allowSelection = true, responsive = false, storageScript = "" }: FrameReaderOptions = {}) =>
   withHead(source, `<meta charset="utf-8">
 ${SAFETY_HEAD}
+${storageScript}
 ${responsive ? VIEWPORT : ""}
 ${allowSelection ? "" : READER_SELECTION}
 <script>(function(){${safeScript(printBridge())}${responsive ? RESPONSIVE_VIEWPORT : ""}})();</script>`);
@@ -203,10 +205,11 @@ export const buildSrcDoc = (
   source: string,
   id: string,
   theme: { vars: Record<string, string>; scheme: string },
-  { allowSelection = true, responsive = false }: FrameReaderOptions = {},
+  { allowSelection = true, responsive = false, storageScript = "" }: FrameReaderOptions = {},
 ) => {
   const head = `<meta charset="utf-8">${VIEWPORT}
 ${SAFETY_HEAD}
+${storageScript}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
 <style>${BASE_CSS}</style>
@@ -222,19 +225,21 @@ ${allowSelection ? "" : READER_SELECTION}
  * The iframe is borderless/transparent, auto-sizes to its content and mirrors
  * the site's theme tokens so it blends with the surrounding page.
  */
-export default function SandboxedHtml({ source, title, eager, allowSelection, responsive }: FrameReaderOptions & {
-  source: string; title?: string; eager?: boolean;
+export default function SandboxedHtml({ source, title, eager, allowSelection, responsive, storageNoteId }: Omit<FrameReaderOptions, "storageScript"> & {
+  source: string; title?: string; eager?: boolean; storageNoteId?: string;
 }) {
   const id = useId();
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const storageScript = useNoteFrameStorage(storageNoteId, frameRef);
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
 
   useEffect(() => {
     setHeight(null);
-    setSrcDoc(buildSrcDoc(source, id, readTheme(), { allowSelection, responsive }));
-  }, [source, id, allowSelection, responsive]);
+    if (storageNoteId && !storageScript) setSrcDoc(null);
+    else setSrcDoc(buildSrcDoc(source, id, readTheme(), { allowSelection, responsive, storageScript }));
+  }, [source, id, allowSelection, responsive, storageNoteId, storageScript]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
