@@ -22,17 +22,26 @@ export default async function NotesPage({ searchParams }: PageProps) {
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const tag = typeof params.tag === "string" ? params.tag.trim() : "";
   const requestedFolder = typeof params.folder === "string" ? params.folder : undefined;
-  const foldersPromise = listNoteFolders();
-  const folders = requestedFolder ? await foldersPromise : null;
-  const activeFolder = folders?.find(({ id }) => id === requestedFolder);
-  const folder = activeFolder?.id ?? (folders && requestedFolder === "unfiled" ? "unfiled" : undefined);
-  const [{ notes, total }, availableFolders] = await Promise.all([
-    loadNotesPage({ page, query, tag, folder }),
-    foldersPromise,
+  const folderDataPromise = listNoteFolders().then((folders) => ({
+    folders,
+    entries: noteFolderEntries(folders ?? []),
+  }));
+  const selectedFolderData = requestedFolder ? await folderDataPromise : null;
+  const activeEntry = selectedFolderData?.entries.find(({ folder }) => folder.id === requestedFolder);
+  const activeFolder = activeEntry?.folder;
+  const folder = activeFolder?.id ?? (selectedFolderData?.folders && requestedFolder === "unfiled" ? "unfiled" : undefined);
+  const folderIds = activeFolder && selectedFolderData
+    ? selectedFolderData.entries
+      .filter(({ folder, ancestors }) => folder.id === activeFolder.id || ancestors.includes(activeFolder.id))
+      .map(({ folder }) => folder.id)
+    : folder === "unfiled" ? null : undefined;
+  const [{ notes, total }, { folders: availableFolders, entries }] = await Promise.all([
+    loadNotesPage({ page, query, tag, folderIds }),
+    folderDataPromise,
   ]);
   const pageCount = Math.max(1, Math.ceil(total / NOTES_PAGE_SIZE));
-  const folderPaths = new Map(noteFolderEntries(availableFolders ?? []).map(({ folder, path }) => [folder.id, path]));
-  const activePath = folder ? folderPaths.get(folder) : undefined;
+  const folderPaths = new Map(entries.map(({ folder, path }) => [folder.id, path]));
+  const activePath = activeEntry?.path;
   const newNoteHref = activeFolder ? `/notes/new?folder=${activeFolder.id}` : "/notes/new";
   const href = (nextPage = 1, nextTag = tag) => notesLibraryHref({ page: nextPage, query, tag: nextTag, folder });
 
@@ -74,7 +83,9 @@ export default async function NotesPage({ searchParams }: PageProps) {
         <ul className="notes-list">
           {notes.map((note) => {
             const preview = noteExcerpt(note.content, { title: note.title });
-            const folderName = !folder && note.folderId ? folderPaths.get(note.folderId)?.join(" / ") : undefined;
+            const folderName = note.folderId && note.folderId !== folder
+              ? folderPaths.get(note.folderId)?.join(" / ")
+              : undefined;
             return (
               <li key={note.id} className="notes-list-row">
                 <Link href={`/notes/${note.slug}`} className="notes-list-link">

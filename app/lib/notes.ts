@@ -27,12 +27,12 @@ export async function loadNotesPage({
   page,
   query,
   tag,
-  folder,
+  folderIds,
 }: {
   page: number;
   query?: string;
   tag?: string;
-  folder?: string;
+  folderIds?: string[] | null;
 }) {
   const supabase = await requireNotesAdmin();
   const from = (page - 1) * NOTES_PAGE_SIZE;
@@ -48,8 +48,8 @@ export async function loadNotesPage({
     request = request.or(`title.ilike.%${cleaned}%,content.ilike.%${cleaned}%`);
   }
   if (tag) request = request.contains("tags", [tag]);
-  if (folder === "unfiled") request = request.is("folder_id", null);
-  else if (folder) request = request.eq("folder_id", folder);
+  if (folderIds === null) request = request.is("folder_id", null);
+  else if (folderIds) request = request.in("folder_id", folderIds);
 
   const { data, count, error } = await request;
   if (error) throw error;
