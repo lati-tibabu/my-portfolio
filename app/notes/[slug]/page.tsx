@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { FiArrowLeft, FiArrowUpRight, FiGlobe } from "react-icons/fi";
 import FullPageHtml from "../../components/FullPageHtml";
 import HeadingRail from "../../components/HeadingRail";
@@ -8,6 +9,8 @@ import NoteCover from "../../components/NoteCover";
 import { loadNoteBySlug, readingMinutes } from "../../lib/notes";
 import { noteShareUrl } from "../../lib/noteLinks";
 import { isFullPageNote } from "../../lib/notesShared";
+import { NoteLinkIcon } from "../NotesNavigation";
+import { NotePageSkeleton } from "../NotesSkeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +19,13 @@ const formatDate = (value: string) =>
     new Date(value),
   );
 
-export default async function NotePage({ params }: { params: Promise<{ slug: string }> }) {
+type PageProps = { params: Promise<{ slug: string }> };
+
+export default function NotePage({ params }: PageProps) {
+  return <Suspense fallback={<NotePageSkeleton />}><NoteReader params={params} /></Suspense>;
+}
+
+async function NoteReader({ params }: PageProps) {
   const { slug } = await params;
   const note = await loadNoteBySlug(slug);
   const fullPage = isFullPageNote(note);
@@ -70,7 +79,7 @@ export default async function NotePage({ params }: { params: Promise<{ slug: str
     <div className="note-print-page notes-reader">
       <div className="notes-reader-bar print:hidden">
         <Link href="/notes" className="pw-btn">
-          <FiArrowLeft aria-hidden="true" /> All notes
+          <NoteLinkIcon><FiArrowLeft aria-hidden="true" /></NoteLinkIcon> All notes
         </Link>
         {actions}
       </div>

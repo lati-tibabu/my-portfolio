@@ -1,9 +1,17 @@
+import { Suspense } from "react";
 import NoteEditor from "../../components/NoteEditor";
 import { listNoteFolders, requireNotesAdmin } from "../../lib/notes";
+import { NotePageSkeleton } from "../NotesSkeleton";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewNotePage({ searchParams }: { searchParams: Promise<{ folder?: string }> }) {
+type PageProps = { searchParams: Promise<{ folder?: string }> };
+
+export default function NewNotePage({ searchParams }: PageProps) {
+  return <Suspense fallback={<NotePageSkeleton editor />}><NewNote searchParams={searchParams} /></Suspense>;
+}
+
+async function NewNote({ searchParams }: PageProps) {
   await requireNotesAdmin();
   const { folder } = await searchParams;
   const destination = typeof folder === "string" ? (await listNoteFolders())?.find(({ id }) => id === folder) : undefined;

@@ -26,6 +26,7 @@
 .notes-folder-heading { padding-inline-start: 10px; }
 .notes-folder-actions { justify-content: end; }
 .notes-folder-sidebar > p { padding-inline: 10px; overflow-wrap: anywhere; }
+.notes-folder-status:empty { display: none; }
 .notes-folder-nav {
   display: grid;
   gap: 3px;
@@ -54,6 +55,12 @@
 .notes-folder-link[aria-current="page"] {
   background: var(--cd-primary);
   color: var(--cd-on-primary);
+}
+.notes-library [data-pending] { cursor: progress; }
+.notes-folder-link[data-pending]:not([aria-current="page"]) {
+  background: var(--cd-surface-container);
+  color: var(--cd-on-surface);
+  border-color: var(--cd-outline-variant);
 }
 .notes-folder-link[data-drop-target] {
   outline: 2px dashed var(--cd-primary);
@@ -157,6 +164,33 @@
 .notes-empty { display: grid; justify-items: center; gap: 12px; padding-block: 40px; }
 .notes-empty > svg { color: var(--cd-primary); }
 .notes-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 28px; }
+.notes-results-region { scroll-margin-top: 90px; }
+
+.notes-skeleton { pointer-events: none; }
+.notes-skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 5px;
+  background: var(--cd-surface-high);
+  animation: notes-skeleton-pulse 1.5s ease-in-out infinite alternate;
+}
+.notes-skeleton-title { width: min(55%, 230px); height: 18px; }
+.notes-skeleton-preview { width: min(78%, 480px); }
+.notes-skeleton-meta { width: min(26%, 108px); height: 9px; }
+.notes-skeleton-heading { width: min(70%, 440px); height: 48px; margin-block: 22px 32px; }
+.notes-skeleton-body { width: min(96%, 700px); margin-bottom: 12px; }
+.notes-skeleton-action { width: 112px; height: 42px; border-radius: 8px; }
+.notes-skeleton-search { height: 42px; border-radius: 8px; }
+.notes-skeleton-row { display: grid; gap: 8px; min-height: 84px; padding: 14px 10px; }
+.notes-skeleton-row + .notes-skeleton-row { border-top: 1px solid var(--cd-outline-variant); }
+.notes-link-spinner { flex: none; width: 16px; height: 16px; animation: notes-link-spin .8s linear infinite; }
+
+@keyframes notes-skeleton-pulse { to { opacity: .48; } }
+@keyframes notes-link-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-skeleton-line, .notes-link-spinner { animation: none; }
+}
 
 @container (max-width: 680px) {
   .notes-library-layout { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }

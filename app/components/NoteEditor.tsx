@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ImageUploader from "../admin/components/ImageUploader";
@@ -68,7 +68,9 @@ export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, r
   const [htmlFullPage, setHtmlFullPage] = useState(note?.htmlFullPage ?? false);
   const [pendingHtml, setPendingHtml] = useState<{ fileName: string; title: string; content: string } | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [opening, startNavigation] = useTransition();
+  const saving = writing || opening;
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const [mobileTab, setMobileTab] = useState<"write" | "preview">("write");
@@ -93,7 +95,7 @@ export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, r
 
   /** `imported` overrides the editor state, which has not re-rendered yet. */
   const save = useCallback(async (imported?: { title: string; content: string; htmlFullPage: boolean }) => {
-    if (saveInProgress.current) return;
+    if (saveInProgress.current || opening) return;
     const cleanTitle = (imported?.title ?? title).trim();
     if (!cleanTitle) {
       setError("Give the note a title.");
@@ -109,7 +111,7 @@ export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, r
       return;
     }
     saveInProgress.current = true;
-    setSaving(true);
+    setWriting(true);
     setError("");
     try {
       const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
@@ -152,17 +154,17 @@ export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, r
       const saved = noteFromRow(row);
       setDirty(false);
       if (onSaved) onSaved(saved);
-      else {
+      else startNavigation(() => {
         router.push(`/notes/${saved.slug}`);
         router.refresh();
-      }
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the note.");
     } finally {
       saveInProgress.current = false;
-      setSaving(false);
+      setWriting(false);
     }
-  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, htmlFullPage, note, folderId, onSaved, router]);
+  }, [title, content, tagsText, isPinned, coverUrl, coverFile, showCoverOnNote, htmlFullPage, note, folderId, onSaved, opening, router]);
 
   saveRef.current = () => void save();
 
@@ -234,7 +236,7 @@ export default function NoteEditor({ note, initialFolderId, onSaved, onCancel, r
         ? "pw-btn pw-btn-primary disabled:opacity-60"
         : "rounded-full bg-[var(--color-electric-blue)] px-6 py-2.5 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-60"}
     >
-      {saving ? "Saving…" : note ? "Save changes" : "Create note"}
+      {opening ? "Opening note…" : saving ? "Saving…" : note ? "Save changes" : "Create note"}
     </button>
   );
   const cancelAction = onCancel ? (
