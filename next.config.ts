@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        { source: "/sitemap.xml", has: onNotesSubdomain, destination: "/share/sitemap.xml" },
         // notes.latitibabu.com/exam-schedule shows /share/exam-schedule.
         { source: "/:name([A-Za-z0-9-]+)", has: onNotesSubdomain, destination: "/share/:name" },
         {

@@ -53,7 +53,9 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
   const standalone = isHtml && (reader.htmlView === "standalone" || reader.htmlView === "default" && fullPage);
   const presets = noteSharingPresets.filter((preset) => isHtml || !preset.htmlOnly);
   const selectedPreset = (fullPage || !choice)
-    ? presets.find((preset) => JSON.stringify({ ...preset.reader, persistentStorage: reader.persistentStorage }) === JSON.stringify(reader))
+    ? presets.find((preset) => JSON.stringify({
+      ...preset.reader, persistentStorage: reader.persistentStorage, allowDiscovery: reader.allowDiscovery,
+    }) === JSON.stringify(reader))
     : undefined;
   const updateReader = <K extends keyof NoteReaderOptions>(key: K, value: NoteReaderOptions[K]) =>
     setReader((current) => ({ ...current, [key]: value }));
@@ -113,7 +115,9 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
                 const preset = presets.find((item) => item.id === event.target.value);
                 if (!preset) return;
                 setChoice(false);
-                setReader((current) => ({ ...preset.reader, persistentStorage: current.persistentStorage }));
+                setReader((current) => ({
+                  ...preset.reader, persistentStorage: current.persistentStorage, allowDiscovery: current.allowDiscovery,
+                }));
               }}>
               <option disabled value="">Custom settings</option>
               {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
@@ -158,6 +162,16 @@ export default function ShareNoteDialog({ open, isShared, options, fullPage, isH
             {isShared && options.shareName && linkChanges && (
               <p className="mt-3 text-xs text-[var(--color-on-surface-variant)]">Links using the old name will stop working.</p>
             )}
+          </fieldset>
+
+          <fieldset disabled={busy} className="mt-4 rounded-xl border border-[var(--color-surface-border)] p-4">
+            <legend className="px-1 text-sm font-semibold">Discoverability</legend>
+            <ReaderToggle label="Allow search engines and AI readers" checked={reader.allowDiscovery}
+              onChange={(value) => updateReader("allowDiscovery", value)} />
+            <p className="mt-2 text-xs text-[var(--color-on-surface-variant)]">
+              Adds this link to the public notes sitemap so it can be found without receiving the link directly.
+              {isHtml && " The link opens a readable page with an option to open the interactive version."}
+            </p>
           </fieldset>
 
           <fieldset disabled={busy} className="mt-3 space-y-3 rounded-xl border border-[var(--color-surface-border)] p-4">
