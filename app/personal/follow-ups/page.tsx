@@ -51,9 +51,6 @@ export default async function PersonalFollowUpsPage({
         <div>
           <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Tasks & Follow-ups</h1>
-          <p className="pw-subtitle">
-            Track actionable tasks, appointments, and client threads waiting on you or them.
-          </p>
         </div>
         <Link
           href={showDone ? "/personal/follow-ups" : "/personal/follow-ups?show=all"}

@@ -42,7 +42,7 @@ export default async function PersonalReviewPage({
           <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Weekly Review</h1>
           <p className="pw-subtitle">
-            {context.week_start} to {context.week_end} · Deterministic stats computed live from your workspace.
+            {context.week_start} to {context.week_end}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -66,6 +66,20 @@ export const TOOL_GROUPS = [
     ],
   },
   {
+    group: "Finance & Money Flow",
+    items: [
+      { name: "list_finance_accounts / upsert_finance_account", desc: "Manage bank, wallet, and cash accounts with balances" },
+      { name: "list_finance_categories / upsert_finance_category", desc: "Manage income, expense, transfer, and fee categories" },
+      { name: "record_finance_transaction / bulk_import_finance_transactions", desc: "Log debits, credits, internal transfers, or SMS batches" },
+      { name: "list_finance_transactions / update_finance_transaction / delete_finance_transaction", desc: "Search, edit, tag ATM/held/pass-through, or remove entries" },
+      { name: "get_finance_summary / get_finance_reconciliation", desc: "Monthly money flow, fees, gaps, and review queue" },
+      { name: "list_finance_recurring / upsert_finance_recurring / log_finance_recurring / delete_finance_recurring", desc: "Recurring bills, subscriptions, and repeating income" },
+      { name: "list_finance_plans / upsert_finance_plan / complete_finance_plan / delete_finance_plan", desc: "Planned future purchases and expected inflows" },
+      { name: "list_finance_savings / upsert_finance_savings / adjust_finance_savings / delete_finance_savings", desc: "Savings goals with deposits, withdrawals, and target pace" },
+      { name: "list_finance_budgets / upsert_finance_budget / delete_finance_budget", desc: "Monthly spending limits per category" },
+    ],
+  },
+  {
     group: "Playlists",
     items: [
       { name: "list_playlists / get_playlist / create_playlist / update_playlist / delete_playlist", desc: "Manage playlists and their settings" },

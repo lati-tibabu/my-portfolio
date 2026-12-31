@@ -47,9 +47,6 @@ export default async function PersonalInboxPage({
         <div>
           <p className="pw-kicker">Workspace</p>
           <h1 className="pw-title">Inbox</h1>
-          <p className="pw-subtitle">
-            Capture rough thoughts, links, or pasted client messages. Triage manually or let your agent suggest a destination.
-          </p>
         </div>
         <span className="pw-badge">
           <FiInbox size={13} aria-hidden="true" /> {total} {activeStatus}

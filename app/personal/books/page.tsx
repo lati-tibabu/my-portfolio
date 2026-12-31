@@ -43,9 +43,6 @@ export default async function PersonalBooksPage({
         <div>
           <p className="pw-kicker">Library</p>
           <h1 className="pw-title">Books & Learning</h1>
-          <p className="pw-subtitle">
-            Reading queue for books, articles, and technical docs with practical takeaways.
-          </p>
         </div>
         <span className="pw-badge">
           <FiBookOpen size={13} aria-hidden="true" /> {total} items

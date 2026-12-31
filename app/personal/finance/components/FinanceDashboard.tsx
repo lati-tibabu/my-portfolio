@@ -1,0 +1,1247 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  FiAlertTriangle,
+  FiArrowDownLeft,
+  FiArrowUpRight,
+  FiChevronLeft,
+  FiChevronRight,
+  FiDownload,
+  FiRepeat,
+  FiSearch,
+  FiSliders,
+} from "react-icons/fi";
+import {
+  effectiveCategorySlug,
+  formatMoney,
+  formatMonthLabel,
+  shiftMonth,
+  type FinanceAccount,
+  type FinanceAnalytics,
+  type FinanceCategory,
+  type FinanceTransaction,
+} from "../../../lib/personal/financeModel";
+import type {
+  FinanceBudget,
+  FinancePlan,
+  FinancePlanningSummary,
+  FinanceRecurring,
+  FinanceSavingsGoal,
+  SavingsGoalComputed,
+} from "../../../lib/personal/financePlanningModel";
+import { toggleFinanceAtmAction } from "../actions";
+import {
+  AccountBalanceSparkline,
+  AccountMapChart,
+  MoneyFlowSankey,
+  RankedBarList,
+  SpendingCalendar,
+} from "./FinanceCharts";
+import { EditTransactionModal, ManageAccountsModal, QuickEntryModal, type EntryMode } from "./FinanceModals";
+import {
+  BudgetModal,
+  PlanModal,
+  RecurringModal,
+  SavingsAdjustModal,
+  SavingsGoalModal,
+} from "./FinancePlanningModals";
+import {
+  BudgetsCard,
+  PlanningOverviewStrip,
+  PlanSection,
+  SavingsSection,
+} from "./FinancePlanningViews";
+
+type SectionTab = "overview" | "flow" | "plan" | "savings" | "fees" | "review" | "ledger";
+
+function TransactionIcon({ tx }: { tx: FinanceTransaction }) {
+  const kind = tx.is_internal_transfer ? "move" : tx.direction;
+  const Icon = tx.is_internal_transfer ? FiRepeat : tx.direction === "in" ? FiArrowDownLeft : FiArrowUpRight;
+  return <span className={`fin-tx-icon fin-tx-${kind}`} aria-hidden="true"><Icon /></span>;
+}
+
+function TransactionTags({ tx }: { tx: FinanceTransaction }) {
+  return (
+    <>
+      {tx.is_held && <span className="fin-tag-badge fin-tag-held">Held{tx.held_for ? `: ${tx.held_for}` : ""}</span>}
+      {tx.is_internal_transfer && <span className="fin-tag-badge fin-tag-move">Own move</span>}
+      {tx.is_atm_cashout && <span className="fin-tag-badge fin-tag-atm">ATM</span>}
+      {tx.needs_review && <span className="fin-tag-badge fin-tag-review">Review</span>}
+      {tx.pass_through_amount > 0 && (
+        <span className="fin-tag-badge fin-tag-held">Pass-through {formatMoney(tx.pass_through_amount)}</span>
+      )}
+    </>
+  );
+}
+
+export default function FinanceDashboard({
+  missingSchema,
+  missingPlanningSchema,
+  accounts,
+  categories,
+  transactions,
+  availableMonths,
+  analytics,
+  projects,
+  recurring,
+  plans,
+  savings,
+  planning,
+}: {
+  missingSchema: boolean;
+  missingPlanningSchema: boolean;
+  accounts: FinanceAccount[];
+  categories: FinanceCategory[];
+  transactions: FinanceTransaction[];
+  availableMonths: string[];
+  analytics: FinanceAnalytics;
+  projects: { id: string; title: string }[];
+  recurring: FinanceRecurring[];
+  plans: FinancePlan[];
+  savings: FinanceSavingsGoal[];
+  budgets: FinanceBudget[];
+  planning: FinancePlanningSummary;
+}) {
+  const router = useRouter();
+  const [section, setSection] = useState<SectionTab>("overview");
+  const [search, setSearch] = useState("");
+  const [filterCategory, setFilterCategory] = useState<string | null>(null);
+  const [filterWho, setFilterWho] = useState<string | null>(null);
+  const [filterDay, setFilterDay] = useState<string | null>(null);
+  const [filterDir, setFilterDir] = useState<"all" | "in" | "out">("all");
+  const [txPage, setTxPage] = useState(1);
+  const [txPageSize, setTxPageSize] = useState(25);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickMode, setQuickMode] = useState<EntryMode>("out");
+  const [editingTx, setEditingTx] = useState<FinanceTransaction | null>(null);
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [recurringModal, setRecurringModal] = useState<{ open: boolean; item: FinanceRecurring | null }>({ open: false, item: null });
+  const [planModal, setPlanModal] = useState<{ open: boolean; item: FinancePlan | null }>({ open: false, item: null });
+  const [goalModal, setGoalModal] = useState<{ open: boolean; goal: FinanceSavingsGoal | null }>({ open: false, goal: null });
+  const [adjustModal, setAdjustModal] = useState<{ goal: SavingsGoalComputed | null; mode: "deposit" | "withdraw" }>({ goal: null, mode: "deposit" });
+  const [budgetModal, setBudgetModal] = useState<{ open: boolean; editing: FinanceBudget | null }>({ open: false, editing: null });
+  const [toast, setToast] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.slug, c])), [categories]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
+  };
+
+  const navigateParams = (month: string, accountId: string | null) => {
+    setTxPage(1);
+    const params = new URLSearchParams();
+    params.set("month", month);
+    if (accountId) params.set("account", accountId);
+    router.push(`/personal/finance?${params.toString()}`);
+  };
+
+  const openQuick = (mode: EntryMode) => {
+    setQuickMode(mode);
+    setQuickOpen(true);
+  };
+
+  const jumpToLedger = (patch: { cat?: string | null; who?: string | null; day?: string | null }) => {
+    setFilterCategory(patch.cat ?? null);
+    setFilterWho(patch.who ?? null);
+    setFilterDay(patch.day ?? null);
+    setTxPage(1);
+    setSection("ledger");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const periodTxs = useMemo(() => {
+    return transactions
+      .filter((tx) => analytics.month === "all" || tx.tx_date.startsWith(`${analytics.month}-`))
+      .filter((tx) => !analytics.selected_account_id || tx.account_id === analytics.selected_account_id)
+      .sort((a, b) => `${b.tx_date}T${b.tx_time ?? "00:00"}`.localeCompare(`${a.tx_date}T${a.tx_time ?? "00:00"}`));
+  }, [transactions, analytics.month, analytics.selected_account_id]);
+
+  const filteredTxs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return periodTxs.filter((tx) => {
+      if (filterDir !== "all" && tx.direction !== filterDir) return false;
+      if (filterDay && tx.tx_date !== filterDay) return false;
+      if (filterWho && tx.counterparty.trim() !== filterWho) return false;
+      if (filterCategory) {
+        if (filterCategory === "__fees__") {
+          if (tx.fee <= 0) return false;
+        } else if (filterCategory === "internal-transfer") {
+          if (!tx.is_internal_transfer) return false;
+        } else if (effectiveCategorySlug(tx) !== filterCategory || tx.is_internal_transfer) {
+          return false;
+        }
+      }
+      if (q) {
+        const acctName = accountMap.get(tx.account_id)?.name ?? "";
+        const catName = categoryMap.get(effectiveCategorySlug(tx))?.name ?? "";
+        const hay = `${tx.counterparty} ${tx.description} ${catName} ${acctName} ${tx.held_for} ${tx.tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [periodTxs, search, filterDir, filterDay, filterWho, filterCategory, accountMap, categoryMap]);
+
+  const reviewQueue = useMemo(
+    () => periodTxs.filter((tx) => tx.direction === "out" && (tx.needs_review || tx.is_atm_cashout || effectiveCategorySlug(tx) === "debit-unknown-recipient")),
+    [periodTxs],
+  );
+
+  const selectedAccount = analytics.selected_account_id ? accountMap.get(analytics.selected_account_id) ?? null : null;
+  const activeFilterCount = [filterCategory, filterWho, filterDay, search.trim() ? "q" : null, filterDir !== "all" ? "d" : null].filter(Boolean).length;
+  const planAlertCount = planning.overdue_count + planning.due_soon_count;
+  const reviewCount = analytics.gaps.length + reviewQueue.length;
+
+  function exportCsv() {
+    const header = ["date", "time", "account", "direction", "amount", "fee", "fee_estimated", "category", "counterparty", "description", "reported_balance", "is_held", "held_for", "pass_through_amount", "is_atm_cashout"];
+    const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const rows = filteredTxs.map((tx) => [
+      tx.tx_date,
+      tx.tx_time ?? "",
+      accountMap.get(tx.account_id)?.name ?? "",
+      tx.direction,
+      tx.amount,
+      tx.fee,
+      tx.fee_estimated,
+      effectiveCategorySlug(tx),
+      tx.counterparty,
+      tx.description,
+      tx.reported_balance ?? "",
+      tx.is_held,
+      tx.held_for,
+      tx.pass_through_amount,
+      tx.is_atm_cashout,
+    ]);
+    const csv = [header.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `finance-${analytics.month}${selectedAccount ? `-${selectedAccount.slug}` : ""}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const totalTxPages = Math.max(1, Math.ceil(filteredTxs.length / txPageSize));
+  const currentTxPage = Math.min(Math.max(1, txPage), totalTxPages);
+  const txPageStart = (currentTxPage - 1) * txPageSize;
+  const pagedTxs = useMemo(
+    () => filteredTxs.slice(txPageStart, txPageStart + txPageSize),
+    [filteredTxs, txPageStart, txPageSize],
+  );
+  const txPageEnd = Math.min(filteredTxs.length, txPageStart + pagedTxs.length);
+
+  const visiblePageNumbers = useMemo(() => {
+    if (totalTxPages <= 5) return Array.from({ length: totalTxPages }, (_, i) => i + 1);
+    const pages: (number | "...")[] = [1];
+    const start = Math.max(2, currentTxPage - 1);
+    const end = Math.min(totalTxPages - 1, currentTxPage + 1);
+    if (start > 2) pages.push("...");
+    for (let i = start; i <= end; i += 1) pages.push(i);
+    if (end < totalTxPages - 1) pages.push("...");
+    pages.push(totalTxPages);
+    return pages;
+  }, [totalTxPages, currentTxPage]);
+
+  const goToTxPage = (page: number) => {
+    const next = Math.min(Math.max(1, page), totalTxPages);
+    setTxPage(next);
+    document.getElementById("fin-ledger")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  let amountCents = 0;
+  let feeCents = 0;
+  for (const tx of filteredTxs) {
+    amountCents += (tx.direction === "in" ? 1 : -1) * Math.round(tx.amount * 100);
+    feeCents += Math.round(tx.fee * 100);
+  }
+  const ledgerAmount = formatMoney(amountCents / 100);
+  const ledgerFees = formatMoney(feeCents / 100);
+  const ledgerNet = formatMoney((amountCents - feeCents) / 100, analytics.currency, true);
+
+  const filteredInTotal = filteredTxs
+    .filter((tx) => tx.direction === "in" && !tx.is_held && !(analytics.selected_account_id === null && tx.is_internal_transfer))
+    .reduce((s, tx) => s + Math.max(0, tx.amount - tx.pass_through_amount), 0);
+  const filteredOutTotal = filteredTxs
+    .filter((tx) => tx.direction === "out")
+    .reduce((s, tx) => s + (analytics.selected_account_id === null && tx.is_internal_transfer ? 0 : Math.max(0, tx.amount - tx.pass_through_amount)) + tx.fee, 0);
+
+  return (
+    <div className="pw-shell fin-page">
+      <header className="pw-head fin-head">
+        <h1 className="pw-title">Finance</h1>
+
+        <div className="fin-header-actions">
+          <div className="fin-month-bar" role="group" aria-label="Month selector">
+            <button
+              type="button"
+              className="fin-month-btn"
+              disabled={analytics.month === "all"}
+              aria-label="Previous month"
+              onClick={() => navigateParams(shiftMonth(analytics.month, -1), analytics.selected_account_id)}
+            >
+              <FiChevronLeft size={17} aria-hidden="true" />
+            </button>
+            <select
+              className="fin-month-select"
+              aria-label="Choose month"
+              value={analytics.month}
+              onChange={(e) => navigateParams(e.target.value, analytics.selected_account_id)}
+            >
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthLabel(m)}
+                </option>
+              ))}
+              <option value="all">All time</option>
+            </select>
+            <button
+              type="button"
+              className="fin-month-btn"
+              disabled={analytics.month === "all"}
+              aria-label="Next month"
+              onClick={() => navigateParams(shiftMonth(analytics.month, 1), analytics.selected_account_id)}
+            >
+              <FiChevronRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+          <button type="button" className="pw-btn" onClick={() => setAccountsOpen(true)} disabled={missingSchema}>
+            <FiSliders size={15} aria-hidden="true" /> Accounts
+          </button>
+          <button type="button" className="pw-btn" onClick={exportCsv} disabled={!filteredTxs.length}>
+            <FiDownload size={15} aria-hidden="true" /> CSV
+          </button>
+        </div>
+      </header>
+
+      {missingSchema && (
+        <div className="pw-card mb-6 border-[var(--fin-held)] bg-[var(--fin-held-soft)]" role="alert">
+          <div className="flex items-start gap-3">
+            <FiAlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--fin-held)]" aria-hidden="true" />
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">Setup required</p>
+              <p className="text-[var(--cd-on-surface-variant)]">
+                Apply <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--cd-surface-high)]">supabase/migrations/20261231_personal_finance.sql</code> and{" "}
+                <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--cd-surface-high)]">20261231_02_personal_finance_planning.sql</code> in Supabase SQL Editor.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div
+          className="fixed top-20 right-4 z-70 rounded-xl border border-[var(--cd-outline-variant)] bg-[var(--pa-panel)] px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+          role="status"
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* Hero Summary */}
+      <section className="fin-hero" aria-label="Balance overview">
+        <div className="fin-hero-top">
+          <div>
+            <p className="fin-hero-eyebrow">
+              {formatMonthLabel(analytics.month)} · {selectedAccount ? selectedAccount.name : "All accounts"}
+            </p>
+            <p className="fin-hero-amount">
+              {analytics.currency} {formatMoney(analytics.mine_now)}
+            </p>
+            <div className="fin-hero-chips">
+              {analytics.held_total > 0 && (
+                <span>Total {formatMoney(analytics.total_balance)}</span>
+              )}
+              {analytics.held_total > 0 && (
+                <span>Held {formatMoney(analytics.held_total)}</span>
+              )}
+              {analytics.pass_through_total > 0 && (
+                <span>Pass-through {formatMoney(analytics.pass_through_total)}</span>
+              )}
+              {!missingPlanningSchema && (planning.recurring_due_30d_out > 0 || planning.planned_due_30d_out > 0) && (
+                <span>Safe {formatMoney(planning.safe_to_spend)}</span>
+              )}
+            </div>
+          </div>
+          <div className="fin-hero-actions">
+            <button type="button" className="fin-hero-btn fin-hero-btn-in" onClick={() => openQuick("in")} disabled={missingSchema}>
+              <FiArrowDownLeft size={16} aria-hidden="true" /> Money in
+            </button>
+            <button type="button" className="fin-hero-btn fin-hero-btn-out" onClick={() => openQuick("out")} disabled={missingSchema}>
+              <FiArrowUpRight size={16} aria-hidden="true" /> Money out
+            </button>
+            <button type="button" className="fin-hero-btn" onClick={() => openQuick("transfer")} disabled={missingSchema || accounts.length < 2}>
+              <FiRepeat size={15} aria-hidden="true" /> Transfer
+            </button>
+          </div>
+        </div>
+
+        <div className="fin-hero-kpis">
+          <div className="fin-kpi">
+            <span className="fin-kpi-bar" style={{ background: "#1baf7a" }} />
+            <p className="fin-kpi-value">{formatMoney(analytics.money_in)}</p>
+            <p className="fin-kpi-label">In</p>
+          </div>
+          <div className="fin-kpi">
+            <span className="fin-kpi-bar" style={{ background: "#eb6834" }} />
+            <p className="fin-kpi-value">{formatMoney(analytics.money_out)}</p>
+            <p className="fin-kpi-label">Out</p>
+          </div>
+          <div className="fin-kpi">
+            <span className="fin-kpi-bar" style={{ background: analytics.net_change >= 0 ? "#3987e5" : "#e34948" }} />
+            <p className="fin-kpi-value">
+              {analytics.net_change >= 0 ? "+" : "−"}{formatMoney(Math.abs(analytics.net_change))}
+            </p>
+            <p className="fin-kpi-label">
+              Net{planning.savings_rate !== null ? ` · ${planning.savings_rate >= 0 ? "+" : ""}${planning.savings_rate.toFixed(0)}%` : ""}
+            </p>
+          </div>
+          <div className="fin-kpi">
+            <span className="fin-kpi-bar" style={{ background: "#e34948" }} />
+            <p className="fin-kpi-value">{formatMoney(analytics.fees_total)}</p>
+            <p className="fin-kpi-label">
+              Fees · {analytics.charged_tx_count}× · {analytics.fee_per_100.toFixed(2)}%
+            </p>
+          </div>
+          <div className="fin-kpi">
+            <span className="fin-kpi-bar" style={{ background: "#eda100" }} />
+            <p className="fin-kpi-value">{formatMoney(analytics.held_total)}</p>
+            <p className="fin-kpi-label">Held</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Account Pills */}
+      {analytics.accounts.length > 0 && (
+        <div className="fin-toolbar">
+          <div className="fin-pills" role="group" aria-label="Filter by account">
+            <button
+              type="button"
+              className="fin-pill"
+              aria-pressed={!analytics.selected_account_id}
+              onClick={() => navigateParams(analytics.month, null)}
+            >
+              All
+            </button>
+            {analytics.accounts.map((acct) => (
+              <button
+                key={acct.id}
+                type="button"
+                className="fin-pill"
+                aria-pressed={analytics.selected_account_id === acct.id}
+                onClick={() => navigateParams(analytics.month, acct.id)}
+              >
+                <span className="fin-dot" style={{ background: acct.color }} />
+                {acct.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Section Tabs */}
+      <div className="fin-jump" role="tablist" aria-label="Finance views">
+        {(
+          [
+            ["overview", "Overview"],
+            ["flow", "Flow"],
+            ["plan", "Plan"],
+            ["savings", "Savings"],
+            ["fees", "Fees"],
+            ["review", "Review"],
+            ["ledger", "Transactions"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setSection(id)}>
+            {label}
+            {id === "plan" && planAlertCount > 0 && <span className="fin-count-pill">{planAlertCount}</span>}
+            {id === "savings" && savings.length > 0 && <span className="fin-count-pill fin-count-neutral">{savings.length}</span>}
+            {id === "review" && reviewCount > 0 && <span className="fin-count-pill">{reviewCount}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* OVERVIEW */}
+      {section === "overview" && (
+        <div className="space-y-6 mb-8">
+          {analytics.accounts.length > 0 && (
+            <section className="fin-accounts-grid" aria-label="Account balances">
+              {analytics.accounts.map((acct) => (
+                <button
+                  key={acct.id}
+                  type="button"
+                  className="fin-acct-card"
+                  style={{ "--acct-color": acct.color } as React.CSSProperties}
+                  data-active={analytics.selected_account_id === acct.id}
+                  onClick={() => navigateParams(analytics.month, analytics.selected_account_id === acct.id ? null : acct.id)}
+                >
+                  <div className="fin-acct-head">
+                    <span className="fin-acct-name">
+                      <span className="fin-dot" style={{ background: acct.color }} />
+                      {acct.name}
+                    </span>
+                    <span className="pw-meta">{acct.account_type}</span>
+                  </div>
+                  <p className="fin-acct-bal">
+                    {acct.currency} {formatMoney(acct.current_balance)}
+                  </p>
+                  <div className="fin-acct-meta">
+                    <span className="text-[var(--fin-in)]">+{formatMoney(acct.money_in)}</span>
+                    <span>−{formatMoney(acct.money_out)}</span>
+                  </div>
+                  {acct.gap_count > 0 && (
+                    <span className="fin-tag-badge fin-tag-review">
+                      {acct.gap_count} gap{acct.gap_count === 1 ? "" : "s"}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </section>
+          )}
+
+          <PlanningOverviewStrip
+            currency={analytics.currency}
+            planning={planning}
+            missingPlanningSchema={missingPlanningSchema}
+            onOpenPlan={() => setSection("plan")}
+            onOpenSavings={() => setSection("savings")}
+            onNotify={showToast}
+          />
+
+          <div className="pw-card">
+            <div className="pw-section-head">
+              <h2 className="pw-section-title">Money flow</h2>
+              <button type="button" className="fin-link-btn" onClick={() => setSection("flow")}>
+                Full flow <FiChevronRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <MoneyFlowSankey
+              analytics={analytics}
+              onFilterCategory={(catSlug) => jumpToLedger({ cat: catSlug })}
+            />
+          </div>
+
+          <div className="pw-grid-2">
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Categories</h2>
+              </div>
+              <RankedBarList
+                rows={analytics.by_category.slice(0, 8)}
+                currency={analytics.currency}
+                emptyText="No expenses"
+                onSelect={(row) => jumpToLedger({ cat: row.key })}
+              />
+            </div>
+
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Top recipients</h2>
+              </div>
+              <RankedBarList
+                rows={analytics.top_people.slice(0, 8)}
+                currency={analytics.currency}
+                emptyText="No recipients"
+                onSelect={(row) => jumpToLedger({ who: row.key })}
+              />
+            </div>
+          </div>
+
+          {planning.budgets.length > 0 && (
+            <BudgetsCard budgets={planning.budgets} currency={analytics.currency} />
+          )}
+
+          {/* Recent transactions preview */}
+          <div className="pw-card">
+            <div className="pw-section-head">
+              <h2 className="pw-section-title">Recent</h2>
+              <button type="button" className="fin-link-btn" onClick={() => setSection("ledger")}>
+                All ({periodTxs.length}) <FiChevronRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+            {periodTxs.length === 0 ? (
+              <p className="pw-empty">No transactions yet</p>
+            ) : (
+              <div className="space-y-2">
+                {periodTxs.slice(0, 6).map((tx) => {
+                  const acct = accountMap.get(tx.account_id);
+                  const cat = categoryMap.get(effectiveCategorySlug(tx));
+                  return (
+                    <button key={tx.id} type="button" className="fin-tx-card" onClick={() => setEditingTx(tx)}>
+                      <TransactionIcon tx={tx} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-sm">
+                          {tx.counterparty || cat?.name || "Transaction"}
+                        </p>
+                        <p className="mt-0.5 truncate pw-meta">
+                          {tx.tx_date} · {acct?.name ?? "Account"} · {cat?.name ?? effectiveCategorySlug(tx)}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className={tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
+                          {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                        </p>
+                        {tx.fee > 0 && <p className="fin-amt-fee text-xs">{formatMoney(tx.fee)}</p>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* FLOW */}
+      {section === "flow" && (
+        <div className="space-y-6 mb-8">
+          <div className="pw-card">
+            <div className="pw-section-head">
+              <h2 className="pw-section-title">Account map</h2>
+            </div>
+            <AccountMapChart
+              analytics={analytics}
+              onSelectAccount={(id) => navigateParams(analytics.month, id)}
+            />
+          </div>
+
+          <div className="pw-card">
+            <div className="pw-section-head">
+              <h2 className="pw-section-title">Money flow</h2>
+            </div>
+            <MoneyFlowSankey
+              analytics={analytics}
+              onFilterCategory={(catSlug) => jumpToLedger({ cat: catSlug })}
+            />
+          </div>
+
+          <div className="pw-grid-2">
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Categories</h2>
+              </div>
+              <RankedBarList
+                rows={analytics.by_category}
+                currency={analytics.currency}
+                emptyText="No expenses"
+                onSelect={(row) => jumpToLedger({ cat: row.key })}
+              />
+            </div>
+
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Top recipients</h2>
+              </div>
+              <RankedBarList
+                rows={analytics.top_people}
+                currency={analytics.currency}
+                emptyText="No recipients"
+                onSelect={(row) => jumpToLedger({ who: row.key })}
+              />
+            </div>
+          </div>
+
+          <div className="pw-card">
+            <div className="pw-section-head">
+              <h2 className="pw-section-title">Daily activity</h2>
+            </div>
+            <SpendingCalendar
+              month={analytics.month}
+              dailyOut={analytics.daily_out}
+              dailyIn={analytics.daily_in}
+              selectedDay={filterDay}
+              onSelectDay={(day) => jumpToLedger({ day })}
+            />
+          </div>
+
+          {analytics.accounts.some((a) => a.history.length > 0) && (
+            <div className="pw-grid-2">
+              {analytics.accounts
+                .filter((a) => !analytics.selected_account_id || a.id === analytics.selected_account_id)
+                .map((acct) => (
+                  <AccountBalanceSparkline key={acct.id} account={acct} month={analytics.month} />
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PLAN (Recurring + Future Plans + Forecast + Budgets) */}
+      {section === "plan" && (
+        <PlanSection
+          currency={analytics.currency}
+          accounts={accounts}
+          categories={categories}
+          recurring={recurring}
+          plans={plans}
+          planning={planning}
+          missingPlanningSchema={missingPlanningSchema}
+          onNewRecurring={() => setRecurringModal({ open: true, item: null })}
+          onEditRecurring={(item) => setRecurringModal({ open: true, item })}
+          onNewPlan={() => setPlanModal({ open: true, item: null })}
+          onEditPlan={(item) => setPlanModal({ open: true, item })}
+          onNewBudget={() => setBudgetModal({ open: true, editing: null })}
+          onEditBudget={(editing) => setBudgetModal({ open: true, editing })}
+          onNotify={showToast}
+        />
+      )}
+
+      {/* SAVINGS */}
+      {section === "savings" && (
+        <SavingsSection
+          currency={analytics.currency}
+          accounts={accounts}
+          planning={planning}
+          missingPlanningSchema={missingPlanningSchema}
+          onNewGoal={() => setGoalModal({ open: true, goal: null })}
+          onEditGoal={(goal) => setGoalModal({ open: true, goal })}
+          onAdjustGoal={(goal, mode) => setAdjustModal({ goal, mode })}
+        />
+      )}
+
+      {/* FEES */}
+      {section === "fees" && (
+        <section className="mb-8 space-y-5">
+          <div className="fin-fee-box">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="fin-fee-total">
+                  {analytics.currency} {formatMoney(analytics.fees_total)}
+                </p>
+                {analytics.estimated_fees_total > 0 && (
+                  <p className="mt-1 text-xs text-[var(--cd-on-surface-variant)]">
+                    Includes {formatMoney(analytics.estimated_fees_total)}* estimated
+                  </p>
+                )}
+              </div>
+              <div className="fin-fee-stats">
+                <div><span>Charges</span><strong>{analytics.charged_tx_count}</strong></div>
+                <div><span>Per 100</span><strong>{analytics.fee_per_100.toFixed(2)}</strong></div>
+                <div><span>Pace / yr</span><strong>{analytics.annualized_fees.toLocaleString("en-US")}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pw-grid-2">
+            <div className="pw-card">
+              <h3 className="mb-3 font-semibold text-sm">By account</h3>
+              <RankedBarList rows={analytics.fees_by_account} currency={analytics.currency} emptyText="No fees" />
+            </div>
+            <div className="pw-card">
+              <h3 className="mb-3 font-semibold text-sm">By type</h3>
+              <RankedBarList rows={analytics.fees_by_type} currency={analytics.currency} emptyText="No fees" />
+            </div>
+          </div>
+
+          {analytics.top_fees.length > 0 && (
+            <div className="pw-card">
+              <h3 className="mb-3 font-semibold text-sm">Largest fees</h3>
+              <div className="space-y-2">
+                {analytics.top_fees.map((f) => (
+                  <div key={f.id} className="flex items-center justify-between gap-3 border-b border-[var(--cd-outline-variant)] pb-2 last:border-0 last:pb-0 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{f.counterparty}</p>
+                      <p className="pw-meta">
+                        {f.tx_date} · {f.account_name}
+                        {f.amount > 0 ? ` · on ${formatMoney(f.amount)}` : ""}
+                      </p>
+                    </div>
+                    <span className="fin-amt-fee">
+                      {formatMoney(f.fee)}
+                      {f.fee_estimated ? "*" : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* REVIEW */}
+      {section === "review" && (
+        <section className="mb-8 space-y-5">
+          <div className="pw-grid-2">
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Balances</h2>
+              </div>
+              <table className="fin-balance-table">
+                <tbody>
+                  {analytics.accounts.map((acct) => (
+                    <tr key={acct.id}>
+                      <td>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="fin-dot" style={{ background: acct.color }} />
+                          <span>{acct.name}</span>
+                        </span>
+                        {acct.last_balance_date && (
+                          <span className="ml-2 text-xs text-[var(--cd-on-surface-variant)]">{acct.last_balance_date}</span>
+                        )}
+                      </td>
+                      <td className="fin-num">{formatMoney(acct.current_balance)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="font-semibold">Total ({analytics.currency})</td>
+                    <td className="fin-num font-semibold">{formatMoney(analytics.total_balance)}</td>
+                  </tr>
+                  {analytics.held_total > 0 && (
+                    <tr>
+                      <td className="text-[var(--cd-on-surface-variant)]">Held</td>
+                      <td className="fin-num text-[var(--fin-held)]">−{formatMoney(analytics.held_total)}</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="font-bold">Mine now</td>
+                    <td className="fin-num font-bold">{formatMoney(analytics.mine_now)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Balance gaps</h2>
+              </div>
+              {analytics.gaps.length === 0 ? (
+                <p className="text-sm text-[var(--cd-on-surface-variant)]">All balanced</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {analytics.gaps.map((g) => (
+                    <li key={`${g.tx_id}-${g.account_id}`} className="fin-alert-row justify-between">
+                      <div>
+                        <strong>{g.account_name}</strong> · {g.tx_date} {g.tx_time ?? ""}
+                        <span className="block text-xs text-[var(--cd-on-surface-variant)]">
+                          {formatMoney(g.expected_balance)} → {formatMoney(g.reported_balance)}
+                        </span>
+                      </div>
+                      <span className={g.diff > 0 ? "fin-amt-in" : "fin-amt-fee"}>
+                        {g.diff > 0 ? "+" : "−"}
+                        {formatMoney(Math.abs(g.diff))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          {analytics.client_payments.length > 0 && (
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Client payments</h2>
+                <span className="fin-num font-semibold">{analytics.currency} {formatMoney(analytics.client_payments_total)}</span>
+              </div>
+              <table className="fin-balance-table">
+                <tbody>
+                  {analytics.client_payments.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.counterparty}</strong>
+                        <span className="block text-xs text-[var(--cd-on-surface-variant)]">
+                          {p.account_name} · {p.tx_date}
+                          {p.description ? ` · ${p.description}` : ""}
+                        </span>
+                      </td>
+                      <td className="fin-num fin-amt-in">{formatMoney(p.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {reviewQueue.length > 0 && (
+            <div className="pw-card">
+              <div className="pw-section-head">
+                <h2 className="pw-section-title">Unlabeled debits ({reviewQueue.length})</h2>
+                <span className="pw-meta">ATM</span>
+              </div>
+              <div className="space-y-2">
+                {reviewQueue.map((tx) => {
+                  const acct = accountMap.get(tx.account_id);
+                  return (
+                    <label key={tx.id} className="fin-alert-row cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tx.is_atm_cashout}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          startTransition(async () => {
+                            const res = await toggleFinanceAtmAction(tx.id, checked);
+                            if (res.error) showToast(res.error);
+                            else showToast(res.message ?? "Updated.");
+                          });
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 text-sm">
+                        <strong>{tx.counterparty || "Debit (no recipient)"}</strong>
+                        <span className="block pw-meta">
+                          {tx.tx_date} {tx.tx_time ?? ""} · {acct?.name ?? "Account"}
+                          {tx.fee > 0 ? ` · fee ${formatMoney(tx.fee)}` : ""}
+                        </span>
+                      </span>
+                      <span className="fin-amt-out">{formatMoney(tx.amount)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TRANSACTIONS LEDGER */}
+      {section === "ledger" && (
+        <section id="fin-ledger" className="pw-card">
+          <div className="pw-section-head">
+            <h2 className="pw-section-title">Transactions</h2>
+            <span className="pw-meta">
+              {filteredTxs.length} · +{formatMoney(filteredInTotal)} · −{formatMoney(filteredOutTotal)}
+            </span>
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="fin-search">
+              <FiSearch size={16} aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="Search…"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setTxPage(1);
+                }}
+                aria-label="Search transactions"
+              />
+            </label>
+            <div className="fin-pills" role="group" aria-label="Direction filter">
+              {(["all", "in", "out"] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className="fin-pill"
+                  aria-pressed={filterDir === d}
+                  onClick={() => {
+                    setFilterDir(d);
+                    setTxPage(1);
+                  }}
+                >
+                  {d === "all" ? "All" : d === "in" ? "In" : "Out"}
+                </button>
+              ))}
+            </div>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                className="pw-btn pw-btn-sm"
+                onClick={() => {
+                  setSearch("");
+                  setFilterCategory(null);
+                  setFilterWho(null);
+                  setFilterDay(null);
+                  setFilterDir("all");
+                  setTxPage(1);
+                }}
+              >
+                Clear ({activeFilterCount})
+              </button>
+            )}
+          </div>
+
+          {(filterCategory || filterWho || filterDay) && (
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {filterDay && <span className="pw-badge pw-badge-solid">{filterDay}</span>}
+              {filterWho && <span className="pw-badge pw-badge-solid">{filterWho}</span>}
+              {filterCategory && (
+                <span className="pw-badge pw-badge-solid">
+                  {filterCategory === "__fees__" ? "Fees" : categoryMap.get(filterCategory)?.name ?? filterCategory}
+                </span>
+              )}
+            </div>
+          )}
+
+          {filteredTxs.length === 0 ? (
+            <p className="pw-empty">
+              {transactions.length === 0 ? "No transactions yet" : "No matches"}
+            </p>
+          ) : (
+            <>
+              <div className="fin-mobile-ledger">
+                {pagedTxs.map((tx) => {
+                  const acct = accountMap.get(tx.account_id);
+                  const cat = categoryMap.get(effectiveCategorySlug(tx));
+                  return (
+                    <button key={tx.id} type="button" className="fin-tx-card" onClick={() => setEditingTx(tx)}>
+                      <TransactionIcon tx={tx} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-sm">
+                          {tx.counterparty || cat?.name || "Transaction"}
+                        </p>
+                        <p className="mt-0.5 truncate pw-meta">
+                          {tx.tx_date} · {acct?.name ?? "Account"} · {cat?.name ?? effectiveCategorySlug(tx)}
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
+                          <TransactionTags tx={tx} />
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className={tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
+                          {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                        </p>
+                        {tx.fee > 0 && (
+                          <p className="fin-amt-fee text-xs">
+                            {formatMoney(tx.fee)}
+                            {tx.fee_estimated ? "*" : ""}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+                <div className="fin-ledger-total rounded-xl p-3">
+                  <div className="flex justify-between"><span>Amount</span><span className="fin-num">{ledgerAmount}</span></div>
+                  <div className="flex justify-between"><span>Fees</span><span className="fin-num">{ledgerFees}</span></div>
+                  <div className="flex flex-wrap justify-between gap-1 pt-2 font-bold">
+                    <span>Net</span><span className="fin-num">{ledgerNet}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="fin-desktop-ledger fin-ledger-wrap">
+                <table className="fin-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Details</th>
+                      <th>Account</th>
+                      <th className="fin-num">Amount</th>
+                      <th className="fin-num">Fee</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedTxs.map((tx) => {
+                      const acct = accountMap.get(tx.account_id);
+                      const cat = categoryMap.get(effectiveCategorySlug(tx));
+                      return (
+                        <tr key={tx.id} onClick={() => setEditingTx(tx)}>
+                          <td className="whitespace-nowrap">
+                            <strong>{tx.tx_date}</strong>
+                            {tx.tx_time && <span className="block pw-meta">{tx.tx_time}</span>}
+                          </td>
+                          <td>
+                            <div className="fin-tx-details">
+                              <TransactionIcon tx={tx} />
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button type="button" className="font-semibold text-left hover:underline">
+                                    {tx.counterparty || cat?.name || "Transaction"}
+                                  </button>
+                                  <TransactionTags tx={tx} />
+                                </div>
+                                <span className="block pw-meta">
+                                  {tx.counterparty ? cat?.name ?? effectiveCategorySlug(tx) : ""}
+                                  {tx.description && tx.counterparty ? " · " : ""}{tx.description}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="fin-tx-account">
+                              <span className="fin-dot" style={{ background: acct?.color ?? "#767676" }} />
+                              {acct?.name ?? "Account"}
+                            </span>
+                          </td>
+                          <td className={`fin-num ${tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}`}>
+                            {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                          </td>
+                          <td className="fin-num fin-amt-fee">
+                            {tx.fee > 0 ? `${formatMoney(tx.fee)}${tx.fee_estimated ? "*" : ""}` : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="fin-ledger-total">
+                    <tr>
+                      <th scope="row" colSpan={3}>Total</th>
+                      <td className="fin-num">{ledgerAmount}</td>
+                      <td className="fin-num fin-amt-fee">{ledgerFees}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row" colSpan={3}>Net</th>
+                      <td className="fin-num" colSpan={2}>{ledgerNet}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {filteredTxs.length > 0 && (
+                <nav className="fin-pagination" aria-label="Transactions pagination">
+                  <div className="fin-pagination-info">
+                    <span>
+                      {txPageStart + 1}–{txPageEnd} of {filteredTxs.length}
+                    </span>
+                    <select
+                      className="fin-page-size"
+                      aria-label="Rows per page"
+                      value={txPageSize}
+                      onChange={(e) => {
+                        setTxPageSize(Number(e.target.value));
+                        setTxPage(1);
+                      }}
+                    >
+                      {[15, 25, 50, 100].map((size) => (
+                        <option key={size} value={size}>
+                          {size} / page
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {totalTxPages > 1 && (
+                    <div className="fin-pagination-controls">
+                      <button
+                        type="button"
+                        className="fin-page-btn"
+                        disabled={currentTxPage <= 1}
+                        aria-label="Previous page"
+                        onClick={() => goToTxPage(currentTxPage - 1)}
+                      >
+                        <FiChevronLeft size={16} aria-hidden="true" />
+                      </button>
+                      {visiblePageNumbers.map((p, idx) =>
+                        p === "..." ? (
+                          <span key={`gap-${idx}`} className="fin-page-ellipsis" aria-hidden="true">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={p}
+                            type="button"
+                            className="fin-page-btn"
+                            aria-current={p === currentTxPage ? "page" : undefined}
+                            onClick={() => goToTxPage(p)}
+                          >
+                            {p}
+                          </button>
+                        ),
+                      )}
+                      <button
+                        type="button"
+                        className="fin-page-btn"
+                        disabled={currentTxPage >= totalTxPages}
+                        aria-label="Next page"
+                        onClick={() => goToTxPage(currentTxPage + 1)}
+                      >
+                        <FiChevronRight size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </nav>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* Mobile Sticky Action Bar */}
+      {!missingSchema && (
+        <div className="fin-fab-bar" role="group" aria-label="Quick money actions">
+          <button type="button" className="fin-fab-btn fin-fab-in" onClick={() => openQuick("in")}>
+            <FiArrowDownLeft size={18} aria-hidden="true" /> In
+          </button>
+          <button type="button" className="fin-fab-btn fin-fab-out" onClick={() => openQuick("out")}>
+            <FiArrowUpRight size={18} aria-hidden="true" /> Out
+          </button>
+          <button
+            type="button"
+            className="fin-fab-btn fin-fab-move"
+            onClick={() => openQuick("transfer")}
+            disabled={accounts.length < 2}
+          >
+            <FiRepeat size={16} aria-hidden="true" /> Move
+          </button>
+        </div>
+      )}
+
+      {/* Dialogs */}
+      <QuickEntryModal
+        open={quickOpen}
+        initialMode={quickMode}
+        accounts={accounts}
+        categories={categories}
+        projects={projects}
+        defaultAccountId={analytics.selected_account_id}
+        onClose={() => setQuickOpen(false)}
+        onSaved={showToast}
+      />
+
+      <EditTransactionModal
+        tx={editingTx}
+        accounts={accounts}
+        categories={categories}
+        projects={projects}
+        onClose={() => setEditingTx(null)}
+        onSaved={showToast}
+      />
+
+      <ManageAccountsModal
+        open={accountsOpen}
+        accounts={accounts}
+        onClose={() => setAccountsOpen(false)}
+        onSaved={showToast}
+      />
+
+      <RecurringModal
+        open={recurringModal.open}
+        item={recurringModal.item}
+        accounts={accounts}
+        categories={categories}
+        onClose={() => setRecurringModal({ open: false, item: null })}
+        onSaved={showToast}
+      />
+
+      <PlanModal
+        open={planModal.open}
+        item={planModal.item}
+        accounts={accounts}
+        categories={categories}
+        onClose={() => setPlanModal({ open: false, item: null })}
+        onSaved={showToast}
+      />
+
+      <SavingsGoalModal
+        open={goalModal.open}
+        goal={goalModal.goal}
+        accounts={accounts}
+        defaultCurrency={analytics.currency}
+        onClose={() => setGoalModal({ open: false, goal: null })}
+        onSaved={showToast}
+      />
+
+      <SavingsAdjustModal
+        goal={adjustModal.goal}
+        mode={adjustModal.mode}
+        accounts={accounts}
+        onClose={() => setAdjustModal({ goal: null, mode: "deposit" })}
+        onSaved={showToast}
+      />
+
+      <BudgetModal
+        open={budgetModal.open}
+        editing={budgetModal.editing}
+        categories={categories}
+        existingSlugs={planning.budgets.map((b) => b.category_slug)}
+        onClose={() => setBudgetModal({ open: false, editing: null })}
+        onSaved={showToast}
+      />
+    </div>
+  );
+}

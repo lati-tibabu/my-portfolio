@@ -10,6 +10,7 @@ import { changeFolderShare, folderShareError } from "../noteFolderShares";
 import { mcpFileSchema, readMcpPdf, readPdfFromBase64, readPdfFromUrl } from "../resume/mcpFile";
 import { createResumeService, resumeMetadata } from "../resume/service";
 import { RESUME_FILE_PATH } from "../resume/shared";
+import { registerFinanceTools } from "./financeTools";
 import { registerLearningReviewTools } from "./learningReviewTools";
 import { registerMovieTools } from "./movieTools";
 import { registerPlaylistTools } from "./playlistTools";
@@ -2425,6 +2426,7 @@ Save it as a Markdown draft via create_blog_post (isDraft: true) and share the d
   registerWorkspaceTools(server, getServiceClient, getSiteUrl);
   registerLearningReviewTools(server, getServiceClient, getSiteUrl);
   registerPlaylistTools(server, getServiceClient, getSiteUrl);
+  registerFinanceTools(server, getServiceClient, getSiteUrl);
 
   return server;
 }
