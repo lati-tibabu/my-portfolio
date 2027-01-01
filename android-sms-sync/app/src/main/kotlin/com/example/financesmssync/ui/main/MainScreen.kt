@@ -1,49 +1,62 @@
 package com.example.financesmssync.ui.main
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.SpaceDashboard
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,41 +69,70 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.navigation3.runtime.NavKey
+import com.example.financesmssync.data.AuthSessionStore
+import com.example.financesmssync.data.FinanceApi
+import com.example.financesmssync.data.FinanceWorkspaceData
+import com.example.financesmssync.data.MobileReceivable
+import com.example.financesmssync.data.MobileTx
 import com.example.financesmssync.security.AppLockManager
 import com.example.financesmssync.sms.SmsInboxScanner
 import com.example.financesmssync.sms.SmsSyncWorker
-import com.example.financesmssync.sms.SyncApiClient
 import com.example.financesmssync.sms.SyncLogEntry
 import com.example.financesmssync.sms.SyncSettings
 import com.example.financesmssync.sms.SyncStorage
+import com.example.financesmssync.ui.finance.AccountBalanceCard
+import com.example.financesmssync.ui.finance.AddDebtDialog
+import com.example.financesmssync.ui.finance.DailySpendBarChart
+import com.example.financesmssync.ui.finance.EditTxDialog
+import com.example.financesmssync.ui.finance.FinCard
+import com.example.financesmssync.ui.finance.HeroBalanceCard
+import com.example.financesmssync.ui.finance.MASKED_TEXT
+import com.example.financesmssync.ui.finance.MonthSwitcherBar
+import com.example.financesmssync.ui.finance.MonthlyTrendChart
+import com.example.financesmssync.ui.finance.QuickEntryDialog
+import com.example.financesmssync.ui.finance.RankedBarRow
+import com.example.financesmssync.ui.finance.TelegramReminderDialog
+import com.example.financesmssync.ui.finance.TransactionCard
+import com.example.financesmssync.ui.finance.formatMoney
+import com.example.financesmssync.ui.finance.formatMaybeHidden
+import com.example.financesmssync.ui.finance.parseColorHex
 import com.example.financesmssync.ui.theme.LocalFinColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class OverlayMode { NONE, SYNC, SECURITY }
+private enum class NativeTab(val label: String, val icon: ImageVector) {
+  OVERVIEW("Home", Icons.Rounded.SpaceDashboard),
+  DAILY("Daily", Icons.Rounded.CalendarMonth),
+  LEDGER("Ledger", Icons.Rounded.ReceiptLong),
+  PLAN("Plan", Icons.Rounded.AccountBalanceWallet),
+  SYNC("Sync", Icons.Rounded.Sms),
+}
 
-@SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
   onItemClick: (NavKey) -> Unit,
   onLockNow: () -> Unit = {},
+  onSignedOut: () -> Unit = {},
+  onThemeChanged: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   @Suppress("UNUSED_VARIABLE")
@@ -99,102 +141,107 @@ fun MainScreen(
   val scope = rememberCoroutineScope()
   val colors = LocalFinColors.current
 
+  var activeTab by remember { mutableStateOf(NativeTab.OVERVIEW) }
+  var planSubtab by remember { mutableStateOf("owed") } // owed | iowe | recurring | savings
+
   var settings by remember { mutableStateOf(SyncStorage.loadSettings(context)) }
   var serverUrl by remember { mutableStateOf(settings.serverUrl) }
   var syncToken by remember { mutableStateOf(settings.syncToken) }
   var showToken by remember { mutableStateOf(false) }
 
-  var overlay by remember { mutableStateOf(OverlayMode.NONE) }
-  var webViewRef by remember { mutableStateOf<WebView?>(null) }
-  var pageProgress by remember { mutableIntStateOf(0) }
-  var currentUrl by remember { mutableStateOf("") }
+  var workspace by remember {
+    mutableStateOf(AuthSessionStore.loadCache(context)?.let { FinanceWorkspaceData.fromJson(it) })
+  }
+  var selectedMonth by remember { mutableStateOf<String?>(workspace?.month) }
+  var selectedAccountId by remember { mutableStateOf<String?>(null) }
+  var hideBalances by remember { mutableStateOf(SyncStorage.loadHideBalances(context)) }
+  var refreshing by remember { mutableStateOf(false) }
   var toast by remember { mutableStateOf<String?>(null) }
-  var busy by remember { mutableStateOf(false) }
 
+  // Ledger filters
+  var searchQuery by remember { mutableStateOf("") }
+  var dirFilter by remember { mutableStateOf("all") }
+
+  // Modals
+  var quickEntryMode by remember { mutableStateOf<String?>(null) }
+  var editingTx by remember { mutableStateOf<MobileTx?>(null) }
+  var addDebtMode by remember { mutableStateOf<Boolean?>(null) } // true=receivable, false=payable
+  var telegramItem by remember { mutableStateOf<MobileReceivable?>(null) }
+
+  // SMS state
   var pendingCount by remember { mutableIntStateOf(SyncStorage.loadPending(context).size) }
   var logs by remember { mutableStateOf(SyncStorage.loadLogs(context)) }
-
-  // 14-day session status
-  var isExpired by remember { mutableStateOf(SyncStorage.isSessionExpired(context)) }
-  var daysLeft by remember { mutableIntStateOf(SyncStorage.sessionDaysRemaining(context)) }
-
-  // SMS permissions
   var hasReceiveSms by remember {
-    mutableStateOf(
-      ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED,
-    )
+    mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED)
   }
   var hasReadSms by remember {
-    mutableStateOf(
-      ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED,
-    )
+    mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
   }
-
-  val permissionLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestMultiplePermissions(),
-  ) { result ->
-    hasReceiveSms = result[Manifest.permission.RECEIVE_SMS] == true ||
+  val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+    hasReceiveSms = res[Manifest.permission.RECEIVE_SMS] == true ||
       ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    hasReadSms = result[Manifest.permission.READ_SMS] == true ||
+    hasReadSms = res[Manifest.permission.READ_SMS] == true ||
       ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
-    toast = if (hasReceiveSms && hasReadSms) "SMS permissions granted." else "Grant SMS permissions to auto-sync."
+    toast = if (hasReceiveSms && hasReadSms) "SMS permissions granted." else "Allow SMS permissions for auto-sync."
   }
 
-  // Native file picker for <input type="file"> (e.g. importing SMS .txt files inside WebView)
-  var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
-  val filePickerLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.OpenMultipleDocuments(),
-  ) { uris ->
-    fileCallback?.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
-    fileCallback = null
-  }
-
-  // Security settings
+  // Security & Theme
   var hasCustomPin by remember { mutableStateOf(AppLockManager.hasCustomPin(context)) }
   var biometricEnabled by remember { mutableStateOf(AppLockManager.isBiometricEnabled(context)) }
   var lockTimeoutMs by remember { mutableStateOf(AppLockManager.getLockTimeoutMs(context)) }
-  var newPinInput by remember { mutableStateOf("") }
+  var newPin by remember { mutableStateOf("") }
+  var themeMode by remember { mutableStateOf(AuthSessionStore.getThemeMode(context)) }
+  val session = remember { AuthSessionStore.load(context) }
 
-  fun baseOrigin(): String {
-    val raw = settings.normalizedUrl.ifBlank { SyncSettings.DEFAULT_SERVER_URL }
-    // Avoid 307 redirect from apex latitibabu.com -> www.latitibabu.com
-    return if (raw.equals("https://latitibabu.com", ignoreCase = true) || raw.equals("http://latitibabu.com", ignoreCase = true)) {
-      "https://www.latitibabu.com"
-    } else {
-      raw
-    }
-  }
-  fun financeUrl(): String = "${baseOrigin()}/personal/finance"
-  fun adminLoginUrl(): String = "${baseOrigin()}/admin"
+  fun baseOrigin() = settings.normalizedUrl.ifBlank { SyncSettings.DEFAULT_SERVER_URL }
 
-  fun isSameAppHost(host: String): Boolean {
-    val h = host.lowercase().removePrefix("www.")
-    val appH = (Uri.parse(baseOrigin()).host?.lowercase() ?: "").removePrefix("www.")
-    if (h.isBlank() || appH.isBlank()) return false
-    return h == appH || h.endsWith(".$appH")
-  }
-
-  fun clearAdminSession() {
-    CookieManager.getInstance().removeAllCookies(null)
-    CookieManager.getInstance().flush()
-    SyncStorage.markAdminSignedIn(context, false)
-    isExpired = true
-    daysLeft = 0
-    webViewRef?.loadUrl(adminLoginUrl())
-    toast = "Signed out — please sign in with your admin account."
-  }
-
-  fun hasSupabaseAuthCookie(url: String): Boolean {
-    val cm = CookieManager.getInstance()
-    val candidates = listOf(url, currentUrl, baseOrigin(), "https://www.latitibabu.com", "https://latitibabu.com")
-    return candidates.any { target ->
-      if (target.isBlank()) return@any false
-      val cookie = cm.getCookie(target) ?: return@any false
-      cookie.contains("sb-") && cookie.contains("auth-token")
+  fun showToast(msg: String) {
+    toast = msg
+    scope.launch {
+      delay(3000)
+      if (toast == msg) toast = null
     }
   }
 
-  fun saveSettings(next: SyncSettings = settings.copy(serverUrl = serverUrl, syncToken = syncToken)) {
+  fun fetchData(month: String? = selectedMonth, acctId: String? = selectedAccountId, silent: Boolean = false) {
+    if (!silent) refreshing = true
+    scope.launch {
+      val (res, data) = withContext(Dispatchers.IO) {
+        FinanceApi.fetchWorkspace(context, baseOrigin(), month, acctId)
+      }
+      refreshing = false
+      if (res.httpCode == 401) {
+        AuthSessionStore.signOut(context)
+        onSignedOut()
+        return@launch
+      }
+      if (data != null) {
+        workspace = data
+        selectedMonth = data.month
+        selectedAccountId = data.selectedAccountId
+      } else if (!silent) {
+        showToast(res.message)
+      }
+    }
+  }
+
+  fun runMutation(payload: JSONObject) {
+    refreshing = true
+    scope.launch {
+      val res = withContext(Dispatchers.IO) {
+        FinanceApi.postAction(context, baseOrigin(), payload)
+      }
+      if (res.ok) {
+        showToast(res.message)
+        fetchData(silent = true)
+      } else {
+        refreshing = false
+        showToast(res.message)
+      }
+    }
+  }
+
+  fun saveSmsSettings(next: SyncSettings = settings.copy(serverUrl = serverUrl, syncToken = syncToken)) {
     val clean = next.copy(serverUrl = next.normalizedUrl, syncToken = next.syncToken.trim())
     settings = clean
     serverUrl = clean.serverUrl
@@ -203,628 +250,798 @@ fun MainScreen(
   }
 
   LaunchedEffect(Unit) {
-    // Enforce 14-day session expiration automatically on launch
-    if (SyncStorage.isAdminSignedIn(context) && SyncStorage.isSessionExpired(context)) {
-      clearAdminSession()
-      toast = "Your 14-day session expired. Please sign in again."
-    }
+    fetchData(silent = workspace != null)
     while (true) {
       pendingCount = SyncStorage.loadPending(context).size
       logs = SyncStorage.loadLogs(context)
-      // Detect client-side SPA login on /admin (no full page reload needed)
-      if (isExpired && hasSupabaseAuthCookie(baseOrigin())) {
-        CookieManager.getInstance().flush()
-        SyncStorage.markAdminSignedIn(context, true)
-        isExpired = false
-        daysLeft = 14
-        toast = "Signed in — session kept for 14 days."
-        if ((Uri.parse(currentUrl).path?.trimEnd('/') ?: "") == "/admin") {
-          webViewRef?.loadUrl(financeUrl())
+      delay(2500)
+    }
+  }
+
+  val acctMap = remember(workspace) { workspace?.accounts?.associateBy { it.id } ?: emptyMap() }
+  val catMap = remember(workspace) { workspace?.categories?.associateBy { it.slug } ?: emptyMap() }
+
+  Scaffold(
+    modifier = modifier.fillMaxSize(),
+    containerColor = colors.surface,
+    topBar = {
+      TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+          containerColor = colors.surface,
+          titleContentColor = colors.onSurface,
+        ),
+        title = {
+          Text(
+            text = when (activeTab) {
+              NativeTab.OVERVIEW -> "Finance"
+              NativeTab.DAILY -> "Daily"
+              NativeTab.LEDGER -> "Transactions"
+              NativeTab.PLAN -> "Plan & Owed"
+              NativeTab.SYNC -> "SMS & Security"
+            },
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+          )
+        },
+        actions = {
+          if (workspace != null && activeTab in listOf(NativeTab.OVERVIEW, NativeTab.DAILY, NativeTab.LEDGER)) {
+            MonthSwitcherBar(
+              month = workspace!!.month,
+              availableMonths = workspace!!.availableMonths,
+              onSelectMonth = { m -> fetchData(month = m, acctId = selectedAccountId) },
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+          }
+          IconButton(onClick = { fetchData() }) {
+            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = colors.onSurface)
+          }
+          IconButton(onClick = onLockNow) {
+            Icon(Icons.Rounded.Lock, contentDescription = "Lock app", tint = colors.onSurface)
+          }
+        },
+      )
+    },
+    floatingActionButton = {
+      if (workspace != null && activeTab != NativeTab.SYNC) {
+        FloatingActionButton(
+          onClick = {
+            if (activeTab == NativeTab.PLAN && (planSubtab == "owed" || planSubtab == "iowe")) {
+              addDebtMode = planSubtab == "owed"
+            } else {
+              quickEntryMode = "out"
+            }
+          },
+          containerColor = colors.panel,
+          contentColor = Color.White,
+        ) {
+          Icon(Icons.Rounded.Add, contentDescription = "Quick add")
         }
       }
-      daysLeft = SyncStorage.sessionDaysRemaining(context)
-      delay(2000)
-    }
-  }
-
-  // Handle Android back button naturally
-  BackHandler(enabled = overlay != OverlayMode.NONE || (webViewRef?.canGoBack() == true)) {
-    when {
-      overlay != OverlayMode.NONE -> overlay = OverlayMode.NONE
-      webViewRef?.canGoBack() == true -> webViewRef?.goBack()
-    }
-  }
-
-  val startUrl = remember(isExpired, settings.normalizedUrl) {
-    if (isExpired) adminLoginUrl() else financeUrl()
-  }
-
-  Column(
-    modifier = modifier
-      .fillMaxSize()
-      .background(colors.panel)
-      .safeDrawingPadding(),
-  ) {
-    // Compact native top bar (exact Personal Finance monochrome panel)
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .background(colors.panel)
-        .padding(horizontal = 10.dp, vertical = 6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      BarPill(
-        label = "Finance",
-        active = overlay == OverlayMode.NONE && currentUrl.contains("/personal/finance"),
-        onClick = {
-          overlay = OverlayMode.NONE
-          val target = if (SyncStorage.isSessionExpired(context)) adminLoginUrl() else financeUrl()
-          webViewRef?.loadUrl(target)
-        },
-      )
-      BarPill(
-        label = "↻",
-        active = false,
-        onClick = {
-          overlay = OverlayMode.NONE
-          webViewRef?.reload()
-        },
-      )
-      Spacer(modifier = Modifier.weight(1f))
-      BarPill(
-        label = if (pendingCount > 0) "SMS ($pendingCount)" else "SMS",
-        active = overlay == OverlayMode.SYNC,
-        accent = if (pendingCount > 0) colors.outColor else null,
-        onClick = { overlay = if (overlay == OverlayMode.SYNC) OverlayMode.NONE else OverlayMode.SYNC },
-      )
-      BarPill(
-        label = if (daysLeft > 0) "${daysLeft}d" else "PIN",
-        active = overlay == OverlayMode.SECURITY,
-        onClick = { overlay = if (overlay == OverlayMode.SECURITY) OverlayMode.NONE else OverlayMode.SECURITY },
-      )
-      BarPill(
-        label = "Lock",
-        active = false,
-        onClick = onLockNow,
-      )
-    }
-
-    if (pageProgress in 1..99 && overlay == OverlayMode.NONE) {
-      LinearProgressIndicator(
-        progress = { pageProgress / 100f },
-        color = colors.inColor,
-        trackColor = colors.panel,
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(2.dp),
-      )
-    }
-
-    if (toast != null) {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .background(colors.inColor)
-          .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(toast.orEmpty(), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(
-          "OK",
-          color = Color.White,
-          fontSize = 11.sp,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.clickable { toast = null }.padding(start = 8.dp),
-        )
+    },
+    bottomBar = {
+      NavigationBar(containerColor = colors.card) {
+        NativeTab.entries.forEach { tab ->
+          NavigationBarItem(
+            selected = activeTab == tab,
+            onClick = { activeTab = tab },
+            icon = { Icon(tab.icon, contentDescription = tab.label) },
+            label = {
+              Text(
+                text = if (tab == NativeTab.SYNC && pendingCount > 0) "Sync ($pendingCount)" else tab.label,
+                fontSize = 11.sp,
+              )
+            },
+          )
+        }
       }
-    }
-
-    // Main content: Full Web Personal Finance UI OR compact native Sync/Security sheet
+    },
+  ) { innerPadding ->
     Box(
       modifier = Modifier
-        .weight(1f)
-        .fillMaxWidth()
-        .background(colors.surface),
+        .fillMaxSize()
+        .padding(innerPadding),
     ) {
-      // Keep WebView mounted so switching to SMS/Security never loses scroll/state!
-      AndroidView(
+      PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { fetchData() },
         modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-          val cm = CookieManager.getInstance()
-          cm.setAcceptCookie(true)
-
-          WebView(ctx).apply {
-            cm.setAcceptThirdPartyCookies(this, true)
-            this.settings.apply {
-              javaScriptEnabled = true
-              domStorageEnabled = true
-              databaseEnabled = true
-              useWideViewPort = true
-              loadWithOverviewMode = true
-              allowFileAccess = false
-              cacheMode = WebSettings.LOAD_DEFAULT
-              mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            }
-
-            webChromeClient = object : WebChromeClient() {
-              override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                pageProgress = newProgress
-              }
-
-              override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?,
-              ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = filePathCallback
-                filePickerLauncher.launch(arrayOf("text/plain", "*/*"))
-                return true
-              }
-            }
-
-            webViewClient = object : WebViewClient() {
-              override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?,
-              ): Boolean {
-                val uri = request?.url ?: return false
-                val scheme = uri.scheme?.lowercase() ?: return false
-                val host = uri.host?.lowercase() ?: ""
-
-                // Open Telegram reminders (t.me / tg:), mailto:, tel:, and truly external sites natively
-                if (
-                  scheme == "tg" ||
-                  scheme == "mailto" ||
-                  scheme == "tel" ||
-                  host == "t.me" ||
-                  host == "telegram.me" ||
-                  (scheme in listOf("http", "https") && !isSameAppHost(host))
-                ) {
-                  runCatching {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                  }
-                  return true
-                }
-                return false
-              }
-
-              override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                val safeUrl = url ?: return
-                currentUrl = safeUrl
-                CookieManager.getInstance().flush()
-
-                // Auto-detect successful Portfolio Admin sign-in and start the 14-day session clock!
-                if (hasSupabaseAuthCookie(safeUrl)) {
-                  if (!SyncStorage.isAdminSignedIn(ctx) || SyncStorage.isSessionExpired(ctx)) {
-                    SyncStorage.markAdminSignedIn(ctx, true)
-                    isExpired = false
-                    daysLeft = 14
-                    toast = "Signed in — session kept for 14 days."
-                  }
-                  // Automatically jump straight to /personal/finance after signing in at /admin
-                  val path = Uri.parse(safeUrl).path?.trimEnd('/') ?: ""
-                  if (path == "/admin") {
-                    view?.loadUrl(financeUrl())
-                  }
-                }
-              }
-            }
-
-            webViewRef = this
-            loadUrl(startUrl)
-          }
-        },
-      )
-
-      // Overlay: SMS Sync Settings & Log
-      if (overlay == OverlayMode.SYNC) {
+      ) {
         LazyColumn(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(colors.surface)
-            .padding(16.dp),
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          item {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text("SMS Auto-Sync", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-              TextButton(onClick = { overlay = OverlayMode.NONE }) {
-                Text("Back to Finance", color = colors.onSurface)
+          if (toast != null) {
+            item {
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(colors.panel)
+                  .padding(horizontal = 14.dp, vertical = 10.dp),
+              ) {
+                Text(toast.orEmpty(), color = Color.White, fontSize = 13.sp)
               }
             }
           }
 
-          if (!hasReceiveSms || !hasReadSms) {
-            item {
-              SheetCard(borderColor = colors.heldColor) {
-                Text("SMS permissions required", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                  "Allow receiving & reading telebirr, CBE, and Siinqee alerts.",
-                  fontSize = 12.sp,
-                  color = colors.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                  onClick = {
-                    permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
+          val data = workspace
+          // ------------------- OVERVIEW -------------------
+          if (activeTab == NativeTab.OVERVIEW) {
+            if (data == null) {
+              item {
+                FinCard {
+                  Text("Loading your finances…", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                  Text("Pull down to retry if offline.", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                }
+              }
+            } else {
+              item {
+                HeroBalanceCard(
+                  data = data,
+                  hideBalances = hideBalances,
+                  onTogglePrivacy = {
+                    val next = !hideBalances
+                    hideBalances = next
+                    SyncStorage.saveHideBalances(context, next)
                   },
-                  colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
-                  shape = RoundedCornerShape(10.dp),
+                  onQuickIn = { quickEntryMode = "in" },
+                  onQuickOut = { quickEntryMode = "out" },
+                  onQuickTransfer = { quickEntryMode = "transfer" },
+                )
+              }
+
+              // Accounts 2-col grid
+              item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  data.accounts.chunked(2).forEach { pair ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      pair.forEach { acct ->
+                        AccountBalanceCard(
+                          acct = acct,
+                          selected = selectedAccountId == acct.id,
+                          hideBalances = hideBalances,
+                          onClick = {
+                            val next = if (selectedAccountId == acct.id) null else acct.id
+                            fetchData(month = data.month, acctId = next)
+                          },
+                          modifier = Modifier.weight(1f),
+                        )
+                      }
+                      if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    }
+                  }
+                }
+              }
+
+              // Monthly Trends (native Canvas bar chart)
+              if (data.trends.isNotEmpty()) {
+                item {
+                  FinCard {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text("Monthly Trend", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                      Text("In vs Out", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MonthlyTrendChart(data.trends)
+                  }
+                }
+              }
+
+              // Top Categories
+              if (data.byCategory.isNotEmpty()) {
+                item {
+                  FinCard {
+                    Text("Top Categories", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    data.byCategory.take(6).forEach { row ->
+                      RankedBarRow(row, hideBalances) {
+                        searchQuery = row.label
+                        activeTab = NativeTab.LEDGER
+                      }
+                    }
+                  }
+                }
+              }
+
+              // Budgets
+              if (data.budgets.isNotEmpty()) {
+                item {
+                  FinCard {
+                    Text("Budgets", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    data.budgets.forEach { b ->
+                      val barColor = when (b.status) {
+                        "over" -> colors.feeColor
+                        "warn" -> colors.heldColor
+                        else -> parseColorHex(b.colorHex, colors.inColor)
+                      }
+                      Column(modifier = Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                          Text(b.name, fontSize = 13.sp, color = colors.onSurface)
+                          Text(
+                            "${formatMaybeHidden(b.spent, hideBalances)} / ${formatMaybeHidden(b.monthlyLimit, hideBalances)}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = colors.onSurfaceVariant,
+                          )
+                        }
+                        Box(
+                          modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.surfaceHigh),
+                        ) {
+                          Box(
+                            modifier = Modifier
+                              .fillMaxWidth((b.pct / 100.0).toFloat().coerceIn(0.02f, 1f))
+                              .height(6.dp)
+                              .clip(RoundedCornerShape(3.dp))
+                              .background(barColor),
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+
+              // Recent Transactions
+              item {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text("Grant SMS permissions")
+                  Text("Recent", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                  Text(
+                    "See all ›",
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.clickable { activeTab = NativeTab.LEDGER },
+                  )
+                }
+              }
+              items(data.transactions.take(6), key = { it.id }) { tx ->
+                TransactionCard(
+                  tx = tx,
+                  accountName = acctMap[tx.accountId]?.name ?: "Account",
+                  categoryName = catMap[tx.categorySlug]?.name ?: tx.categorySlug,
+                  hideBalances = hideBalances,
+                  onClick = { editingTx = tx },
+                )
+              }
+            }
+          }
+
+          // ------------------- DAILY -------------------
+          if (activeTab == NativeTab.DAILY && data != null) {
+            val sortedDays = data.dailyOut.entries.sortedByDescending { it.key }
+            val monthTotal = sortedDays.sumOf { it.value }
+            val avgDay = if (sortedDays.isNotEmpty()) monthTotal / sortedDays.size else 0.0
+            val peakDay = sortedDays.maxByOrNull { it.value }
+
+            item {
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FinCard(modifier = Modifier.weight(1f)) {
+                  Text("Total out", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                  Text(formatMaybeHidden(monthTotal, hideBalances), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                }
+                FinCard(modifier = Modifier.weight(1f)) {
+                  Text("Avg / active day", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                  Text(formatMaybeHidden(avgDay, hideBalances), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                }
+              }
+            }
+
+            item {
+              FinCard {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                  Text("Daily Spending", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                  if (peakDay != null) {
+                    Text("Peak ${peakDay.key.takeLast(2)}: ${formatMaybeHidden(peakDay.value, hideBalances)}", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                  }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                DailySpendBarChart(data.dailyOut, data.month)
+              }
+            }
+
+            items(sortedDays, key = { it.key }) { (date, total) ->
+              val dayTxs = data.transactions.filter { it.txDate == date && it.direction == "out" && !it.isInternalTransfer }
+              FinCard(onClick = {
+                searchQuery = date
+                activeTab = NativeTab.LEDGER
+              }) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Column {
+                    Text(date, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onSurface)
+                    Text("${dayTxs.size} expense(s)", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                  }
+                  Text(
+                    if (hideBalances) MASKED_TEXT else "−${formatMoney(total)}",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.outColor,
+                  )
                 }
               }
             }
           }
 
-          item {
-            SheetCard {
-              Row(
+          // ------------------- LEDGER -------------------
+          if (activeTab == NativeTab.LEDGER && data != null) {
+            item {
+              OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                placeholder = { Text("Search recipient, category, date…") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+              )
+            }
+            item {
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text("Live background listener", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                listOf("all" to "All", "in" to "In", "out" to "Out").forEach { (id, lbl) ->
+                  PillChip(lbl, dirFilter == id) { dirFilter = id }
+                }
+                data.accounts.forEach { a ->
+                  PillChip(a.name, selectedAccountId == a.id) {
+                    val next = if (selectedAccountId == a.id) null else a.id
+                    fetchData(month = data.month, acctId = next)
+                  }
+                }
+              }
+            }
+
+            val q = searchQuery.trim().lowercase()
+            val filtered = data.transactions.filter { tx ->
+              if (dirFilter != "all" && tx.direction != dirFilter) return@filter false
+              if (q.isNotBlank()) {
+                val cat = catMap[tx.categorySlug]?.name ?: ""
+                val acct = acctMap[tx.accountId]?.name ?: ""
+                val hay = "${tx.counterparty} ${tx.description} ${tx.txDate} $cat $acct".lowercase()
+                if (!hay.contains(q)) return@filter false
+              }
+              true
+            }
+
+            items(filtered, key = { it.id }) { tx ->
+              TransactionCard(
+                tx = tx,
+                accountName = acctMap[tx.accountId]?.name ?: "Account",
+                categoryName = catMap[tx.categorySlug]?.name ?: tx.categorySlug,
+                hideBalances = hideBalances,
+                onClick = { editingTx = tx },
+              )
+            }
+          }
+
+          // ------------------- PLAN & OWED -------------------
+          if (activeTab == NativeTab.PLAN && data != null) {
+            item {
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                PillChip("Owed to me (${data.receivables.count { it.status == "open" }})", planSubtab == "owed") { planSubtab = "owed" }
+                PillChip("I owe (${data.payables.count { it.status == "open" }})", planSubtab == "iowe") { planSubtab = "iowe" }
+                PillChip("Recurring (${data.recurring.size})", planSubtab == "recurring") { planSubtab = "recurring" }
+                PillChip("Savings (${data.savings.size})", planSubtab == "savings") { planSubtab = "savings" }
+              }
+            }
+
+            if (planSubtab == "owed") {
+              item {
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                      Text("Owed to me", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                      Text("${data.currency} ${formatMaybeHidden(data.owedToMe, hideBalances)}", fontFamily = FontFamily.Monospace, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = colors.owedColor)
+                    }
+                    Button(
+                      onClick = { addDebtMode = true },
+                      colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
+                      shape = RoundedCornerShape(10.dp),
+                    ) { Text("+ Add") }
+                  }
+                }
+              }
+              items(data.receivables, key = { it.id }) { item ->
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(item.person, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                      Text(
+                        "${item.reason.ifBlank { item.lentDate }}${if (item.isOverdue) " · OVERDUE" else ""}${if (item.status != "open") " · ${item.status}" else ""}",
+                        fontSize = 11.sp,
+                        color = if (item.isOverdue) colors.feeColor else colors.onSurfaceVariant,
+                      )
+                    }
+                    Text(
+                      "${item.currency} ${formatMaybeHidden(if (item.status == "open") item.remaining else item.amount, hideBalances)}",
+                      fontFamily = FontFamily.Monospace,
+                      fontWeight = FontWeight.SemiBold,
+                      color = colors.onSurface,
+                    )
+                  }
+                  if (item.status == "open") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      OutlinedButton(onClick = { telegramItem = item }) {
+                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Telegram", fontSize = 12.sp)
+                      }
+                      OutlinedButton(onClick = {
+                        runMutation(JSONObject().put("action", "set_receivable_status").put("id", item.id).put("status", "settled"))
+                      }) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Settled", fontSize = 12.sp)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            if (planSubtab == "iowe") {
+              item {
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                      Text("Money I owe", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                      Text("${data.currency} ${formatMaybeHidden(data.owedByMe, hideBalances)}", fontFamily = FontFamily.Monospace, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = colors.feeColor)
+                    }
+                    Button(
+                      onClick = { addDebtMode = false },
+                      colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
+                      shape = RoundedCornerShape(10.dp),
+                    ) { Text("+ Add") }
+                  }
+                }
+              }
+              items(data.payables, key = { it.id }) { item ->
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(item.person, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                      Text(
+                        "${item.reason.ifBlank { item.borrowedDate }}${if (item.isOverdue) " · OVERDUE" else ""}${if (item.status != "open") " · ${item.status}" else ""}",
+                        fontSize = 11.sp,
+                        color = if (item.isOverdue) colors.feeColor else colors.onSurfaceVariant,
+                      )
+                    }
+                    Text(
+                      "${item.currency} ${formatMaybeHidden(if (item.status == "open") item.remaining else item.amount, hideBalances)}",
+                      fontFamily = FontFamily.Monospace,
+                      fontWeight = FontWeight.SemiBold,
+                      color = colors.onSurface,
+                    )
+                  }
+                  if (item.status == "open") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = {
+                      runMutation(JSONObject().put("action", "set_payable_status").put("id", item.id).put("status", "settled"))
+                    }) {
+                      Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                      Spacer(modifier = Modifier.width(4.dp))
+                      Text("Mark Paid", fontSize = 12.sp)
+                    }
+                  }
+                }
+              }
+            }
+
+            if (planSubtab == "recurring") {
+              items(data.recurring, key = { it.id }) { r ->
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(r.title, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                      Text("${r.frequency} · Next ${r.nextDueDate}", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                    }
+                    Text(
+                      formatMaybeHidden(r.amount + r.fee, hideBalances),
+                      fontFamily = FontFamily.Monospace,
+                      fontWeight = FontWeight.SemiBold,
+                      color = if (r.direction == "in") colors.inColor else colors.onSurface,
+                    )
+                  }
+                  Spacer(modifier = Modifier.height(8.dp))
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                      runMutation(JSONObject().put("action", "log_recurring").put("id", r.id).put("account_id", r.accountId ?: JSONObject.NULL))
+                    }) { Text("Log paid", fontSize = 12.sp) }
+                    TextButton(onClick = {
+                      runMutation(JSONObject().put("action", "log_recurring").put("id", r.id).put("skip", true))
+                    }) { Text("Skip", fontSize = 12.sp) }
+                  }
+                }
+              }
+            }
+
+            if (planSubtab == "savings") {
+              items(data.savings, key = { it.id }) { g ->
+                val barCol = parseColorHex(g.colorHex, colors.inColor)
+                FinCard {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(g.name, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                    Text("${g.pct.toInt()}%", fontFamily = FontFamily.Monospace, color = barCol, fontWeight = FontWeight.SemiBold)
+                  }
+                  Spacer(modifier = Modifier.height(4.dp))
                   Text(
-                    if (pendingCount > 0) "$pendingCount SMS queued for retry" else "Syncs telebirr, CBE & Siinqee automatically",
+                    "${g.currency} ${formatMaybeHidden(g.effectiveAmount, hideBalances)} / ${formatMaybeHidden(g.targetAmount, hideBalances)}",
+                    fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
                     color = colors.onSurfaceVariant,
                   )
+                  Spacer(modifier = Modifier.height(6.dp))
+                  Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)).background(colors.surfaceHigh)) {
+                    Box(modifier = Modifier.fillMaxWidth((g.pct / 100.0).toFloat().coerceIn(0.02f, 1f)).height(7.dp).clip(RoundedCornerShape(4.dp)).background(barCol))
+                  }
                 }
-                Switch(
-                  checked = settings.enabled,
-                  onCheckedChange = { saveSettings(settings.copy(enabled = it)) },
+              }
+            }
+          }
+
+          // ------------------- SMS SYNC & SECURITY -------------------
+          if (activeTab == NativeTab.SYNC) {
+            item {
+              FinCard {
+                Text("SMS Auto-Sync", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text("Live listener", fontWeight = FontWeight.Medium, color = colors.onSurface)
+                    Text(
+                      if (pendingCount > 0) "$pendingCount SMS queued" else "Listening for telebirr, CBE & Siinqee",
+                      fontSize = 12.sp,
+                      color = colors.onSurfaceVariant,
+                    )
+                  }
+                  Switch(checked = settings.enabled, onCheckedChange = { saveSmsSettings(settings.copy(enabled = it)) })
+                }
+
+                if (!hasReceiveSms || !hasReadSms) {
+                  Spacer(modifier = Modifier.height(8.dp))
+                  Button(
+                    onClick = { permLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
+                  ) { Text("Grant SMS permissions") }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(value = serverUrl, onValueChange = { serverUrl = it }, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                  value = syncToken,
+                  onValueChange = { syncToken = it },
+                  label = { Text("FINANCE_SMS_SYNC_TOKEN") },
+                  singleLine = true,
+                  visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                  trailingIcon = { TextButton(onClick = { showToken = !showToken }) { Text(if (showToken) "Hide" else "Show") } },
+                  modifier = Modifier.fillMaxWidth(),
                 )
-              }
-
-              Spacer(modifier = Modifier.height(10.dp))
-              OutlinedTextField(
-                value = serverUrl,
-                onValueChange = { serverUrl = it },
-                label = { Text("Server URL") },
-                placeholder = { Text("https://latitibabu.com") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              OutlinedTextField(
-                value = syncToken,
-                onValueChange = { syncToken = it },
-                label = { Text("FINANCE_SMS_SYNC_TOKEN") },
-                singleLine = true,
-                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                  TextButton(onClick = { showToken = !showToken }) { Text(if (showToken) "Hide" else "Show") }
-                },
-                modifier = Modifier.fillMaxWidth(),
-              )
-
-              Spacer(modifier = Modifier.height(8.dp))
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetChip("telebirr", settings.telebirrEnabled) {
-                  saveSettings(settings.copy(telebirrEnabled = !settings.telebirrEnabled))
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  PillChip("telebirr", settings.telebirrEnabled) { saveSmsSettings(settings.copy(telebirrEnabled = !settings.telebirrEnabled)) }
+                  PillChip("CBE", settings.cbeEnabled) { saveSmsSettings(settings.copy(cbeEnabled = !settings.cbeEnabled)) }
+                  PillChip("Siinqee", settings.siinqeeEnabled) { saveSmsSettings(settings.copy(siinqeeEnabled = !settings.siinqeeEnabled)) }
                 }
-                SheetChip("CBE", settings.cbeEnabled) {
-                  saveSettings(settings.copy(cbeEnabled = !settings.cbeEnabled))
-                }
-                SheetChip("Siinqee", settings.siinqeeEnabled) {
-                  saveSettings(settings.copy(siinqeeEnabled = !settings.siinqeeEnabled))
-                }
-              }
-
-              Spacer(modifier = Modifier.height(10.dp))
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                  enabled = !busy,
-                  onClick = {
-                    saveSettings()
-                    busy = true
-                    scope.launch {
-                      val res = withContext(Dispatchers.IO) {
-                        SyncApiClient.fetchSnapshot(settings.normalizedUrl, settings.syncToken)
-                      }
-                      busy = false
-                      toast = if (res.ok) "Saved & connected!" else "Error: ${res.summary}"
-                    }
-                  },
-                  colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
-                  shape = RoundedCornerShape(10.dp),
-                ) {
-                  Text("Save & Test")
-                }
-                OutlinedButton(
-                  enabled = !busy && hasReadSms && syncToken.isNotBlank(),
-                  onClick = {
-                    saveSettings()
-                    busy = true
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Button(
+                    onClick = { saveSmsSettings(); showToast("Settings saved.") },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
+                  ) { Text("Save") }
+                  OutlinedButton(enabled = hasReadSms && syncToken.isNotBlank(), onClick = {
+                    saveSmsSettings()
                     scope.launch {
                       val q = withContext(Dispatchers.IO) { SmsInboxScanner.scanAndQueue(context, 30) }
-                      busy = false
-                      toast = if (q > 0) "Queued $q SMS from last 30 days." else "No new bank SMS found."
+                      showToast(if (q > 0) "Queued $q SMS." else "No new bank SMS.")
                     }
-                  },
-                  shape = RoundedCornerShape(10.dp),
-                ) {
-                  Text("Scan 30d")
-                }
-                if (pendingCount > 0) {
-                  OutlinedButton(
-                    onClick = {
-                      SmsSyncWorker.enqueue(context)
-                      toast = "Retrying $pendingCount queued SMS…"
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                  ) {
-                    Text("Retry ($pendingCount)")
+                  }) { Text("Scan 30d") }
+                  if (pendingCount > 0) {
+                    OutlinedButton(onClick = { SmsSyncWorker.enqueue(context); showToast("Retrying $pendingCount SMS…") }) {
+                      Text("Retry ($pendingCount)")
+                    }
                   }
                 }
               }
             }
-          }
 
-          item {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text("Recent SMS Log (${logs.size})", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-              if (logs.isNotEmpty()) {
-                TextButton(onClick = { SyncStorage.clearLogs(context); logs = emptyList() }) {
-                  Text("Clear")
+            item {
+              FinCard {
+                Text("Account & Theme", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("${session.email.ifBlank { "Admin" }} · ${session.daysRemaining} day(s) left (14d session)", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  listOf("system" to "System", "dark" to "Dark", "light" to "Light").forEach { (m, lbl) ->
+                    PillChip(lbl, themeMode == m) {
+                      themeMode = m
+                      AuthSessionStore.setThemeMode(context, m)
+                      onThemeChanged(m)
+                    }
+                  }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(onClick = {
+                  AuthSessionStore.signOut(context)
+                  onSignedOut()
+                }) { Text("Sign out", color = colors.feeColor) }
               }
             }
-          }
-          items(logs, key = { it.id }) { entry ->
-            SheetLogCard(entry)
-          }
-          item { Spacer(modifier = Modifier.height(20.dp)) }
-        }
-      }
 
-      // Overlay: Security, 14-day Admin Session & PIN/Fingerprint
-      if (overlay == OverlayMode.SECURITY) {
-        LazyColumn(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(colors.surface)
-            .padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          item {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text("Security & Session", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-              TextButton(onClick = { overlay = OverlayMode.NONE }) {
-                Text("Back to Finance", color = colors.onSurface)
-              }
-            }
-          }
-
-          item {
-            SheetCard {
-              Text("Portfolio Admin Session", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-              Spacer(modifier = Modifier.height(4.dp))
-              Text(
-                text = if (daysLeft > 0) "Active · expires in $daysLeft day(s) (14-day window)" else "Not signed in — open Admin login",
-                fontSize = 13.sp,
-                color = colors.onSurfaceVariant,
-              )
-              Spacer(modifier = Modifier.height(10.dp))
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                  onClick = {
-                    overlay = OverlayMode.NONE
-                    webViewRef?.loadUrl(adminLoginUrl())
-                  },
-                  colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
-                  shape = RoundedCornerShape(10.dp),
-                ) {
-                  Text("Admin Login")
-                }
-                OutlinedButton(
-                  onClick = {
-                    overlay = OverlayMode.NONE
-                    clearAdminSession()
-                  },
-                  shape = RoundedCornerShape(10.dp),
-                ) {
-                  Text("Sign out")
-                }
-              }
-            }
-          }
-
-          item {
-            SheetCard {
-              Text("PIN & Fingerprint Lock", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-              Spacer(modifier = Modifier.height(8.dp))
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text("Fingerprint / Device PIN", fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.onSurface)
-                  Text("Unlock on launch & after leaving app.", fontSize = 12.sp, color = colors.onSurfaceVariant)
-                }
-                Switch(
-                  checked = biometricEnabled,
-                  onCheckedChange = {
+            item {
+              FinCard {
+                Text("PIN & Fingerprint Lock", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onSurface)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Text("Use fingerprint / device PIN", fontSize = 13.sp, color = colors.onSurface)
+                  Switch(checked = biometricEnabled, onCheckedChange = {
                     biometricEnabled = it
                     AppLockManager.setBiometricEnabled(context, it)
-                  },
-                )
-              }
-
-              Spacer(modifier = Modifier.height(10.dp))
-              HorizontalDivider(color = colors.border)
-              Spacer(modifier = Modifier.height(10.dp))
-
-              Text("Auto-lock after leaving", fontSize = 12.sp, color = colors.onSurfaceVariant)
-              Spacer(modifier = Modifier.height(6.dp))
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                  AppLockManager.TIMEOUT_IMMEDIATE to "Immediate",
-                  AppLockManager.TIMEOUT_15S to "15s",
-                  AppLockManager.TIMEOUT_1M to "1 min",
-                  AppLockManager.TIMEOUT_5M to "5 min",
-                ).forEach { (ms, label) ->
-                  SheetChip(label, lockTimeoutMs == ms) {
-                    lockTimeoutMs = ms
-                    AppLockManager.setLockTimeoutMs(context, ms)
+                  })
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  listOf(0L to "Immediate", 15_000L to "15s", 60_000L to "1m", 300_000L to "5m").forEach { (ms, lbl) ->
+                    PillChip(lbl, lockTimeoutMs == ms) {
+                      lockTimeoutMs = ms
+                      AppLockManager.setLockTimeoutMs(context, ms)
+                    }
                   }
                 }
-              }
-
-              Spacer(modifier = Modifier.height(10.dp))
-              HorizontalDivider(color = colors.border)
-              Spacer(modifier = Modifier.height(10.dp))
-
-              Text(
-                if (hasCustomPin) "Change custom Finance PIN" else "Set custom 4–6 digit Finance PIN",
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-                color = colors.onSurface,
-              )
-              Spacer(modifier = Modifier.height(6.dp))
-              OutlinedTextField(
-                value = newPinInput,
-                onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPinInput = it },
-                label = { Text("4–6 digits") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                  enabled = newPinInput.length >= 4,
-                  onClick = {
-                    AppLockManager.setCustomPin(context, newPinInput)
-                    hasCustomPin = true
-                    newPinInput = ""
-                    toast = "Custom PIN saved."
-                  },
-                  colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
-                  shape = RoundedCornerShape(10.dp),
-                ) {
-                  Text("Save PIN")
-                }
-                if (hasCustomPin && AppLockManager.canUseDeviceAuth(context)) {
-                  OutlinedButton(
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = colors.border)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                  value = newPin,
+                  onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) newPin = it },
+                  label = { Text(if (hasCustomPin) "Change custom PIN (4–6 digits)" else "Set custom PIN (4–6 digits)") },
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                  visualTransformation = PasswordVisualTransformation(),
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Button(
+                    enabled = newPin.length >= 4,
                     onClick = {
+                      AppLockManager.setCustomPin(context, newPin)
+                      hasCustomPin = true
+                      newPin = ""
+                      showToast("PIN updated.")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.panel, contentColor = Color.White),
+                  ) { Text("Save PIN") }
+                  if (hasCustomPin && AppLockManager.canUseDeviceAuth(context)) {
+                    TextButton(onClick = {
                       AppLockManager.clearCustomPin(context)
                       hasCustomPin = false
-                      toast = "Custom PIN removed (using device lock)."
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                  ) {
-                    Text("Remove")
+                      showToast("PIN removed.")
+                    }) { Text("Remove PIN") }
                   }
                 }
               }
             }
+
+            if (logs.isNotEmpty()) {
+              item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Text("SMS Log (${logs.size})", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                  TextButton(onClick = { SyncStorage.clearLogs(context); logs = emptyList() }) { Text("Clear") }
+                }
+              }
+              items(logs.take(25), key = { it.id }) { entry ->
+                SyncLogCard(entry)
+              }
+            }
           }
+
+          item { Spacer(modifier = Modifier.height(72.dp)) }
         }
       }
     }
   }
-}
 
-@Composable
-private fun BarPill(
-  label: String,
-  active: Boolean,
-  accent: Color? = null,
-  onClick: () -> Unit,
-) {
-  Box(
-    modifier = Modifier
-      .clip(RoundedCornerShape(999.dp))
-      .background(
-        when {
-          accent != null -> accent
-          active -> Color(0x33FFFFFF)
-          else -> Color(0x14FFFFFF)
-        },
-      )
-      .border(1.dp, if (active) Color(0x66FFFFFF) else Color(0x24FFFFFF), RoundedCornerShape(999.dp))
-      .clickable(onClick = onClick)
-      .padding(horizontal = 11.dp, vertical = 6.dp),
-  ) {
-    Text(
-      text = label,
-      color = Color.White,
-      fontSize = 11.sp,
-      fontWeight = FontWeight.SemiBold,
+  // Modals
+  if (quickEntryMode != null && workspace != null) {
+    QuickEntryDialog(
+      initialMode = quickEntryMode!!,
+      accounts = workspace!!.accounts,
+      categories = workspace!!.categories,
+      onDismiss = { quickEntryMode = null },
+      onSubmit = { payload ->
+        quickEntryMode = null
+        runMutation(payload)
+      },
+    )
+  }
+
+  if (editingTx != null && workspace != null) {
+    EditTxDialog(
+      tx = editingTx!!,
+      categories = workspace!!.categories,
+      onDismiss = { editingTx = null },
+      onSave = { payload ->
+        editingTx = null
+        runMutation(payload)
+      },
+      onDelete = {
+        val id = editingTx!!.id
+        editingTx = null
+        runMutation(JSONObject().put("action", "delete_tx").put("id", id))
+      },
+    )
+  }
+
+  if (addDebtMode != null && workspace != null) {
+    AddDebtDialog(
+      isReceivable = addDebtMode!!,
+      accounts = workspace!!.accounts,
+      onDismiss = { addDebtMode = null },
+      onSubmit = { payload ->
+        addDebtMode = null
+        runMutation(payload)
+      },
+    )
+  }
+
+  if (telegramItem != null) {
+    TelegramReminderDialog(
+      item = telegramItem!!,
+      onDismiss = { telegramItem = null },
+      onCopied = { showToast(it) },
     )
   }
 }
 
 @Composable
-private fun SheetCard(
-  borderColor: Color? = null,
-  content: @Composable () -> Unit,
-) {
-  val colors = LocalFinColors.current
-  Column(
-    modifier = Modifier
-      .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(colors.card)
-      .border(1.dp, borderColor ?: colors.border, RoundedCornerShape(16.dp))
-      .padding(14.dp),
-  ) {
-    content()
-  }
-}
-
-@Composable
-private fun SheetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PillChip(label: String, selected: Boolean, onClick: () -> Unit) {
   val colors = LocalFinColors.current
   Box(
     modifier = Modifier
       .clip(RoundedCornerShape(999.dp))
-      .background(if (selected) colors.panel else colors.surfaceHigh)
+      .background(if (selected) colors.panel else colors.card)
       .border(1.dp, if (selected) colors.panel else colors.border, RoundedCornerShape(999.dp))
       .clickable(onClick = onClick)
       .padding(horizontal = 12.dp, vertical = 6.dp),
   ) {
-    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else colors.onSurface)
+    Text(
+      text = label,
+      fontSize = 12.sp,
+      fontWeight = FontWeight.Medium,
+      color = if (selected) Color.White else colors.onSurfaceVariant,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
 @Composable
-private fun SheetLogCard(entry: SyncLogEntry) {
+private fun SyncLogCard(entry: SyncLogEntry) {
   val colors = LocalFinColors.current
   val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
-  val statusColor = when (entry.status) {
-    "imported", "merged" -> colors.inColor
-    "error" -> colors.feeColor
-    else -> colors.onSurfaceVariant
-  }
-  SheetCard {
+  FinCard {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
       Text("${entry.provider.uppercase(Locale.US)} · ${entry.sender}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-      Text(entry.status.uppercase(Locale.US), fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = statusColor)
+      Text(
+        entry.status.uppercase(Locale.US),
+        fontSize = 10.sp,
+        fontFamily = FontFamily.Monospace,
+        color = if (entry.status == "error") colors.feeColor else if (entry.status == "imported") colors.inColor else colors.onSurfaceVariant,
+      )
     }
-    Spacer(modifier = Modifier.height(2.dp))
     Text(entry.summary, fontSize = 12.sp, color = colors.onSurfaceVariant)
     Text(fmt.format(Date(entry.timestampMillis)), fontSize = 10.sp, color = colors.onSurfaceVariant)
   }

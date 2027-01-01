@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -11,35 +12,56 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
+import com.example.financesmssync.data.AuthSessionStore
 import com.example.financesmssync.security.AppLockManager
+import com.example.financesmssync.ui.auth.NativeAdminLoginScreen
 import com.example.financesmssync.ui.lock.AppLockScreen
 import com.example.financesmssync.ui.theme.FinanceSMSSyncTheme
 import com.example.financesmssync.ui.theme.LocalFinColors
 
 class MainActivity : FragmentActivity() {
   private var unlocked by mutableStateOf(false)
+  private var signedIn by mutableStateOf(false)
+  private var themeMode by mutableStateOf("system")
   private var backgroundedAtMs: Long = 0L
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    // Protect balances in recents switcher & block screenshots
+    // Block screenshots & hide balances in Android's recent-apps switcher
     window.setFlags(
       WindowManager.LayoutParams.FLAG_SECURE,
       WindowManager.LayoutParams.FLAG_SECURE,
     )
 
+    signedIn = AuthSessionStore.load(this).isValidWithin14Days
+    themeMode = AuthSessionStore.getThemeMode(this)
+
     enableEdgeToEdge()
     setContent {
-      FinanceSMSSyncTheme {
+      val dark = when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+      }
+      FinanceSMSSyncTheme(darkTheme = dark) {
         val c = LocalFinColors.current
         Surface(modifier = Modifier.fillMaxSize(), color = c.surface) {
-          if (unlocked) {
-            MainNavigation(onLockNow = { unlocked = false })
-          } else {
-            AppLockScreen(
+          when {
+            !unlocked -> AppLockScreen(
               activity = this@MainActivity,
-              onUnlocked = { unlocked = true },
+              onUnlocked = {
+                signedIn = AuthSessionStore.load(this@MainActivity).isValidWithin14Days
+                unlocked = true
+              },
+            )
+            !signedIn -> NativeAdminLoginScreen(
+              onSignedIn = { signedIn = true },
+            )
+            else -> MainNavigation(
+              onLockNow = { unlocked = false },
+              onSignedOut = { signedIn = false },
+              onThemeChanged = { mode -> themeMode = mode },
             )
           }
         }
