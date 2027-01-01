@@ -14,9 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.example.financesmssync.ui.components.ButtonShape
+import com.example.financesmssync.ui.components.Kicker
+import com.example.financesmssync.ui.theme.LocalFinColors
+import com.example.financesmssync.ui.theme.Mono
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,14 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.financesmssync.security.AppLockManager
-import com.example.financesmssync.ui.theme.FinPalette
 
 @Composable
 fun AppLockScreen(
@@ -46,6 +51,7 @@ fun AppLockScreen(
   onUnlocked: () -> Unit,
 ) {
   val context = LocalContext.current
+  val colors = LocalFinColors.current
   val hasCustomPin = remember { AppLockManager.hasCustomPin(context) }
   val canUseDeviceAuth = remember { AppLockManager.canUseDeviceAuth(context) }
   val biometricEnabled = remember { AppLockManager.isBiometricEnabled(context) }
@@ -116,8 +122,9 @@ fun AppLockScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(FinPalette.DarkPanel)
-      .padding(horizontal = 24.dp, vertical = 40.dp),
+      .background(colors.surface)
+      .safeDrawingPadding()
+      .padding(horizontal = 24.dp, vertical = 24.dp),
   ) {
     Column(
       modifier = Modifier.fillMaxSize(),
@@ -128,13 +135,7 @@ fun AppLockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.padding(top = 24.dp),
       ) {
-        Text(
-          text = "FINANCE",
-          fontFamily = FontFamily.Monospace,
-          fontSize = 11.sp,
-          letterSpacing = 2.sp,
-          color = Color(0xAAFFFFFF),
-        )
+        Kicker("Finance")
         Spacer(modifier = Modifier.height(10.dp))
         Text(
           text = when {
@@ -142,10 +143,8 @@ fun AppLockScreen(
             settingUpPin -> "Confirm your PIN"
             else -> "Locked"
           },
-          fontSize = 26.sp,
-          fontWeight = FontWeight.Light,
-          fontFamily = FontFamily.Monospace,
-          color = Color.White,
+          style = MaterialTheme.typography.headlineLarge,
+          color = colors.onSurface,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -156,7 +155,7 @@ fun AppLockScreen(
             else -> "Enter your Finance PIN to continue."
           },
           fontSize = 13.sp,
-          color = Color(0xB3FFFFFF),
+          color = colors.onSurfaceVariant,
           textAlign = TextAlign.Center,
           modifier = Modifier.padding(horizontal = 16.dp),
         )
@@ -173,15 +172,15 @@ fun AppLockScreen(
                 modifier = Modifier
                   .size(14.dp)
                   .clip(CircleShape)
-                  .background(if (filled) FinPalette.DarkIn else Color.Transparent)
-                  .border(1.5.dp, if (filled) FinPalette.DarkIn else Color(0x66FFFFFF), CircleShape),
+                  .background(if (filled) colors.onSurface else Color.Transparent)
+                  .border(1.5.dp, if (filled) colors.onSurface else colors.onSurfaceVariant, CircleShape),
               )
             }
           }
 
           if (error != null) {
             Spacer(modifier = Modifier.height(12.dp))
-            Text(text = error.orEmpty(), fontSize = 12.sp, color = FinPalette.DarkFee)
+            Text(text = error.orEmpty(), fontSize = 12.sp, color = colors.feeColor)
           } else {
             Spacer(modifier = Modifier.height(28.dp))
           }
@@ -200,9 +199,8 @@ fun AppLockScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                       .size(72.dp)
-                      .clip(RoundedCornerShape(18.dp))
-                      .background(Color(0x18FFFFFF))
-                      .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp))
+                      .clip(CircleShape)
+                      .background(if (key.first().isDigit()) colors.surfaceHigh else Color.Transparent)
                       .clickable {
                         when (key) {
                           "⌫" -> if (pin.isNotEmpty()) pin = pin.dropLast(1)
@@ -211,13 +209,17 @@ fun AppLockScreen(
                         }
                       },
                   ) {
-                    Text(
-                      text = key,
-                      fontSize = if (key == "OK") 15.sp else 24.sp,
-                      fontWeight = if (key == "OK") FontWeight.SemiBold else FontWeight.Light,
-                      fontFamily = FontFamily.Monospace,
-                      color = if (key == "OK") FinPalette.DarkIn else Color.White,
-                    )
+                    if (key == "⌫") {
+                      Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete digit", tint = colors.onSurface)
+                    } else {
+                      Text(
+                        text = key,
+                        fontSize = if (key == "OK") 15.sp else 24.sp,
+                        fontWeight = if (key == "OK") FontWeight.SemiBold else FontWeight.Light,
+                        fontFamily = Mono,
+                        color = colors.onSurface,
+                      )
+                    }
                   }
                 }
               }
@@ -225,7 +227,7 @@ fun AppLockScreen(
           }
         }
       } else if (error != null) {
-        Text(text = error.orEmpty(), fontSize = 13.sp, color = FinPalette.DarkFee, textAlign = TextAlign.Center)
+        Text(text = error.orEmpty(), fontSize = 13.sp, color = colors.feeColor, textAlign = TextAlign.Center)
       } else {
         Spacer(modifier = Modifier.height(12.dp))
       }
@@ -239,30 +241,26 @@ fun AppLockScreen(
         if (canUseDeviceAuth && !settingUpPin) {
           Button(
             onClick = ::launchDevicePrompt,
-            colors = ButtonDefaults.buttonColors(
-              containerColor = FinPalette.LightIn,
-              contentColor = Color.White,
-            ),
-            shape = RoundedCornerShape(12.dp),
+            shape = ButtonShape,
             modifier = Modifier
               .fillMaxWidth()
               .height(48.dp),
           ) {
-            Text("Unlock with Fingerprint / Device PIN", fontWeight = FontWeight.SemiBold)
+            Text("Use fingerprint or device lock")
           }
         }
 
         if (!hasCustomPin && !settingUpPin) {
           OutlinedButton(
             onClick = { settingUpPin = true; confirmPinStage = null; pin = "" },
-            shape = RoundedCornerShape(12.dp),
+            shape = ButtonShape,
             modifier = Modifier.fillMaxWidth(),
           ) {
-            Text("Set custom Finance PIN instead", color = Color.White)
+            Text("Set a Finance PIN instead")
           }
         } else if (settingUpPin && canUseDeviceAuth) {
           TextButton(onClick = { settingUpPin = false; confirmPinStage = null; pin = "" }) {
-            Text("Cancel PIN setup", color = Color(0xB3FFFFFF))
+            Text("Cancel PIN setup", color = colors.onSurfaceVariant)
           }
         }
       }

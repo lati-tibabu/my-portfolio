@@ -1,18 +1,15 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   bulkImportFinanceTransactions,
-  listAllFinanceTransactions,
   listFinanceAccounts,
-  listFinanceCategories,
 } from "../../../lib/personal/financeStore";
-import { computeFinanceAnalytics, effectiveCategorySlug } from "../../../lib/personal/financeModel";
-import { computeFinanceReceivablesSummary } from "../../../lib/personal/financeReceivablesModel";
-import { loadFinanceReceivablesData } from "../../../lib/personal/financeReceivablesStore";
-import { computeFinancePayablesSummary } from "../../../lib/personal/financeUpgradesModel";
-import { loadFinanceUpgradesData } from "../../../lib/personal/financeUpgradesStore";
+import {
+  revokeDeviceToken,
+  rotateDeviceToken,
+  verifyDeviceToken,
+} from "../../../lib/personal/financeDeviceTokens";
 import {
   parseFinanceSms,
   type SmsProvider,
@@ -49,27 +46,19 @@ function getServiceClient(): SupabaseClient {
   });
 }
 
-function authorize(request: Request): { ok: true } | { ok: false; status: number; error: string } {
-  const expected = process.env.FINANCE_SMS_SYNC_TOKEN?.trim();
-  if (!expected) {
-    return {
-      ok: false,
-      status: 503,
-      error: "FINANCE_SMS_SYNC_TOKEN is not configured on the server.",
-    };
-  }
+async function authorize(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : header.trim();
-  if (!token) {
-    return { ok: false, status: 401, error: "Missing Authorization Bearer token." };
-  }
-  const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return { ok: false, status: 403, error: "Invalid sync token." };
-  }
-  return { ok: true };
+  const client = getServiceClient();
+  const device = token ? await verifyDeviceToken(client, token) : null;
+  return device ? { client, device } : null;
 }
+
+const unauthorized = () =>
+  NextResponse.json({ ok: false, error: "Sync key missing or expired. Open the app and sign in." }, { status: 401 });
+
+const serverError = (err: unknown) =>
+  NextResponse.json({ ok: false, error: err instanceof Error ? err.message : "Server error." }, { status: 500 });
 
 function formatBracketTime(receivedAt?: string | number): string {
   const dt =
@@ -137,131 +126,47 @@ function resolveAccountId(
   return found?.id ?? null;
 }
 
-/** Health, connection check, and live Finance snapshot for the Android app. */
+/** Connection check. A device key grants no read access to finance data. */
 export async function GET(request: Request) {
-  const auth = authorize(request);
-  if (!auth.ok) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
-  }
   try {
-    const client = getServiceClient();
-    const [accounts, categories, allTransactions, recData, upgData] = await Promise.all([
-      listFinanceAccounts(client, { includeArchived: true }),
-      listFinanceCategories(client),
-      listAllFinanceTransactions(client),
-      loadFinanceReceivablesData(client),
-      loadFinanceUpgradesData(client),
-    ]);
-    const today = new Date().toISOString().slice(0, 10);
-    const months = [...new Set(allTransactions.map((t) => t.tx_date.slice(0, 7)))].sort((a, b) =>
-      b.localeCompare(a),
-    );
-    const url = new URL(request.url);
-    const requestedMonth = url.searchParams.get("month");
-    const month =
-      requestedMonth === "all" || (requestedMonth && /^\d{4}-\d{2}$/.test(requestedMonth))
-        ? requestedMonth
-        : months[0] ?? today.slice(0, 7);
-
-    const analytics = computeFinanceAnalytics({
-      accounts,
-      categories,
-      allTransactions,
-      month,
-    });
-    const recSummary = computeFinanceReceivablesSummary({
-      receivables: recData.receivables,
-      currency: analytics.currency,
-      today,
-    });
-    const paySummary = computeFinancePayablesSummary({
-      payables: upgData.payables,
-      currency: analytics.currency,
-      fxRates: upgData.fxRates,
-      today,
-    });
-    const catMap = new Map(categories.map((c) => [c.slug, c.name]));
-    const acctMap = new Map(accounts.map((a) => [a.id, a]));
-
-    const recent = [...allTransactions]
-      .filter((t) => month === "all" || t.tx_date.startsWith(`${month}-`))
-      .sort((a, b) => `${b.tx_date}T${b.tx_time ?? "00:00"}`.localeCompare(`${a.tx_date}T${a.tx_time ?? "00:00"}`))
-      .slice(0, 25)
-      .map((t) => {
-        const acct = acctMap.get(t.account_id);
-        const slug = effectiveCategorySlug(t);
-        return {
-          id: t.id,
-          tx_date: t.tx_date,
-          tx_time: t.tx_time,
-          direction: t.direction,
-          amount: t.amount,
-          fee: t.fee,
-          counterparty: t.counterparty || catMap.get(slug) || slug,
-          category_name: catMap.get(slug) || slug,
-          account_name: acct?.name || "Account",
-          account_color: acct?.color || "#3987e5",
-          is_internal_transfer: t.is_internal_transfer,
-          is_held: t.is_held,
-          needs_review: t.needs_review,
-        };
-      });
-
-    return NextResponse.json({
-      ok: true,
-      service: "personal-finance-sms-sync",
-      accounts: analytics.accounts.filter((a) => !a.is_archived).map((a) => ({
-        id: a.id,
-        slug: a.slug,
-        name: a.name,
-        account_type: a.account_type,
-        currency: a.currency,
-        color: a.color,
-        current_balance: a.current_balance,
-        money_in: a.money_in,
-        money_out: a.money_out,
-        fees: a.fees,
-        gap_count: a.gap_count,
-      })),
-      snapshot: {
-        month: analytics.month,
-        available_months: months.length ? months : [today.slice(0, 7)],
-        currency: analytics.currency,
-        mine_now: analytics.mine_now,
-        total_balance: analytics.total_balance,
-        held_total: analytics.held_total,
-        money_in: analytics.money_in,
-        money_out: analytics.money_out,
-        net_change: analytics.net_change,
-        fees_total: analytics.fees_total,
-        charged_tx_count: analytics.charged_tx_count,
-        fee_per_100: analytics.fee_per_100,
-        owed_to_me: recSummary.owed_total,
-        owed_by_me: paySummary.owed_by_me_total,
-        net_worth: Math.round((analytics.mine_now + recSummary.owed_total - paySummary.owed_by_me_total) * 100) / 100,
-        review_count: analytics.needs_review_count + analytics.gaps.length,
-        recent_transactions: recent,
-      },
-      server_time: new Date().toISOString(),
-    });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "Database error";
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    if (!(await authorize(request))) return unauthorized();
+    return NextResponse.json({ ok: true, service: "personal-finance-sms-sync" });
+  } catch (err) {
+    return serverError(err);
   }
 }
 
 /** Receive one or more SMS messages from the Android app, parse, deduplicate, and save. */
 export async function POST(request: Request) {
-  const auth = authorize(request);
-  if (!auth.ok) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  let auth: Awaited<ReturnType<typeof authorize>>;
+  try {
+    auth = await authorize(request);
+  } catch (err) {
+    return serverError(err);
   }
+  if (!auth) return unauthorized();
 
   let bodyJson: unknown;
   try {
     bodyJson = await request.json();
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const action = (bodyJson as { action?: unknown } | null)?.action;
+  if (action === "rotate" || action === "revoke") {
+    try {
+      if (action === "revoke") {
+        await revokeDeviceToken(auth.client, auth.device);
+        return NextResponse.json({ ok: true, message: "Phone disconnected." });
+      }
+      const rotated = await rotateDeviceToken(auth.client, auth.device);
+      return rotated
+        ? NextResponse.json({ ok: true, ...rotated })
+        : NextResponse.json({ ok: false, error: "Key already renewed." }, { status: 409 });
+    } catch (err) {
+      return serverError(err);
+    }
   }
 
   const parsedInput = requestSchema.safeParse(bodyJson);
@@ -275,7 +180,7 @@ export async function POST(request: Request) {
   const items = "messages" in parsedInput.data ? parsedInput.data.messages : [parsedInput.data];
 
   try {
-    const client = getServiceClient();
+    const client = auth.client;
     const [accounts, rules] = await Promise.all([
       listFinanceAccounts(client, { includeArchived: true }),
       listFinanceRules(client).catch(() => []),

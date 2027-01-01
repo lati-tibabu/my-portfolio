@@ -20,7 +20,7 @@ object FinanceApi {
   private const val CONNECT_MS = 15_000
   private const val READ_MS = 25_000
 
-  private fun normalizeBase(url: String): String {
+  fun normalizeBase(url: String): String {
     val clean = url.trim().trimEnd('/')
     return if (clean.equals("https://latitibabu.com", true) || clean.equals("http://latitibabu.com", true)) {
       "https://www.latitibabu.com"

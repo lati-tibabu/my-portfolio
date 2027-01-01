@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -23,6 +22,7 @@ import {
   setFinancePayableStatus,
   upsertFinancePayable,
 } from "../../../lib/personal/financeUpgradesStore";
+import { issueDeviceToken } from "../../../lib/personal/financeDeviceTokens";
 import { personalIdSchema } from "../../../lib/personal/model";
 
 export const runtime = "nodejs";
@@ -50,29 +50,16 @@ function getAnonClient(): SupabaseClient {
   });
 }
 
-function isValidSyncToken(token: string): boolean {
-  const expected = process.env.FINANCE_SMS_SYNC_TOKEN?.trim();
-  if (!expected || !token) return false;
-  const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function authorizeMobile(
   request: Request,
-): Promise<{ ok: true; client: SupabaseClient; email?: string } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; client: SupabaseClient; userId: string; email?: string } | { ok: false; status: number; error: string }> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : header.trim();
   if (!token) {
     return { ok: false, status: 401, error: "Sign in required." };
   }
 
-  // Option A: Dedicated SMS sync token (if user wants headless access)
-  if (isValidSyncToken(token)) {
-    return { ok: true, client: getServiceClient(), email: "sync-token" };
-  }
-
-  // Option B: Real Supabase admin access JWT from native login
+  // Only a signed-in admin: device sync keys are limited to /api/finance/sms-sync.
   try {
     const anon = getAnonClient();
     const { data: userRes, error } = await anon.auth.getUser(token);
@@ -88,7 +75,7 @@ async function authorizeMobile(
     if (profile?.role !== "admin") {
       return { ok: false, status: 403, error: "Admin access required." };
     }
-    return { ok: true, client: service, email: userRes.user.email ?? undefined };
+    return { ok: true, client: service, userId: userRes.user.id, email: userRes.user.email ?? undefined };
   } catch (err) {
     return { ok: false, status: 500, error: err instanceof Error ? err.message : "Auth error" };
   }
@@ -166,6 +153,11 @@ const refreshSchema = z.object({
   refresh_token: z.string().min(1),
 });
 
+const deviceSchema = z.object({
+  device_id: z.string().trim().min(8).max(80),
+  device_name: z.string().trim().max(120).default(""),
+});
+
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -236,7 +228,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // All mutation actions require valid Admin JWT or sync token
+  // Everything else requires a valid admin session
   const auth = await authorizeMobile(request);
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
@@ -245,6 +237,18 @@ export async function POST(request: Request) {
   try {
     const client = auth.client;
     switch (action) {
+      case "issue_sync_token": {
+        const device = deviceSchema.safeParse(body);
+        if (!device.success) {
+          return NextResponse.json({ ok: false, error: "Missing device_id." }, { status: 400 });
+        }
+        const issued = await issueDeviceToken(client, {
+          userId: auth.userId,
+          deviceId: device.data.device_id,
+          deviceName: device.data.device_name,
+        });
+        return NextResponse.json({ ok: true, message: "Phone connected.", ...issued });
+      }
       case "add_tx": {
         const tx = await recordFinanceTransaction(client, {
           account_id: personalIdSchema.parse(body.account_id),

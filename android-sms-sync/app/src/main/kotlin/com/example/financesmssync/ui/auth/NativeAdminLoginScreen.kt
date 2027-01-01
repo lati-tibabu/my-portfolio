@@ -1,7 +1,6 @@
 package com.example.financesmssync.ui.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.financesmssync.ui.components.ButtonShape
+import com.example.financesmssync.ui.components.Kicker
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,11 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -72,34 +71,21 @@ fun NativeAdminLoginScreen(
       .fillMaxSize()
       .background(colors.surface)
       .safeDrawingPadding()
-      .padding(horizontal = 20.dp),
+      .imePadding()
+      .padding(horizontal = 24.dp),
     contentAlignment = Alignment.Center,
   ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(22.dp))
-        .background(colors.card)
-        .border(1.dp, colors.border, RoundedCornerShape(22.dp))
-        .padding(24.dp),
+        .verticalScroll(rememberScrollState())
+        .padding(vertical = 24.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Column {
-        Text(
-          text = "PERSONAL FINANCE",
-          fontFamily = FontFamily.Monospace,
-          fontSize = 10.sp,
-          letterSpacing = 1.4.sp,
-          color = colors.onSurfaceVariant,
-        )
+        Kicker("Personal finance")
         Spacer(modifier = Modifier.height(6.dp))
-        Text(
-          text = "Sign in",
-          fontSize = 28.sp,
-          fontWeight = FontWeight.SemiBold,
-          letterSpacing = (-0.6).sp,
-          color = colors.onSurface,
-        )
+        Text("Sign in", style = MaterialTheme.typography.displayMedium, color = colors.onSurface)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
           text = "Use your portfolio admin account. Kept signed in for 14 days behind PIN / fingerprint.",
@@ -146,9 +132,9 @@ fun NativeAdminLoginScreen(
       } else {
         Text(
           text = "Server: $serverUrl · Change",
-          fontSize = 11.sp,
+          style = MaterialTheme.typography.bodySmall,
           color = colors.onSurfaceVariant,
-          modifier = Modifier.clickable { showServerField = true },
+          modifier = Modifier.clickable { showServerField = true }.padding(vertical = 12.dp),
         )
       }
 
@@ -178,23 +164,18 @@ fun NativeAdminLoginScreen(
             }
           }
         },
-        colors = ButtonDefaults.buttonColors(
-          containerColor = colors.panel,
-          contentColor = Color.White,
-        ),
-        shape = RoundedCornerShape(12.dp),
+        shape = ButtonShape,
         modifier = Modifier
           .fillMaxWidth()
-          .height(48.dp),
+          .height(52.dp),
       ) {
         if (busy) {
           CircularProgressIndicator(
-            color = Color.White,
             strokeWidth = 2.dp,
             modifier = Modifier.height(20.dp),
           )
         } else {
-          Text("Sign in", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+          Text("Sign in")
         }
       }
     }

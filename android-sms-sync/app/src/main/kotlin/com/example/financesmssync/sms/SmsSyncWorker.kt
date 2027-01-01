@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.financesmssync.data.SyncKeyManager
 import java.util.concurrent.TimeUnit
 
 class SmsSyncWorker(
@@ -17,18 +18,18 @@ class SmsSyncWorker(
 ) : CoroutineWorker(context, params) {
 
   override suspend fun doWork(): Result {
-    val settings = SyncStorage.loadSettings(applicationContext)
     val pending = SyncStorage.loadPending(applicationContext)
     if (pending.isEmpty()) return Result.success()
 
-    if (settings.normalizedUrl.isBlank() || settings.syncToken.isBlank()) {
+    val problem = SyncKeyManager.ensure(applicationContext)
+    if (problem != null) {
       SyncStorage.addLog(
         applicationContext,
         SyncLogEntry(
           sender = "System",
           provider = "sync",
           status = "error",
-          summary = "Missing server URL or sync token. ${pending.size} SMS queued.",
+          summary = "Not connected: $problem ${pending.size} SMS queued.",
         ),
       )
       return Result.success()
@@ -39,7 +40,9 @@ class SmsSyncWorker(
     var shouldRetry = false
 
     for (chunk in chunks) {
-      val result = SyncApiClient.sendMessages(settings.normalizedUrl, settings.syncToken, chunk)
+      var result = send(chunk)
+      // An expired or revoked key can be replaced while the admin session lasts.
+      if (result.httpCode == 401 && SyncKeyManager.replace(applicationContext) == null) result = send(chunk)
       if (result.ok) {
         SyncStorage.removePendingIds(applicationContext, chunk.map { it.id }.toSet())
         val first = chunk.first()
@@ -76,6 +79,11 @@ class SmsSyncWorker(
     }
 
     return if (shouldRetry) Result.retry() else Result.success()
+  }
+
+  private fun send(chunk: List<PendingSms>): ApiResult {
+    val key = SyncStorage.loadSyncKey(applicationContext)
+    return SyncApiClient.sendMessages(key.server, key.token, chunk)
   }
 
   companion object {

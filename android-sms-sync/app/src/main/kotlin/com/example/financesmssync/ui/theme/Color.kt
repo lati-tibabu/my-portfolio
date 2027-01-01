@@ -12,10 +12,10 @@ object FinPalette {
   val LightOnSurfaceVariant = Color(0xFF595959)
   val LightOutlineVariant = Color(0xFFDEDEDE)
   val LightPanel = Color(0xFF171717)
-  val LightIn = Color(0xFF1BAF7A)
+  val LightIn = Color(0xFF0F7A54)
   val LightOut = Color(0xFFEB6834)
-  val LightFee = Color(0xFFE34948)
-  val LightHeld = Color(0xFFD99100)
+  val LightFee = Color(0xFFC53332)
+  val LightHeld = Color(0xFF8F5F00)
   val LightMove = Color(0xFF3987E5)
   val LightOwed = Color(0xFF7C3AED)
 

@@ -7,7 +7,6 @@ import java.util.UUID
 
 data class SyncSettings(
   val serverUrl: String = DEFAULT_SERVER_URL,
-  val syncToken: String = "",
   val enabled: Boolean = true,
   val telebirrEnabled: Boolean = true,
   val cbeEnabled: Boolean = true,
@@ -82,10 +81,15 @@ data class SyncLogEntry(
   }
 }
 
+data class SyncKey(val token: String, val server: String, val renewedAtMs: Long)
+
 object SyncStorage {
   private const val PREFS = "finance_sms_sync_prefs"
   private const val KEY_URL = "server_url"
   private const val KEY_TOKEN = "sync_token"
+  private const val KEY_TOKEN_SERVER = "sync_token_server"
+  private const val KEY_TOKEN_RENEWED = "sync_token_renewed_at_ms"
+  private const val KEY_DEVICE_ID = "device_id"
   private const val KEY_ENABLED = "enabled"
   private const val KEY_TB = "tb_enabled"
   private const val KEY_CBE = "cbe_enabled"
@@ -106,7 +110,6 @@ object SyncStorage {
     val p = prefs(context)
     return SyncSettings(
       serverUrl = p.getString(KEY_URL, SyncSettings.DEFAULT_SERVER_URL) ?: SyncSettings.DEFAULT_SERVER_URL,
-      syncToken = p.getString(KEY_TOKEN, "") ?: "",
       enabled = p.getBoolean(KEY_ENABLED, true),
       telebirrEnabled = p.getBoolean(KEY_TB, true),
       cbeEnabled = p.getBoolean(KEY_CBE, true),
@@ -114,10 +117,34 @@ object SyncStorage {
     )
   }
 
+  fun loadSyncKey(context: Context): SyncKey {
+    val p = prefs(context)
+    return SyncKey(
+      token = p.getString(KEY_TOKEN, "") ?: "",
+      server = p.getString(KEY_TOKEN_SERVER, "") ?: "",
+      renewedAtMs = p.getLong(KEY_TOKEN_RENEWED, 0L),
+    )
+  }
+
+  fun saveSyncKey(context: Context, token: String, server: String) {
+    prefs(context).edit()
+      .putString(KEY_TOKEN, token)
+      .putString(KEY_TOKEN_SERVER, server)
+      .putLong(KEY_TOKEN_RENEWED, System.currentTimeMillis())
+      .apply()
+  }
+
+  fun clearSyncKey(context: Context) {
+    prefs(context).edit().remove(KEY_TOKEN).remove(KEY_TOKEN_SERVER).remove(KEY_TOKEN_RENEWED).apply()
+  }
+
+  fun deviceId(context: Context, create: () -> String): String =
+    prefs(context).getString(KEY_DEVICE_ID, null)
+      ?: create().also { prefs(context).edit().putString(KEY_DEVICE_ID, it).apply() }
+
   fun saveSettings(context: Context, settings: SyncSettings) {
     prefs(context).edit()
       .putString(KEY_URL, settings.normalizedUrl)
-      .putString(KEY_TOKEN, settings.syncToken.trim())
       .putBoolean(KEY_ENABLED, settings.enabled)
       .putBoolean(KEY_TB, settings.telebirrEnabled)
       .putBoolean(KEY_CBE, settings.cbeEnabled)
