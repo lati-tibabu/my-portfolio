@@ -11,6 +11,7 @@ import {
   FiDownload,
   FiEye,
   FiEyeOff,
+  FiFileText,
   FiRepeat,
   FiSearch,
   FiSettings,
@@ -79,6 +80,7 @@ import FinanceTelegramReminderModal from "./FinanceTelegramReminderModal";
 import FinanceSmsImportModal from "./FinanceSmsImportModal";
 import FinanceTrendsView from "./FinanceTrendsView";
 import FinanceRulesFxModal from "./FinanceRulesFxModal";
+import FinanceReportModal from "./FinanceReportModal";
 import type { SmsDraftSeed } from "./FinanceSmsPatternsPanel";
 import AccountLogo from "./AccountLogo";
 import type { SmsPattern } from "../../../lib/personal/financeSmsPatterns";
@@ -210,6 +212,7 @@ export default function FinanceDashboard({
   const [payableAdjustModal, setPayableAdjustModal] = useState<{ item: PayableComputed | null; mode: "paid" | "borrowed_more" }>({ item: null, mode: "paid" });
   const [telegramItem, setTelegramItem] = useState<ReceivableComputed | null>(null);
   const [smsImportOpen, setSmsImportOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [rulesFxOpen, setRulesFxOpen] = useState(false);
   const [smsSeed, setSmsSeed] = useState<SmsDraftSeed | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -516,6 +519,9 @@ export default function FinanceDashboard({
           </button>
           <button type="button" className="pw-btn" onClick={() => setAccountsOpen(true)} disabled={missingSchema}>
             <FiSliders size={15} aria-hidden="true" /> Accounts
+          </button>
+          <button type="button" className="pw-btn" onClick={() => setReportOpen(true)} disabled={missingSchema} title="Generate A4 PDF report">
+            <FiFileText size={15} aria-hidden="true" /> Report
           </button>
           <button type="button" className="pw-btn" onClick={exportCsv} disabled={!filteredTxs.length}>
             <FiDownload size={15} aria-hidden="true" /> CSV
@@ -1785,6 +1791,22 @@ export default function FinanceDashboard({
         botConfigured={telegramBotConfigured}
         onClose={() => setTelegramItem(null)}
         onNotify={showToast}
+      />
+
+      <FinanceReportModal
+        open={reportOpen}
+        analytics={analytics}
+        accounts={accounts}
+        categories={categories}
+        transactions={periodTxs}
+        planning={planning}
+        receivables={receivablesSummary}
+        payables={payablesSummary}
+        trends={trends}
+        daily={dailySummary}
+        defaultHideBalances={hideBalances}
+        onClose={() => setReportOpen(false)}
+        onGenerated={showToast}
       />
     </div>
   );
