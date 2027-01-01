@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { FiArrowUpRight, FiCheck, FiClock, FiPlus, FiSearch, FiStar } from "react-icons/fi";
+import { FiArrowUpRight, FiCheck, FiClock, FiPlus, FiSearch } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { listMovieCards } from "../../lib/movies/store";
 import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import Artwork from "./components/Artwork";
+import QuickRating from "./components/QuickRating";
 import { MovieEmpty, MovieNav, MoviePagination, moviesPath, pageNumber } from "./components/Screen";
 
 const limit = 18;
@@ -94,13 +95,15 @@ export default async function MoviesPage({ searchParams }: {
           <ul className="movie-grid">
             {movies.map((movie) => (
               <li key={movie.id}>
-                <Link className="movie-poster-card" href={`${moviesPath}/${movie.id}`}>
+                <article className="movie-poster-card">
                   <div className="movie-card-media">
-                    <Artwork source={movie.poster_url} className="movie-poster" />
+                    <Link className="movie-card-art-link" href={`${moviesPath}/${movie.id}`} aria-label={movie.title}>
+                      <Artwork source={movie.poster_url} className="movie-poster" />
+                    </Link>
                     {movie.watch_count > 0 && <span className="movie-watched-tag"><FiCheck aria-hidden="true" /> Watched</span>}
-                    {movie.rating !== null && <span className="movie-rating-tag" aria-label={`Rated ${movie.rating} out of 10`}><FiStar aria-hidden="true" /> {movie.rating}/10</span>}
+                    <QuickRating movieId={movie.id} title={movie.title} initialRating={movie.rating} variant="badge" />
                   </div>
-                  <div className="movie-card-copy">
+                  <Link className="movie-card-copy" href={`${moviesPath}/${movie.id}`}>
                     <h3>{movie.title}</h3>
                     {(movie.release_year || movie.runtime_minutes) && (
                       <p className="movie-card-meta">
@@ -108,8 +111,8 @@ export default async function MoviesPage({ searchParams }: {
                         {movie.runtime_minutes && <span><FiClock aria-hidden="true" /> {movie.runtime_minutes} min</span>}
                       </p>
                     )}
-                  </div>
-                </Link>
+                  </Link>
+                </article>
               </li>
             ))}
           </ul>

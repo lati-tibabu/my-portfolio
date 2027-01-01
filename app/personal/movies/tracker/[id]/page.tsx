@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowUpRight, FiCalendar, FiCheck, FiClock, FiPlay, FiStar } from "react-icons/fi";
+import { FiArrowUpRight, FiCalendar, FiCheck, FiClock, FiPlay } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../../lib/personalAuth";
 import { movieIdSchema } from "../../../../lib/movies/model";
 import { describeMovieSchedule, movieToday, planMovieSessions } from "../../../../lib/movies/schedule";
@@ -11,6 +11,7 @@ import Artwork from "../../components/Artwork";
 import { ProjectFields } from "../../components/Fields";
 import ProjectDialog from "../../components/ProjectDialog";
 import QueueEditor from "../../components/QueueEditor";
+import QuickRating from "../../components/QuickRating";
 import { MoviePagination, moviesPath, pageNumber, Progress, trackerPath } from "../../components/Screen";
 
 const queueLimit = 8;
@@ -115,11 +116,7 @@ export default async function MovieProjectPage({ params, searchParams }: {
                     <Link href={`${moviesPath}/${movie.movie_id}`}>{movie.title}</Link>
                     <div className="movie-queue-meta">
                       {movie.runtime_minutes && <span>{movie.runtime_minutes} min</span>}
-                      {movie.viewing_id && (
-                        <Link href={`${moviesPath}/${movie.movie_id}#movie-rating`} aria-label={`Rate ${movie.title}`}>
-                          <FiStar aria-hidden="true" /> Rate
-                        </Link>
-                      )}
+                      <QuickRating movieId={movie.movie_id} title={movie.title} initialRating={movie.rating} variant="inline" />
                     </div>
                   </div>
                   <ActionForm action="setWatched" quiet>

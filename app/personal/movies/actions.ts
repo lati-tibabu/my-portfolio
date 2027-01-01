@@ -8,7 +8,7 @@ import { defaultMovieTimezone, movieDateSchema, movieIdSchema, movieProjectSchem
 import { movieToday } from "../../lib/movies/schedule";
 import {
   createMovieProject, createMovies, deleteMovie, deleteMovieProject, deleteMovieViewing,
-  getMovieProject, listQueueMovies, logMovieViewing, movieHasViewing, replaceMovieProjectQueue, setProjectMovieWatched,
+  getMovieProject, listQueueMovies, logMovieViewing, replaceMovieProjectQueue, setProjectMovieWatched,
   updateMovie, updateMovieProject, updateMovieViewing,
 } from "../../lib/movies/store";
 
@@ -71,9 +71,6 @@ export async function runMovieAction(action: MovieAction, _state: MovieActionSta
       case "rateMovie": {
         const movieId = id();
         const rating = movieRatingSchema.parse(optionalNumber(form, "rating"));
-        if (rating !== null && !(await movieHasViewing(client, movieId))) {
-          return { error: "Log a viewing before rating this movie." };
-        }
         await updateMovie(client, movieId, { rating });
         break;
       }
@@ -132,6 +129,23 @@ export async function runMovieAction(action: MovieAction, _state: MovieActionSta
 
   revalidatePath(moviesPath, "layout");
   if (destination) redirect(destination);
+  return { message: "Saved." };
+}
+
+export async function setMovieRating(movieId: string, rating: number | null): Promise<MovieActionState> {
+  const client = await requirePersonalAdmin();
+  try {
+    const id = movieIdSchema.parse(movieId);
+    const parsed = movieRatingSchema.parse(rating);
+    await updateMovie(client, id, { rating: parsed });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { error: error.issues[0]?.message ?? "Invalid rating." };
+    }
+    const message = error && typeof error === "object" && "message" in error ? String(error.message) : "Rating could not be saved.";
+    return { error: message };
+  }
+  revalidatePath(moviesPath, "layout");
   return { message: "Saved." };
 }
 

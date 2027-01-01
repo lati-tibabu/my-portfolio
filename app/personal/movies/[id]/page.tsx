@@ -82,7 +82,7 @@ export default async function MovieDetailPage({ params, searchParams }: {
             {movie.trailer_url && <section className="movie-panel"><h2>Trailer</h2><Trailer url={movie.trailer_url} title={movie.title} /></section>}
             {movie.notes && <section className="movie-panel"><h2>Personal notes</h2><p className="movie-prose">{movie.notes}</p></section>}
           </div>
-          <WatchHistory movieId={id} viewings={viewings} lastWatchedOn={movie.last_watched_on} rating={movie.rating} page={page} total={total} limit={limit} />
+          <WatchHistory movieId={id} title={movie.title} viewings={viewings} lastWatchedOn={movie.last_watched_on} rating={movie.rating} page={page} total={total} limit={limit} />
         </div>
       </div>
     </div>

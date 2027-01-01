@@ -93,7 +93,7 @@ export type MovieProject = MovieProjectInput & {
   movie_count: number;
   watched_count: number;
 };
-export type MovieQueueItem = Pick<Movie, "title" | "poster_url" | "runtime_minutes"> & {
+export type MovieQueueItem = Pick<Movie, "title" | "poster_url" | "runtime_minutes" | "rating"> & {
   movie_id: string;
   position: number;
   viewing_id: string | null;

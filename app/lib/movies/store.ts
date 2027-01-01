@@ -139,7 +139,24 @@ export async function getMovieProjectQueue(client: SupabaseClient, id: string) {
     .select("movie_id,position,title,poster_url,runtime_minutes,viewing_id,watched_on")
     .eq("project_id", id).order("position").order("movie_id").limit(500);
   if (error) throw error;
-  return (data ?? []) as MovieQueueItem[];
+  const items = (data ?? []) as Omit<MovieQueueItem, "rating">[];
+  if (!items.length) return [];
+
+  // Load ratings in small chunks so long queues never hit PostgREST URL limits.
+  const ids = items.map((item) => item.movie_id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const ratingMap = new Map<string, number | null>();
+  const responses = await Promise.all(
+    chunks.map((chunk) => client.from("movies").select("id,rating").in("id", chunk)),
+  );
+  for (const response of responses) {
+    if (response.error) throw response.error;
+    for (const row of response.data ?? []) {
+      ratingMap.set(row.id as string, (row.rating as number | null) ?? null);
+    }
+  }
+  return items.map((item) => ({ ...item, rating: ratingMap.get(item.movie_id) ?? null }));
 }
 
 export async function replaceMovieProjectQueue(client: SupabaseClient, id: string, revision: number, movieIds: string[]) {

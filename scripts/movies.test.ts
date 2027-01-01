@@ -19,6 +19,7 @@ function queueItem(title: string, watchedOn?: string | null): MovieQueueItem {
     position: 0,
     poster_url: null,
     runtime_minutes: null,
+    rating: null,
     viewing_id: watchedOn === undefined ? null : title,
     watched_on: watchedOn ?? null,
   };
