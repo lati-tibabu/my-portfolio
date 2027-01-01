@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   FiAlertTriangle,
@@ -9,6 +9,8 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiDownload,
+  FiEye,
+  FiEyeOff,
   FiRepeat,
   FiSearch,
   FiSliders,
@@ -53,8 +55,23 @@ import {
   PlanSection,
   SavingsSection,
 } from "./FinancePlanningViews";
+import { computeDailyExpensesSummary } from "../../../lib/personal/financeDailyModel";
+import { DailyExpensesOverviewCard, DailyExpensesSection } from "./FinanceDailyView";
+import type {
+  FinanceReceivable,
+  FinanceReceivablesSummary,
+  ReceivableComputed,
+} from "../../../lib/personal/financeReceivablesModel";
+import { ReceivableAdjustModal, ReceivableModal } from "./FinanceReceivablesModals";
+import { ReceivablesOverviewCard, ReceivablesSection } from "./FinanceReceivablesViews";
+import {
+  HIDE_BALANCES_STORAGE_KEY,
+  INCLUDE_OWED_STORAGE_KEY,
+  MASKED_AMOUNT,
+  formatMaybeHidden,
+} from "./balancePrivacy";
 
-type SectionTab = "overview" | "flow" | "plan" | "savings" | "fees" | "review" | "ledger";
+type SectionTab = "overview" | "daily" | "flow" | "plan" | "savings" | "owed" | "fees" | "review" | "ledger";
 
 function TransactionIcon({ tx }: { tx: FinanceTransaction }) {
   const kind = tx.is_internal_transfer ? "move" : tx.direction;
@@ -62,7 +79,7 @@ function TransactionIcon({ tx }: { tx: FinanceTransaction }) {
   return <span className={`fin-tx-icon fin-tx-${kind}`} aria-hidden="true"><Icon /></span>;
 }
 
-function TransactionTags({ tx }: { tx: FinanceTransaction }) {
+function TransactionTags({ tx, hideBalances = false }: { tx: FinanceTransaction; hideBalances?: boolean }) {
   return (
     <>
       {tx.is_held && <span className="fin-tag-badge fin-tag-held">Held{tx.held_for ? `: ${tx.held_for}` : ""}</span>}
@@ -70,7 +87,9 @@ function TransactionTags({ tx }: { tx: FinanceTransaction }) {
       {tx.is_atm_cashout && <span className="fin-tag-badge fin-tag-atm">ATM</span>}
       {tx.needs_review && <span className="fin-tag-badge fin-tag-review">Review</span>}
       {tx.pass_through_amount > 0 && (
-        <span className="fin-tag-badge fin-tag-held">Pass-through {formatMoney(tx.pass_through_amount)}</span>
+        <span className="fin-tag-badge fin-tag-held">
+          Pass-through <span className="fin-sensitive">{formatMaybeHidden(tx.pass_through_amount, hideBalances)}</span>
+        </span>
       )}
     </>
   );
@@ -79,6 +98,7 @@ function TransactionTags({ tx }: { tx: FinanceTransaction }) {
 export default function FinanceDashboard({
   missingSchema,
   missingPlanningSchema,
+  missingReceivablesSchema,
   accounts,
   categories,
   transactions,
@@ -89,9 +109,12 @@ export default function FinanceDashboard({
   plans,
   savings,
   planning,
+  receivables,
+  receivablesSummary,
 }: {
   missingSchema: boolean;
   missingPlanningSchema: boolean;
+  missingReceivablesSchema: boolean;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   transactions: FinanceTransaction[];
@@ -103,6 +126,8 @@ export default function FinanceDashboard({
   savings: FinanceSavingsGoal[];
   budgets: FinanceBudget[];
   planning: FinancePlanningSummary;
+  receivables: FinanceReceivable[];
+  receivablesSummary: FinanceReceivablesSummary;
 }) {
   const router = useRouter();
   const [section, setSection] = useState<SectionTab>("overview");
@@ -122,8 +147,62 @@ export default function FinanceDashboard({
   const [goalModal, setGoalModal] = useState<{ open: boolean; goal: FinanceSavingsGoal | null }>({ open: false, goal: null });
   const [adjustModal, setAdjustModal] = useState<{ goal: SavingsGoalComputed | null; mode: "deposit" | "withdraw" }>({ goal: null, mode: "deposit" });
   const [budgetModal, setBudgetModal] = useState<{ open: boolean; editing: FinanceBudget | null }>({ open: false, editing: null });
+  const [receivableModal, setReceivableModal] = useState<{ open: boolean; item: FinanceReceivable | null }>({ open: false, item: null });
+  const [receivableAdjustModal, setReceivableAdjustModal] = useState<{ item: ReceivableComputed | null; mode: "repaid" | "lent_more" }>({ item: null, mode: "repaid" });
   const [toast, setToast] = useState<string | null>(null);
+  const [hideBalances, setHideBalances] = useState(true);
+  const [includeOwed, setIncludeOwed] = useState(false);
+  const [privacyHydrated, setPrivacyHydrated] = useState(false);
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(HIDE_BALANCES_STORAGE_KEY) !== "false";
+      setHideBalances(saved);
+      if (saved) document.documentElement.dataset.financeHideBalances = "true";
+      else delete document.documentElement.dataset.financeHideBalances;
+
+      const savedIncludeOwed = localStorage.getItem(INCLUDE_OWED_STORAGE_KEY) === "true";
+      setIncludeOwed(savedIncludeOwed);
+    } catch {
+      document.documentElement.dataset.financeHideBalances = "true";
+    }
+    setPrivacyHydrated(true);
+  }, []);
+
+  const toggleHideBalances = () => {
+    setHideBalances((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HIDE_BALANCES_STORAGE_KEY, String(next));
+      } catch {
+        /* It still works for this visit. */
+      }
+      if (next) document.documentElement.dataset.financeHideBalances = "true";
+      else delete document.documentElement.dataset.financeHideBalances;
+      return next;
+    });
+  };
+
+  const toggleIncludeOwed = () => {
+    setIncludeOwed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(INCLUDE_OWED_STORAGE_KEY, String(next));
+      } catch {
+        /* It still works for this visit. */
+      }
+      return next;
+    });
+  };
+
+  const knownOwedPeople = useMemo(() => {
+    const names = new Set<string>();
+    for (const r of receivables) {
+      if (r.person.trim()) names.add(r.person.trim());
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [receivables]);
 
   const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.slug, c])), [categories]);
@@ -162,6 +241,17 @@ export default function FinanceDashboard({
       .sort((a, b) => `${b.tx_date}T${b.tx_time ?? "00:00"}`.localeCompare(`${a.tx_date}T${a.tx_time ?? "00:00"}`));
   }, [transactions, analytics.month, analytics.selected_account_id]);
 
+  const dailySummary = useMemo(
+    () =>
+      computeDailyExpensesSummary({
+        transactions,
+        month: analytics.month,
+        selectedAccountId: analytics.selected_account_id,
+        today: planning.today,
+      }),
+    [transactions, analytics.month, analytics.selected_account_id, planning.today],
+  );
+
   const filteredTxs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return periodTxs.filter((tx) => {
@@ -196,6 +286,10 @@ export default function FinanceDashboard({
   const activeFilterCount = [filterCategory, filterWho, filterDay, search.trim() ? "q" : null, filterDir !== "all" ? "d" : null].filter(Boolean).length;
   const planAlertCount = planning.overdue_count + planning.due_soon_count;
   const reviewCount = analytics.gaps.length + reviewQueue.length;
+  const showOwedInHero = includeOwed && !analytics.selected_account_id && !missingReceivablesSchema;
+  const heroBalance = showOwedInHero
+    ? Math.round((analytics.mine_now + receivablesSummary.owed_total) * 100) / 100
+    : analytics.mine_now;
 
   function exportCsv() {
     const header = ["date", "time", "account", "direction", "amount", "fee", "fee_estimated", "category", "counterparty", "description", "reported_balance", "is_held", "held_for", "pass_through_amount", "is_atm_cashout"];
@@ -260,9 +354,9 @@ export default function FinanceDashboard({
     amountCents += (tx.direction === "in" ? 1 : -1) * Math.round(tx.amount * 100);
     feeCents += Math.round(tx.fee * 100);
   }
-  const ledgerAmount = formatMoney(amountCents / 100);
-  const ledgerFees = formatMoney(feeCents / 100);
-  const ledgerNet = formatMoney((amountCents - feeCents) / 100, analytics.currency, true);
+  const ledgerAmount = formatMaybeHidden(amountCents / 100, hideBalances);
+  const ledgerFees = formatMaybeHidden(feeCents / 100, hideBalances);
+  const ledgerNet = formatMaybeHidden((amountCents - feeCents) / 100, hideBalances, analytics.currency, true);
 
   const filteredInTotal = filteredTxs
     .filter((tx) => tx.direction === "in" && !tx.is_held && !(analytics.selected_account_id === null && tx.is_internal_transfer))
@@ -272,7 +366,7 @@ export default function FinanceDashboard({
     .reduce((s, tx) => s + (analytics.selected_account_id === null && tx.is_internal_transfer ? 0 : Math.max(0, tx.amount - tx.pass_through_amount)) + tx.fee, 0);
 
   return (
-    <div className="pw-shell fin-page">
+    <div className="pw-shell fin-page" data-balances-hydrated={privacyHydrated ? "true" : undefined}>
       <header className="pw-head fin-head">
         <h1 className="pw-title">Finance</h1>
 
@@ -348,23 +442,53 @@ export default function FinanceDashboard({
         <div className="fin-hero-top">
           <div>
             <p className="fin-hero-eyebrow">
-              {formatMonthLabel(analytics.month)} · {selectedAccount ? selectedAccount.name : "All accounts"}
+              {formatMonthLabel(analytics.month)} · {selectedAccount ? selectedAccount.name : "All accounts"} ·{" "}
+              {showOwedInHero ? "Cash + owed" : "Available cash"}
             </p>
-            <p className="fin-hero-amount">
-              {analytics.currency} {formatMoney(analytics.mine_now)}
-            </p>
+            <div className="fin-hero-amount-row">
+              <p className="fin-hero-amount fin-sensitive">
+                {analytics.currency} {formatMaybeHidden(heroBalance, hideBalances)}
+              </p>
+              <button
+                type="button"
+                className="fin-privacy-btn"
+                aria-pressed={hideBalances}
+                aria-label={hideBalances ? "Show balances" : "Hide balances"}
+                title={hideBalances ? "Show balances" : "Hide balances"}
+                onClick={toggleHideBalances}
+              >
+                {hideBalances ? <FiEye size={17} aria-hidden="true" /> : <FiEyeOff size={17} aria-hidden="true" />}
+              </button>
+            </div>
             <div className="fin-hero-chips">
-              {analytics.held_total > 0 && (
-                <span>Total {formatMoney(analytics.total_balance)}</span>
+              {showOwedInHero && (
+                <span>Cash <span className="fin-sensitive ml-1">{formatMaybeHidden(analytics.mine_now, hideBalances)}</span></span>
+              )}
+              {!missingReceivablesSchema && !analytics.selected_account_id && (receivablesSummary.owed_total > 0 || showOwedInHero) && (
+                <span>Owed <span className="fin-sensitive ml-1">{formatMaybeHidden(receivablesSummary.owed_total, hideBalances)}</span></span>
               )}
               {analytics.held_total > 0 && (
-                <span>Held {formatMoney(analytics.held_total)}</span>
+                <span>Total <span className="fin-sensitive ml-1">{formatMaybeHidden(analytics.total_balance, hideBalances)}</span></span>
+              )}
+              {analytics.held_total > 0 && (
+                <span>Held <span className="fin-sensitive ml-1">{formatMaybeHidden(analytics.held_total, hideBalances)}</span></span>
               )}
               {analytics.pass_through_total > 0 && (
-                <span>Pass-through {formatMoney(analytics.pass_through_total)}</span>
+                <span>Pass-through <span className="fin-sensitive ml-1">{formatMaybeHidden(analytics.pass_through_total, hideBalances)}</span></span>
               )}
               {!missingPlanningSchema && (planning.recurring_due_30d_out > 0 || planning.planned_due_30d_out > 0) && (
-                <span>Safe {formatMoney(planning.safe_to_spend)}</span>
+                <span>Safe <span className="fin-sensitive ml-1">{formatMaybeHidden(planning.safe_to_spend, hideBalances)}</span></span>
+              )}
+              {!missingReceivablesSchema && !analytics.selected_account_id && (
+                <button
+                  type="button"
+                  className="fin-hero-toggle"
+                  aria-pressed={includeOwed}
+                  onClick={toggleIncludeOwed}
+                  title="Include or exclude money someone owes you from the dashboard headline balance"
+                >
+                  {includeOwed ? "Incl. owed" : "+ Include owed"}
+                </button>
               )}
             </div>
           </div>
@@ -384,18 +508,20 @@ export default function FinanceDashboard({
         <div className="fin-hero-kpis">
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#1baf7a" }} />
-            <p className="fin-kpi-value">{formatMoney(analytics.money_in)}</p>
+            <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.money_in, hideBalances)}</p>
             <p className="fin-kpi-label">In</p>
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#eb6834" }} />
-            <p className="fin-kpi-value">{formatMoney(analytics.money_out)}</p>
+            <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.money_out, hideBalances)}</p>
             <p className="fin-kpi-label">Out</p>
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: analytics.net_change >= 0 ? "#3987e5" : "#e34948" }} />
-            <p className="fin-kpi-value">
-              {analytics.net_change >= 0 ? "+" : "−"}{formatMoney(Math.abs(analytics.net_change))}
+            <p className="fin-kpi-value fin-sensitive">
+              {hideBalances
+                ? MASKED_AMOUNT
+                : `${analytics.net_change >= 0 ? "+" : "−"}${formatMoney(Math.abs(analytics.net_change))}`}
             </p>
             <p className="fin-kpi-label">
               Net{planning.savings_rate !== null ? ` · ${planning.savings_rate >= 0 ? "+" : ""}${planning.savings_rate.toFixed(0)}%` : ""}
@@ -403,14 +529,14 @@ export default function FinanceDashboard({
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#e34948" }} />
-            <p className="fin-kpi-value">{formatMoney(analytics.fees_total)}</p>
+            <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.fees_total, hideBalances)}</p>
             <p className="fin-kpi-label">
               Fees · {analytics.charged_tx_count}× · {analytics.fee_per_100.toFixed(2)}%
             </p>
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#eda100" }} />
-            <p className="fin-kpi-value">{formatMoney(analytics.held_total)}</p>
+            <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.held_total, hideBalances)}</p>
             <p className="fin-kpi-label">Held</p>
           </div>
         </div>
@@ -449,9 +575,11 @@ export default function FinanceDashboard({
         {(
           [
             ["overview", "Overview"],
+            ["daily", "Daily"],
             ["flow", "Flow"],
             ["plan", "Plan"],
             ["savings", "Savings"],
+            ["owed", "Owed"],
             ["fees", "Fees"],
             ["review", "Review"],
             ["ledger", "Transactions"],
@@ -461,6 +589,11 @@ export default function FinanceDashboard({
             {label}
             {id === "plan" && planAlertCount > 0 && <span className="fin-count-pill">{planAlertCount}</span>}
             {id === "savings" && savings.length > 0 && <span className="fin-count-pill fin-count-neutral">{savings.length}</span>}
+            {id === "owed" && receivablesSummary.open_count > 0 && (
+              <span className={`fin-count-pill ${receivablesSummary.overdue_count > 0 ? "" : "fin-count-neutral"}`}>
+                {receivablesSummary.open_count}
+              </span>
+            )}
             {id === "review" && reviewCount > 0 && <span className="fin-count-pill">{reviewCount}</span>}
           </button>
         ))}
@@ -487,12 +620,16 @@ export default function FinanceDashboard({
                     </span>
                     <span className="pw-meta">{acct.account_type}</span>
                   </div>
-                  <p className="fin-acct-bal">
-                    {acct.currency} {formatMoney(acct.current_balance)}
+                  <p className="fin-acct-bal fin-sensitive">
+                    {acct.currency} {formatMaybeHidden(acct.current_balance, hideBalances)}
                   </p>
                   <div className="fin-acct-meta">
-                    <span className="text-[var(--fin-in)]">+{formatMoney(acct.money_in)}</span>
-                    <span>−{formatMoney(acct.money_out)}</span>
+                    <span className="text-[var(--fin-in)] fin-sensitive">
+                      {hideBalances ? MASKED_AMOUNT : `+${formatMoney(acct.money_in)}`}
+                    </span>
+                    <span className="fin-sensitive">
+                      {hideBalances ? MASKED_AMOUNT : `−${formatMoney(acct.money_out)}`}
+                    </span>
                   </div>
                   {acct.gap_count > 0 && (
                     <span className="fin-tag-badge fin-tag-review">
@@ -504,6 +641,14 @@ export default function FinanceDashboard({
             </section>
           )}
 
+          <DailyExpensesOverviewCard
+            currency={analytics.currency}
+            summary={dailySummary}
+            hideBalances={hideBalances}
+            onOpenDaily={() => setSection("daily")}
+            onQuickAddToday={() => setSection("daily")}
+          />
+
           <PlanningOverviewStrip
             currency={analytics.currency}
             planning={planning}
@@ -511,6 +656,17 @@ export default function FinanceDashboard({
             onOpenPlan={() => setSection("plan")}
             onOpenSavings={() => setSection("savings")}
             onNotify={showToast}
+            hideBalances={hideBalances}
+          />
+
+          <ReceivablesOverviewCard
+            currency={analytics.currency}
+            summary={receivablesSummary}
+            missingReceivablesSchema={missingReceivablesSchema}
+            hideBalances={hideBalances}
+            onOpenOwed={() => setSection("owed")}
+            onNewReceivable={() => setReceivableModal({ open: true, item: null })}
+            onAdjustReceivable={(item, mode) => setReceivableAdjustModal({ item, mode })}
           />
 
           <div className="pw-card">
@@ -523,6 +679,7 @@ export default function FinanceDashboard({
             <MoneyFlowSankey
               analytics={analytics}
               onFilterCategory={(catSlug) => jumpToLedger({ cat: catSlug })}
+              hideBalances={hideBalances}
             />
           </div>
 
@@ -536,6 +693,7 @@ export default function FinanceDashboard({
                 currency={analytics.currency}
                 emptyText="No expenses"
                 onSelect={(row) => jumpToLedger({ cat: row.key })}
+                hideBalances={hideBalances}
               />
             </div>
 
@@ -548,12 +706,13 @@ export default function FinanceDashboard({
                 currency={analytics.currency}
                 emptyText="No recipients"
                 onSelect={(row) => jumpToLedger({ who: row.key })}
+                hideBalances={hideBalances}
               />
             </div>
           </div>
 
           {planning.budgets.length > 0 && (
-            <BudgetsCard budgets={planning.budgets} currency={analytics.currency} />
+            <BudgetsCard budgets={planning.budgets} currency={analytics.currency} hideBalances={hideBalances} />
           )}
 
           {/* Recent transactions preview */}
@@ -583,10 +742,16 @@ export default function FinanceDashboard({
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className={tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
-                          {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                        <p className={`${tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"} fin-sensitive`}>
+                          {tx.amount > 0
+                            ? hideBalances
+                              ? MASKED_AMOUNT
+                              : `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}`
+                            : "—"}
                         </p>
-                        {tx.fee > 0 && <p className="fin-amt-fee text-xs">{formatMoney(tx.fee)}</p>}
+                        {tx.fee > 0 && (
+                          <p className="fin-amt-fee text-xs fin-sensitive">{formatMaybeHidden(tx.fee, hideBalances)}</p>
+                        )}
                       </div>
                     </button>
                   );
@@ -595,6 +760,22 @@ export default function FinanceDashboard({
             )}
           </div>
         </div>
+      )}
+
+      {/* DAILY EXPENSES */}
+      {section === "daily" && (
+        <DailyExpensesSection
+          currency={analytics.currency}
+          summary={dailySummary}
+          accounts={accounts}
+          categories={categories}
+          defaultAccountId={analytics.selected_account_id}
+          selectedAccountId={analytics.selected_account_id}
+          missingSchema={missingSchema}
+          hideBalances={hideBalances}
+          onEditTx={setEditingTx}
+          onNotify={showToast}
+        />
       )}
 
       {/* FLOW */}
@@ -607,6 +788,7 @@ export default function FinanceDashboard({
             <AccountMapChart
               analytics={analytics}
               onSelectAccount={(id) => navigateParams(analytics.month, id)}
+              hideBalances={hideBalances}
             />
           </div>
 
@@ -617,6 +799,7 @@ export default function FinanceDashboard({
             <MoneyFlowSankey
               analytics={analytics}
               onFilterCategory={(catSlug) => jumpToLedger({ cat: catSlug })}
+              hideBalances={hideBalances}
             />
           </div>
 
@@ -630,6 +813,7 @@ export default function FinanceDashboard({
                 currency={analytics.currency}
                 emptyText="No expenses"
                 onSelect={(row) => jumpToLedger({ cat: row.key })}
+                hideBalances={hideBalances}
               />
             </div>
 
@@ -642,6 +826,7 @@ export default function FinanceDashboard({
                 currency={analytics.currency}
                 emptyText="No recipients"
                 onSelect={(row) => jumpToLedger({ who: row.key })}
+                hideBalances={hideBalances}
               />
             </div>
           </div>
@@ -656,6 +841,7 @@ export default function FinanceDashboard({
               dailyIn={analytics.daily_in}
               selectedDay={filterDay}
               onSelectDay={(day) => jumpToLedger({ day })}
+              hideBalances={hideBalances}
             />
           </div>
 
@@ -664,7 +850,7 @@ export default function FinanceDashboard({
               {analytics.accounts
                 .filter((a) => !analytics.selected_account_id || a.id === analytics.selected_account_id)
                 .map((acct) => (
-                  <AccountBalanceSparkline key={acct.id} account={acct} month={analytics.month} />
+                  <AccountBalanceSparkline key={acct.id} account={acct} month={analytics.month} hideBalances={hideBalances} />
                 ))}
             </div>
           )}
@@ -688,6 +874,7 @@ export default function FinanceDashboard({
           onNewBudget={() => setBudgetModal({ open: true, editing: null })}
           onEditBudget={(editing) => setBudgetModal({ open: true, editing })}
           onNotify={showToast}
+          hideBalances={hideBalances}
         />
       )}
 
@@ -701,6 +888,22 @@ export default function FinanceDashboard({
           onNewGoal={() => setGoalModal({ open: true, goal: null })}
           onEditGoal={(goal) => setGoalModal({ open: true, goal })}
           onAdjustGoal={(goal, mode) => setAdjustModal({ goal, mode })}
+          hideBalances={hideBalances}
+        />
+      )}
+
+      {/* OWED TO ME */}
+      {section === "owed" && (
+        <ReceivablesSection
+          currency={analytics.currency}
+          accounts={accounts}
+          summary={receivablesSummary}
+          missingReceivablesSchema={missingReceivablesSchema}
+          hideBalances={hideBalances}
+          onNewReceivable={() => setReceivableModal({ open: true, item: null })}
+          onEditReceivable={(item) => setReceivableModal({ open: true, item })}
+          onAdjustReceivable={(item, mode) => setReceivableAdjustModal({ item, mode })}
+          onNotify={showToast}
         />
       )}
 
@@ -710,19 +913,24 @@ export default function FinanceDashboard({
           <div className="fin-fee-box">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="fin-fee-total">
-                  {analytics.currency} {formatMoney(analytics.fees_total)}
+                <p className="fin-fee-total fin-sensitive">
+                  {analytics.currency} {formatMaybeHidden(analytics.fees_total, hideBalances)}
                 </p>
                 {analytics.estimated_fees_total > 0 && (
                   <p className="mt-1 text-xs text-[var(--cd-on-surface-variant)]">
-                    Includes {formatMoney(analytics.estimated_fees_total)}* estimated
+                    Includes <span className="fin-sensitive">{formatMaybeHidden(analytics.estimated_fees_total, hideBalances)}*</span> estimated
                   </p>
                 )}
               </div>
               <div className="fin-fee-stats">
                 <div><span>Charges</span><strong>{analytics.charged_tx_count}</strong></div>
                 <div><span>Per 100</span><strong>{analytics.fee_per_100.toFixed(2)}</strong></div>
-                <div><span>Pace / yr</span><strong>{analytics.annualized_fees.toLocaleString("en-US")}</strong></div>
+                <div>
+                  <span>Pace / yr</span>
+                  <strong className="fin-sensitive">
+                    {hideBalances ? MASKED_AMOUNT : analytics.annualized_fees.toLocaleString("en-US")}
+                  </strong>
+                </div>
               </div>
             </div>
           </div>
@@ -730,11 +938,11 @@ export default function FinanceDashboard({
           <div className="pw-grid-2">
             <div className="pw-card">
               <h3 className="mb-3 font-semibold text-sm">By account</h3>
-              <RankedBarList rows={analytics.fees_by_account} currency={analytics.currency} emptyText="No fees" />
+              <RankedBarList rows={analytics.fees_by_account} currency={analytics.currency} emptyText="No fees" hideBalances={hideBalances} />
             </div>
             <div className="pw-card">
               <h3 className="mb-3 font-semibold text-sm">By type</h3>
-              <RankedBarList rows={analytics.fees_by_type} currency={analytics.currency} emptyText="No fees" />
+              <RankedBarList rows={analytics.fees_by_type} currency={analytics.currency} emptyText="No fees" hideBalances={hideBalances} />
             </div>
           </div>
 
@@ -748,11 +956,13 @@ export default function FinanceDashboard({
                       <p className="truncate font-medium">{f.counterparty}</p>
                       <p className="pw-meta">
                         {f.tx_date} · {f.account_name}
-                        {f.amount > 0 ? ` · on ${formatMoney(f.amount)}` : ""}
+                        {f.amount > 0 ? (
+                          <> · on <span className="fin-sensitive">{formatMaybeHidden(f.amount, hideBalances)}</span></>
+                        ) : ""}
                       </p>
                     </div>
-                    <span className="fin-amt-fee">
-                      {formatMoney(f.fee)}
+                    <span className="fin-amt-fee fin-sensitive">
+                      {formatMaybeHidden(f.fee, hideBalances)}
                       {f.fee_estimated ? "*" : ""}
                     </span>
                   </div>
@@ -784,22 +994,24 @@ export default function FinanceDashboard({
                           <span className="ml-2 text-xs text-[var(--cd-on-surface-variant)]">{acct.last_balance_date}</span>
                         )}
                       </td>
-                      <td className="fin-num">{formatMoney(acct.current_balance)}</td>
+                      <td className="fin-num fin-sensitive">{formatMaybeHidden(acct.current_balance, hideBalances)}</td>
                     </tr>
                   ))}
                   <tr>
                     <td className="font-semibold">Total ({analytics.currency})</td>
-                    <td className="fin-num font-semibold">{formatMoney(analytics.total_balance)}</td>
+                    <td className="fin-num font-semibold fin-sensitive">{formatMaybeHidden(analytics.total_balance, hideBalances)}</td>
                   </tr>
                   {analytics.held_total > 0 && (
                     <tr>
                       <td className="text-[var(--cd-on-surface-variant)]">Held</td>
-                      <td className="fin-num text-[var(--fin-held)]">−{formatMoney(analytics.held_total)}</td>
+                      <td className="fin-num text-[var(--fin-held)] fin-sensitive">
+                        {hideBalances ? MASKED_AMOUNT : `−${formatMoney(analytics.held_total)}`}
+                      </td>
                     </tr>
                   )}
                   <tr>
                     <td className="font-bold">Mine now</td>
-                    <td className="fin-num font-bold">{formatMoney(analytics.mine_now)}</td>
+                    <td className="fin-num font-bold fin-sensitive">{formatMaybeHidden(analytics.mine_now, hideBalances)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -817,13 +1029,14 @@ export default function FinanceDashboard({
                     <li key={`${g.tx_id}-${g.account_id}`} className="fin-alert-row justify-between">
                       <div>
                         <strong>{g.account_name}</strong> · {g.tx_date} {g.tx_time ?? ""}
-                        <span className="block text-xs text-[var(--cd-on-surface-variant)]">
-                          {formatMoney(g.expected_balance)} → {formatMoney(g.reported_balance)}
+                        <span className="block text-xs text-[var(--cd-on-surface-variant)] fin-sensitive">
+                          {formatMaybeHidden(g.expected_balance, hideBalances)} → {formatMaybeHidden(g.reported_balance, hideBalances)}
                         </span>
                       </div>
-                      <span className={g.diff > 0 ? "fin-amt-in" : "fin-amt-fee"}>
-                        {g.diff > 0 ? "+" : "−"}
-                        {formatMoney(Math.abs(g.diff))}
+                      <span className={`${g.diff > 0 ? "fin-amt-in" : "fin-amt-fee"} fin-sensitive`}>
+                        {hideBalances
+                          ? MASKED_AMOUNT
+                          : `${g.diff > 0 ? "+" : "−"}${formatMoney(Math.abs(g.diff))}`}
                       </span>
                     </li>
                   ))}
@@ -836,7 +1049,9 @@ export default function FinanceDashboard({
             <div className="pw-card">
               <div className="pw-section-head">
                 <h2 className="pw-section-title">Client payments</h2>
-                <span className="fin-num font-semibold">{analytics.currency} {formatMoney(analytics.client_payments_total)}</span>
+                <span className="fin-num font-semibold fin-sensitive">
+                  {analytics.currency} {formatMaybeHidden(analytics.client_payments_total, hideBalances)}
+                </span>
               </div>
               <table className="fin-balance-table">
                 <tbody>
@@ -849,7 +1064,7 @@ export default function FinanceDashboard({
                           {p.description ? ` · ${p.description}` : ""}
                         </span>
                       </td>
-                      <td className="fin-num fin-amt-in">{formatMoney(p.amount)}</td>
+                      <td className="fin-num fin-amt-in fin-sensitive">{formatMaybeHidden(p.amount, hideBalances)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -884,10 +1099,12 @@ export default function FinanceDashboard({
                         <strong>{tx.counterparty || "Debit (no recipient)"}</strong>
                         <span className="block pw-meta">
                           {tx.tx_date} {tx.tx_time ?? ""} · {acct?.name ?? "Account"}
-                          {tx.fee > 0 ? ` · fee ${formatMoney(tx.fee)}` : ""}
+                          {tx.fee > 0 ? (
+                            <> · fee <span className="fin-sensitive">{formatMaybeHidden(tx.fee, hideBalances)}</span></>
+                          ) : ""}
                         </span>
                       </span>
-                      <span className="fin-amt-out">{formatMoney(tx.amount)}</span>
+                      <span className="fin-amt-out fin-sensitive">{formatMaybeHidden(tx.amount, hideBalances)}</span>
                     </label>
                   );
                 })}
@@ -903,7 +1120,9 @@ export default function FinanceDashboard({
           <div className="pw-section-head">
             <h2 className="pw-section-title">Transactions</h2>
             <span className="pw-meta">
-              {filteredTxs.length} · +{formatMoney(filteredInTotal)} · −{formatMoney(filteredOutTotal)}
+              {filteredTxs.length} ·{" "}
+              <span className="fin-sensitive">{hideBalances ? MASKED_AMOUNT : `+${formatMoney(filteredInTotal)}`}</span> ·{" "}
+              <span className="fin-sensitive">{hideBalances ? MASKED_AMOUNT : `−${formatMoney(filteredOutTotal)}`}</span>
             </span>
           </div>
 
@@ -988,16 +1207,20 @@ export default function FinanceDashboard({
                           {tx.tx_date} · {acct?.name ?? "Account"} · {cat?.name ?? effectiveCategorySlug(tx)}
                         </p>
                         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
-                          <TransactionTags tx={tx} />
+                          <TransactionTags tx={tx} hideBalances={hideBalances} />
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className={tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
-                          {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                        <p className={`${tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"} fin-sensitive`}>
+                          {tx.amount > 0
+                            ? hideBalances
+                              ? MASKED_AMOUNT
+                              : `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}`
+                            : "—"}
                         </p>
                         {tx.fee > 0 && (
-                          <p className="fin-amt-fee text-xs">
-                            {formatMoney(tx.fee)}
+                          <p className="fin-amt-fee text-xs fin-sensitive">
+                            {formatMaybeHidden(tx.fee, hideBalances)}
                             {tx.fee_estimated ? "*" : ""}
                           </p>
                         )}
@@ -1006,10 +1229,10 @@ export default function FinanceDashboard({
                   );
                 })}
                 <div className="fin-ledger-total rounded-xl p-3">
-                  <div className="flex justify-between"><span>Amount</span><span className="fin-num">{ledgerAmount}</span></div>
-                  <div className="flex justify-between"><span>Fees</span><span className="fin-num">{ledgerFees}</span></div>
+                  <div className="flex justify-between"><span>Amount</span><span className="fin-num fin-sensitive">{ledgerAmount}</span></div>
+                  <div className="flex justify-between"><span>Fees</span><span className="fin-num fin-sensitive">{ledgerFees}</span></div>
                   <div className="flex flex-wrap justify-between gap-1 pt-2 font-bold">
-                    <span>Net</span><span className="fin-num">{ledgerNet}</span>
+                    <span>Net</span><span className="fin-num fin-sensitive">{ledgerNet}</span>
                   </div>
                 </div>
               </div>
@@ -1043,7 +1266,7 @@ export default function FinanceDashboard({
                                   <button type="button" className="font-semibold text-left hover:underline">
                                     {tx.counterparty || cat?.name || "Transaction"}
                                   </button>
-                                  <TransactionTags tx={tx} />
+                                  <TransactionTags tx={tx} hideBalances={hideBalances} />
                                 </div>
                                 <span className="block pw-meta">
                                   {tx.counterparty ? cat?.name ?? effectiveCategorySlug(tx) : ""}
@@ -1058,11 +1281,15 @@ export default function FinanceDashboard({
                               {acct?.name ?? "Account"}
                             </span>
                           </td>
-                          <td className={`fin-num ${tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}`}>
-                            {tx.amount > 0 ? `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}` : "—"}
+                          <td className={`fin-num fin-sensitive ${tx.direction === "in" ? "fin-amt-in" : "fin-amt-out"}`}>
+                            {tx.amount > 0
+                              ? hideBalances
+                                ? MASKED_AMOUNT
+                                : `${tx.direction === "in" ? "+" : "−"}${formatMoney(tx.amount)}`
+                              : "—"}
                           </td>
-                          <td className="fin-num fin-amt-fee">
-                            {tx.fee > 0 ? `${formatMoney(tx.fee)}${tx.fee_estimated ? "*" : ""}` : ""}
+                          <td className="fin-num fin-amt-fee fin-sensitive">
+                            {tx.fee > 0 ? `${formatMaybeHidden(tx.fee, hideBalances)}${tx.fee_estimated ? "*" : ""}` : ""}
                           </td>
                         </tr>
                       );
@@ -1071,12 +1298,12 @@ export default function FinanceDashboard({
                   <tfoot className="fin-ledger-total">
                     <tr>
                       <th scope="row" colSpan={3}>Total</th>
-                      <td className="fin-num">{ledgerAmount}</td>
-                      <td className="fin-num fin-amt-fee">{ledgerFees}</td>
+                      <td className="fin-num fin-sensitive">{ledgerAmount}</td>
+                      <td className="fin-num fin-amt-fee fin-sensitive">{ledgerFees}</td>
                     </tr>
                     <tr>
                       <th scope="row" colSpan={3}>Net</th>
-                      <td className="fin-num" colSpan={2}>{ledgerNet}</td>
+                      <td className="fin-num fin-sensitive" colSpan={2}>{ledgerNet}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -1240,6 +1467,24 @@ export default function FinanceDashboard({
         categories={categories}
         existingSlugs={planning.budgets.map((b) => b.category_slug)}
         onClose={() => setBudgetModal({ open: false, editing: null })}
+        onSaved={showToast}
+      />
+
+      <ReceivableModal
+        open={receivableModal.open}
+        item={receivableModal.item}
+        accounts={accounts}
+        defaultCurrency={analytics.currency}
+        knownPeople={knownOwedPeople}
+        onClose={() => setReceivableModal({ open: false, item: null })}
+        onSaved={showToast}
+      />
+
+      <ReceivableAdjustModal
+        item={receivableAdjustModal.item}
+        mode={receivableAdjustModal.mode}
+        accounts={accounts}
+        onClose={() => setReceivableAdjustModal({ item: null, mode: "repaid" })}
         onSaved={showToast}
       />
     </div>

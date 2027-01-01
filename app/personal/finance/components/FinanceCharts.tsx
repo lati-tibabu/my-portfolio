@@ -9,6 +9,7 @@ import {
   type FlowNode,
   type RankedRow,
 } from "../../../lib/personal/financeModel";
+import { MASKED_AMOUNT, MASKED_SHORT, MASKED_TINY, formatMaybeHidden } from "./balancePrivacy";
 
 type TipState = { x: number; y: number; title: string; lines: string[] } | null;
 
@@ -48,9 +49,11 @@ export function FinanceTooltip({ tip }: { tip: TipState }) {
 export function AccountMapChart({
   analytics,
   onSelectAccount,
+  hideBalances = false,
 }: {
   analytics: FinanceAnalytics;
   onSelectAccount: (accountId: string | null) => void;
+  hideBalances?: boolean;
 }) {
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>(680);
   const [tip, setTip] = useState<TipState>(null);
@@ -104,15 +107,18 @@ export function AccountMapChart({
                   x: e.clientX,
                   y: e.clientY,
                   title: `${edge.from_name} → ${edge.to_name}`,
-                  lines: [`${analytics.currency} ${formatMoney(edge.amount)}`, `${edge.count} transfer${edge.count === 1 ? "" : "s"}`],
+                  lines: [
+                    `${analytics.currency} ${formatMaybeHidden(edge.amount, hideBalances)}`,
+                    `${edge.count} transfer${edge.count === 1 ? "" : "s"}`,
+                  ],
                 })
               }
               onPointerLeave={() => setTip(null)}
             >
               <path d={d} fill="none" stroke={edge.color} strokeWidth={strokeW} strokeOpacity={0.32} />
               <path d={d} className="fin-flow-dash" stroke={edge.color} strokeWidth={Math.min(strokeW, 3.5)} />
-              <text x={mx} y={my - 14} textAnchor="middle" className="fin-muted-svg">
-                {formatMoney(edge.amount)}
+              <text x={mx} y={my - 14} textAnchor="middle" className="fin-muted-svg fin-sensitive">
+                {hideBalances ? MASKED_SHORT : formatMoney(edge.amount)}
               </text>
             </g>
           );
@@ -137,7 +143,7 @@ export function AccountMapChart({
                   x: e.clientX,
                   y: e.clientY,
                   title: `${acct.name} → Outside`,
-                  lines: [`${analytics.currency} ${formatMoney(amt)}`],
+                  lines: [`${analytics.currency} ${formatMaybeHidden(amt, hideBalances)}`],
                 })
               }
               onPointerLeave={() => setTip(null)}
@@ -160,7 +166,11 @@ export function AccountMapChart({
               style={{ cursor: "pointer" }}
               role="button"
               tabIndex={0}
-              aria-label={`Focus on ${acct.name}, balance ${formatMoney(acct.current_balance)}`}
+              aria-label={
+                hideBalances
+                  ? `Focus on ${acct.name}, balance hidden`
+                  : `Focus on ${acct.name}, balance ${formatMoney(acct.current_balance)}`
+              }
               onClick={() => onSelectAccount(active ? null : acct.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -180,8 +190,8 @@ export function AccountMapChart({
               <text x={boxW / 2} y={21} textAnchor="middle" fontWeight={700}>
                 {acct.name.length > 13 ? `${acct.name.slice(0, 12)}…` : acct.name}
               </text>
-              <text x={boxW / 2} y={39} textAnchor="middle" className="fin-muted-svg">
-                {formatMoney(acct.current_balance)}
+              <text x={boxW / 2} y={39} textAnchor="middle" className="fin-muted-svg fin-sensitive">
+                {hideBalances ? MASKED_SHORT : formatMoney(acct.current_balance)}
               </text>
             </g>
           );
@@ -193,8 +203,8 @@ export function AccountMapChart({
           <text x={boxW / 2} y={20} textAnchor="middle" fontWeight={600}>
             Gone outside
           </text>
-          <text x={boxW / 2} y={37} textAnchor="middle" className="fin-muted-svg">
-            {formatMoney(totalOut)}
+          <text x={boxW / 2} y={37} textAnchor="middle" className="fin-muted-svg fin-sensitive">
+            {hideBalances ? MASKED_SHORT : formatMoney(totalOut)}
           </text>
         </g>
       </svg>
@@ -207,9 +217,11 @@ export function AccountMapChart({
 export function MoneyFlowSankey({
   analytics,
   onFilterCategory,
+  hideBalances = false,
 }: {
   analytics: FinanceAnalytics;
   onFilterCategory: (categorySlug: string) => void;
+  hideBalances?: boolean;
 }) {
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>(720);
   const [tip, setTip] = useState<TipState>(null);
@@ -277,7 +289,7 @@ export function MoneyFlowSankey({
               y: e.clientY,
               title: node.label,
               lines: [
-                `${analytics.currency} ${formatMoney(node.value)}`,
+                `${analytics.currency} ${formatMaybeHidden(node.value, hideBalances)}`,
                 `${((node.value / total) * 100).toFixed(1)}%`,
               ],
             })
@@ -290,8 +302,8 @@ export function MoneyFlowSankey({
           <text x={tx} y={cy - 2} textAnchor={anchor} fontWeight={500}>
             {shorten(node.label)}
           </text>
-          <text x={tx} y={cy + 13} textAnchor={anchor} className="fin-muted-svg">
-            {formatMoney(node.value)}
+          <text x={tx} y={cy + 13} textAnchor={anchor} className="fin-muted-svg fin-sensitive">
+            {hideBalances ? MASKED_SHORT : formatMoney(node.value)}
           </text>
         </g>
       );
@@ -316,11 +328,13 @@ export function RankedBarList({
   currency = "ETB",
   emptyText = "Nothing here yet.",
   onSelect,
+  hideBalances = false,
 }: {
   rows: RankedRow[];
   currency?: string;
   emptyText?: string;
   onSelect?: (row: RankedRow) => void;
+  hideBalances?: boolean;
 }) {
   if (!rows.length) return <p className="text-sm text-[var(--cd-on-surface-variant)]">{emptyText}</p>;
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -336,8 +350,8 @@ export function RankedBarList({
                   {row.count}× · {row.pct.toFixed(1)}%
                 </span>
               </span>
-              <span className="fin-bar-val">
-                {currency} {formatMoney(row.value)}
+              <span className="fin-bar-val fin-sensitive">
+                {currency} {formatMaybeHidden(row.value, hideBalances)}
               </span>
             </span>
             <span className="fin-bar-track">
@@ -366,12 +380,14 @@ export function SpendingCalendar({
   dailyIn,
   selectedDay,
   onSelectDay,
+  hideBalances = false,
 }: {
   month: string;
   dailyOut: Record<string, number>;
   dailyIn: Record<string, number>;
   selectedDay: string | null;
   onSelectDay: (day: string | null) => void;
+  hideBalances?: boolean;
 }) {
   if (month === "all" || !/^\d{4}-\d{2}$/.test(month)) {
     return <p className="text-sm text-[var(--cd-on-surface-variant)]">Select a month</p>;
@@ -409,11 +425,17 @@ export function SpendingCalendar({
             className="fin-cal-day"
             style={{ "--heat": `${heat}%` } as React.CSSProperties}
             aria-pressed={active}
-            aria-label={`${iso}: out ${formatMoney(out)}, in ${formatMoney(inc)}`}
+            aria-label={
+              hideBalances
+                ? `${iso}: amounts hidden`
+                : `${iso}: out ${formatMoney(out)}, in ${formatMoney(inc)}`
+            }
             onClick={() => onSelectDay(active ? null : iso)}
           >
             <span className="fin-cal-num">{dayNum}</span>
-            <span className="fin-cal-amt">{out > 0 ? compact(out) : inc > 0 ? `+${compact(inc)}` : "·"}</span>
+            <span className="fin-cal-amt fin-sensitive">
+              {out > 0 ? (hideBalances ? MASKED_TINY : compact(out)) : inc > 0 ? (hideBalances ? `+${MASKED_TINY}` : `+${compact(inc)}`) : "·"}
+            </span>
           </button>
         );
       })}
@@ -425,9 +447,11 @@ export function SpendingCalendar({
 export function AccountBalanceSparkline({
   account,
   month,
+  hideBalances = false,
 }: {
   account: FinanceAccountSummary;
   month: string;
+  hideBalances?: boolean;
 }) {
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>(640);
   const [tip, setTip] = useState<TipState>(null);
@@ -470,7 +494,8 @@ export function AccountBalanceSparkline({
           <h3 className="font-semibold text-[0.96rem]">{account.name}</h3>
         </div>
         <p className="pw-meta">
-          {formatMoney(account.period_opening)} → <strong>{formatMoney(account.current_balance)}</strong>{" "}
+          <span className="fin-sensitive">{formatMaybeHidden(account.period_opening, hideBalances)}</span> →{" "}
+          <strong className="fin-sensitive">{formatMaybeHidden(account.current_balance, hideBalances)}</strong>{" "}
           {account.last_balance_date ? `· as of ${account.last_balance_date}` : ""}
         </p>
       </div>
@@ -495,8 +520,10 @@ export function AccountBalanceSparkline({
                     title: `${p.tx_date}${p.tx_time ? ` ${p.tx_time}` : ""}`,
                     lines: [
                       p.counterparty,
-                      `${p.delta >= 0 ? "+" : "−"}${formatMoney(Math.abs(p.delta))}`,
-                      `Balance: ${formatMoney(p.balance)}${p.reported ? " (reported)" : ""}`,
+                      hideBalances
+                        ? MASKED_AMOUNT
+                        : `${p.delta >= 0 ? "+" : "−"}${formatMoney(Math.abs(p.delta))}`,
+                      `Balance: ${formatMaybeHidden(p.balance, hideBalances)}${p.reported ? " (reported)" : ""}`,
                     ],
                   })
                 }
@@ -504,8 +531,8 @@ export function AccountBalanceSparkline({
               />
             );
           })}
-          <text x={width} y={12} textAnchor="end" className="fin-muted-svg">
-            peak {formatMoney(maxVal)}
+          <text x={width} y={12} textAnchor="end" className="fin-muted-svg fin-sensitive">
+            peak {hideBalances ? MASKED_SHORT : formatMoney(maxVal)}
           </text>
           {isMonth &&
             [1, 8, 15, 22, Math.min(29, totalDays)].map((d) => (

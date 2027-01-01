@@ -21,6 +21,7 @@ import {
   type FinanceAccount,
   type FinanceCategory,
 } from "../../../lib/personal/financeModel";
+import { MASKED_SHORT, formatMaybeHidden } from "./balancePrivacy";
 import {
   daysUntil,
   dueBadgeLabel,
@@ -62,15 +63,17 @@ function MissingPlanningNotice() {
 export function CashflowForecastChart({
   points,
   currency,
+  hideBalances = false,
 }: {
   points: FinancePlanningSummary["forecast_points"];
   currency: string;
+  hideBalances?: boolean;
 }) {
   if (points.length <= 1) {
     return (
       <div className="fin-forecast-empty">
-        <span className="fin-num text-lg font-semibold">
-          {currency} {formatMoney(points[0]?.balance ?? 0)}
+        <span className="fin-num text-lg font-semibold fin-sensitive">
+          {currency} {formatMaybeHidden(points[0]?.balance ?? 0, hideBalances)}
         </span>
       </div>
     );
@@ -105,11 +108,11 @@ export function CashflowForecastChart({
         <path d={line} fill="none" stroke={stroke} strokeWidth={2.2} />
         {points.map((p, i) => (
           <circle key={`${p.date}-${i}`} cx={xOf(i)} cy={yOf(p.balance)} r={i === 0 || i === points.length - 1 ? 4 : 3} fill={stroke}>
-            <title>{`${p.date} · ${p.label} · ${currency} ${formatMoney(p.balance)}`}</title>
+            <title>{`${p.date} · ${p.label} · ${currency} ${formatMaybeHidden(p.balance, hideBalances)}`}</title>
           </circle>
         ))}
-        <text x={0} y={12} className="fin-muted-svg">Today · {formatMoney(points[0].balance)}</text>
-        <text x={W} y={12} textAnchor="end" className="fin-muted-svg">Day 30 · {formatMoney(endBal)}</text>
+        <text x={0} y={12} className="fin-muted-svg fin-sensitive">Today · {hideBalances ? MASKED_SHORT : formatMoney(points[0].balance)}</text>
+        <text x={W} y={12} textAnchor="end" className="fin-muted-svg fin-sensitive">Day 30 · {hideBalances ? MASKED_SHORT : formatMoney(endBal)}</text>
       </svg>
     </div>
   );
@@ -123,6 +126,7 @@ export function PlanningOverviewStrip({
   onOpenPlan,
   onOpenSavings,
   onNotify,
+  hideBalances = false,
 }: {
   currency: string;
   planning: FinancePlanningSummary;
@@ -130,6 +134,7 @@ export function PlanningOverviewStrip({
   onOpenPlan: () => void;
   onOpenSavings: () => void;
   onNotify: (msg: string) => void;
+  hideBalances?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   if (missingPlanningSchema) return null;
@@ -185,8 +190,8 @@ export function PlanningOverviewStrip({
                       <span>{ev.date}</span>
                     </p>
                   </div>
-                  <span className={ev.direction === "in" ? "fin-amt-in text-sm" : "fin-amt-out text-sm"}>
-                    {ev.direction === "in" ? "+" : "−"}{formatMoney(ev.amount)}
+                  <span className={`${ev.direction === "in" ? "fin-amt-in" : "fin-amt-out"} text-sm fin-sensitive`}>
+                    {hideBalances ? formatMaybeHidden(ev.amount, true) : `${ev.direction === "in" ? "+" : "−"}${formatMoney(ev.amount)}`}
                   </span>
                   {ev.kind === "recurring" && ev.account_id && (
                     <button
@@ -227,8 +232,10 @@ export function PlanningOverviewStrip({
           <div className="space-y-3">
             <div>
               <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold font-mono">{currency} {formatMoney(planning.savings_total_current)}</span>
-                <span className="text-[var(--cd-on-surface-variant)] font-mono">{planning.savings_total_pct.toFixed(0)}% of {formatMoney(planning.savings_total_target)}</span>
+                <span className="font-semibold font-mono fin-sensitive">{currency} {formatMaybeHidden(planning.savings_total_current, hideBalances)}</span>
+                <span className="text-[var(--cd-on-surface-variant)] font-mono">
+                  {planning.savings_total_pct.toFixed(0)}% of <span className="fin-sensitive">{formatMaybeHidden(planning.savings_total_target, hideBalances)}</span>
+                </span>
               </div>
               <div className="fin-bar-track"><span className="fin-bar-fill" style={{ width: `${Math.max(2, planning.savings_total_pct)}%`, background: "var(--fin-in)" }} /></div>
             </div>
@@ -251,17 +258,17 @@ export function PlanningOverviewStrip({
           <h2 className="font-semibold text-sm">Safe to spend</h2>
           <span className="pw-meta">30d outlook</span>
         </div>
-        <p className={`fin-snap-big ${planning.safe_to_spend < 0 ? "text-[var(--fin-fee)]" : ""}`}>
-          {currency} {formatMoney(planning.safe_to_spend)}
+        <p className={`fin-snap-big fin-sensitive ${planning.safe_to_spend < 0 ? "text-[var(--fin-fee)]" : ""}`}>
+          {currency} {formatMaybeHidden(planning.safe_to_spend, hideBalances)}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
           <div className="fin-mini-stat">
             <span className="text-[var(--cd-on-surface-variant)]">Committed</span>
-            <strong className="font-mono">{formatMoney(planning.recurring_due_30d_out + planning.planned_due_30d_out)}</strong>
+            <strong className="font-mono fin-sensitive">{formatMaybeHidden(planning.recurring_due_30d_out + planning.planned_due_30d_out, hideBalances)}</strong>
           </div>
           <div className="fin-mini-stat">
             <span className="text-[var(--cd-on-surface-variant)]">Projected</span>
-            <strong className="font-mono">{formatMoney(planning.projected_30d_balance)}</strong>
+            <strong className="font-mono fin-sensitive">{formatMaybeHidden(planning.projected_30d_balance, hideBalances)}</strong>
           </div>
         </div>
       </div>
@@ -277,6 +284,7 @@ export function BudgetsCard({
   onAdd,
   onEdit,
   onNotify,
+  hideBalances = false,
 }: {
   budgets: FinancePlanningSummary["budgets"];
   currency: string;
@@ -284,6 +292,7 @@ export function BudgetsCard({
   onAdd?: () => void;
   onEdit?: (budget: FinanceBudget) => void;
   onNotify?: (msg: string) => void;
+  hideBalances?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   return (
@@ -310,8 +319,8 @@ export function BudgetsCard({
                     <span className="truncate font-medium">{b.name}</span>
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`font-mono text-xs ${b.status === "over" ? "text-[var(--fin-fee)] font-semibold" : "text-[var(--cd-on-surface-variant)]"}`}>
-                      {currency} {formatMoney(b.spent)} / {formatMoney(b.monthly_limit)}
+                    <span className={`font-mono text-xs fin-sensitive ${b.status === "over" ? "text-[var(--fin-fee)] font-semibold" : "text-[var(--cd-on-surface-variant)]"}`}>
+                      {currency} {formatMaybeHidden(b.spent, hideBalances)} / {formatMaybeHidden(b.monthly_limit, hideBalances)}
                     </span>
                     {editable && onEdit && (
                       <button type="button" className="fin-icon-tiny" aria-label={`Edit ${b.name} budget`} onClick={() => onEdit(b)}>
@@ -364,6 +373,7 @@ export function PlanSection({
   onNewBudget,
   onEditBudget,
   onNotify,
+  hideBalances = false,
 }: {
   currency: string;
   accounts: FinanceAccount[];
@@ -379,6 +389,7 @@ export function PlanSection({
   onNewBudget: () => void;
   onEditBudget: (budget: FinanceBudget) => void;
   onNotify: (msg: string) => void;
+  hideBalances?: boolean;
 }) {
   const [planFilter, setPlanFilter] = useState<"active" | "done" | "all">("active");
   const [pending, startTransition] = useTransition();
@@ -400,20 +411,24 @@ export function PlanSection({
       <div className="fin-stat-strip">
         <div className="fin-stat-tile">
           <span className="fin-stat-label">Recurring / mo</span>
-          <strong className="fin-stat-val text-[var(--fin-out)]">−{formatMoney(planning.recurring_monthly_out)}</strong>
+          <strong className="fin-stat-val text-[var(--fin-out)] fin-sensitive">
+            {hideBalances ? formatMaybeHidden(planning.recurring_monthly_out, true) : `−${formatMoney(planning.recurring_monthly_out)}`}
+          </strong>
         </div>
         <div className="fin-stat-tile">
           <span className="fin-stat-label">Recurring in / mo</span>
-          <strong className="fin-stat-val text-[var(--fin-in)]">+{formatMoney(planning.recurring_monthly_in)}</strong>
+          <strong className="fin-stat-val text-[var(--fin-in)] fin-sensitive">
+            {hideBalances ? formatMaybeHidden(planning.recurring_monthly_in, true) : `+${formatMoney(planning.recurring_monthly_in)}`}
+          </strong>
         </div>
         <div className="fin-stat-tile">
           <span className="fin-stat-label">Planned out</span>
-          <strong className="fin-stat-val">{formatMoney(planning.planned_active_out)}</strong>
+          <strong className="fin-stat-val fin-sensitive">{formatMaybeHidden(planning.planned_active_out, hideBalances)}</strong>
         </div>
         <div className="fin-stat-tile">
           <span className="fin-stat-label">Safe to spend</span>
-          <strong className={`fin-stat-val ${planning.safe_to_spend < 0 ? "text-[var(--fin-fee)]" : ""}`}>
-            {formatMoney(planning.safe_to_spend)}
+          <strong className={`fin-stat-val fin-sensitive ${planning.safe_to_spend < 0 ? "text-[var(--fin-fee)]" : ""}`}>
+            {formatMaybeHidden(planning.safe_to_spend, hideBalances)}
           </strong>
         </div>
       </div>
@@ -422,11 +437,11 @@ export function PlanSection({
       <div className="pw-card">
         <div className="pw-section-head">
           <h2 className="pw-section-title">30-day forecast</h2>
-          <span className="fin-num text-sm font-semibold">
-            {currency} {formatMoney(planning.projected_30d_balance)}
+          <span className="fin-num text-sm font-semibold fin-sensitive">
+            {currency} {formatMaybeHidden(planning.projected_30d_balance, hideBalances)}
           </span>
         </div>
-        <CashflowForecastChart points={planning.forecast_points} currency={currency} />
+        <CashflowForecastChart points={planning.forecast_points} currency={currency} hideBalances={hideBalances} />
       </div>
 
       {/* Recurring payments & income */}
@@ -468,12 +483,12 @@ export function PlanSection({
                         </span>
                       )}
                       <span>{cat?.name ?? r.category_slug}</span>
-                      <span>~{formatMoney(monthlyEquivalent(total, r.frequency))}/mo</span>
+                      <span className="fin-sensitive">~{formatMaybeHidden(monthlyEquivalent(total, r.frequency), hideBalances)}/mo</span>
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                    <span className={r.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
-                      {r.direction === "in" ? "+" : "−"}{formatMoney(total)}
+                    <span className={`${r.direction === "in" ? "fin-amt-in" : "fin-amt-out"} fin-sensitive`}>
+                      {hideBalances ? formatMaybeHidden(total, true) : `${r.direction === "in" ? "+" : "−"}${formatMoney(total)}`}
                     </span>
                     <div className="fin-item-actions">
                       {r.is_active && (
@@ -580,8 +595,8 @@ export function PlanSection({
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                    <span className={p.direction === "in" ? "fin-amt-in" : "fin-amt-out"}>
-                      {p.direction === "in" ? "+" : "−"}{formatMoney(p.amount)}
+                    <span className={`${p.direction === "in" ? "fin-amt-in" : "fin-amt-out"} fin-sensitive`}>
+                      {hideBalances ? formatMaybeHidden(p.amount, true) : `${p.direction === "in" ? "+" : "−"}${formatMoney(p.amount)}`}
                     </span>
                     <div className="fin-item-actions">
                       {isActive ? (
@@ -635,6 +650,7 @@ export function PlanSection({
         onAdd={onNewBudget}
         onEdit={onEditBudget}
         onNotify={onNotify}
+        hideBalances={hideBalances}
       />
     </section>
   );
@@ -649,6 +665,7 @@ export function SavingsSection({
   onNewGoal,
   onEditGoal,
   onAdjustGoal,
+  hideBalances = false,
 }: {
   currency: string;
   accounts: FinanceAccount[];
@@ -657,6 +674,7 @@ export function SavingsSection({
   onNewGoal: () => void;
   onEditGoal: (goal: FinanceSavingsGoal) => void;
   onAdjustGoal: (goal: SavingsGoalComputed, mode: "deposit" | "withdraw") => void;
+  hideBalances?: boolean;
 }) {
   if (missingPlanningSchema) return <MissingPlanningNotice />;
 
@@ -668,11 +686,11 @@ export function SavingsSection({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="pw-meta">Saved</p>
-            <p className="fin-savings-total">
-              {currency} {formatMoney(planning.savings_total_current)}
+            <p className="fin-savings-total fin-sensitive">
+              {currency} {formatMaybeHidden(planning.savings_total_current, hideBalances)}
             </p>
             <p className="pw-meta mt-1">
-              {planning.savings_total_pct.toFixed(1)}% of {currency} {formatMoney(planning.savings_total_target)}
+              {planning.savings_total_pct.toFixed(1)}% of {currency} <span className="fin-sensitive">{formatMaybeHidden(planning.savings_total_target, hideBalances)}</span>
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -726,8 +744,8 @@ export function SavingsSection({
 
                 <div className="mt-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-xl font-semibold tabular-nums">
-                      {g.currency} {formatMoney(g.effective_amount)}
+                    <span className="font-mono text-xl font-semibold tabular-nums fin-sensitive">
+                      {g.currency} {formatMaybeHidden(g.effective_amount, hideBalances)}
                     </span>
                     <span className="font-mono text-sm font-semibold" style={{ color: g.color }}>
                       {g.pct.toFixed(0)}%
@@ -737,17 +755,17 @@ export function SavingsSection({
                     <span className="fin-bar-fill" style={{ width: `${Math.max(g.effective_amount > 0 ? 2 : 0, g.pct)}%`, background: g.color }} />
                   </div>
                   <div className="flex flex-wrap justify-between gap-1 mt-2 text-xs text-[var(--cd-on-surface-variant)] font-mono">
-                    <span>Goal {formatMoney(g.target_amount)}</span>
-                    <span>Left {formatMoney(g.remaining)}</span>
+                    <span>Goal <span className="fin-sensitive">{formatMaybeHidden(g.target_amount, hideBalances)}</span></span>
+                    <span>Left <span className="fin-sensitive">{formatMaybeHidden(g.remaining, hideBalances)}</span></span>
                   </div>
                 </div>
 
                 {(g.target_date || g.monthly_needed !== null || g.monthly_contribution > 0) && (
                   <div className="fin-goal-meta">
                     {g.target_date && <span>{g.target_date}</span>}
-                    {g.monthly_needed !== null && <span>{formatMoney(g.monthly_needed)}/mo needed</span>}
+                    {g.monthly_needed !== null && <span className="fin-sensitive">{formatMaybeHidden(g.monthly_needed, hideBalances)}/mo needed</span>}
                     {g.monthly_needed === null && g.monthly_contribution > 0 && (
-                      <span>{formatMoney(g.monthly_contribution)}/mo planned</span>
+                      <span className="fin-sensitive">{formatMaybeHidden(g.monthly_contribution, hideBalances)}/mo planned</span>
                     )}
                   </div>
                 )}

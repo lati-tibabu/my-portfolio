@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { loadFinanceWorkspace } from "../../lib/personal/financeStore";
 import FinanceDashboard from "./components/FinanceDashboard";
+import { HIDE_BALANCES_STORAGE_KEY } from "./components/balancePrivacy";
 import "./finance.css";
+
+/* Hide balances by default; only unmask before paint when user explicitly opted in. */
+const restoreHideBalances = `try{if(localStorage.getItem(${JSON.stringify(HIDE_BALANCES_STORAGE_KEY)})!=="false")document.documentElement.dataset.financeHideBalances="true"}catch{document.documentElement.dataset.financeHideBalances="true"}`;
 
 export const metadata: Metadata = {
   title: "Finance",
@@ -24,5 +28,10 @@ export default async function PersonalFinancePage({
 
   const data = await loadFinanceWorkspace(client, { month, accountId });
 
-  return <FinanceDashboard {...data} />;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: restoreHideBalances }} />
+      <FinanceDashboard {...data} />
+    </>
+  );
 }

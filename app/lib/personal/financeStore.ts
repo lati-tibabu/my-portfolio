@@ -22,6 +22,12 @@ import {
   type FinanceSavingsGoal,
 } from "./financePlanningModel";
 import { loadFinancePlanningData } from "./financePlanningStore";
+import {
+  computeFinanceReceivablesSummary,
+  type FinanceReceivable,
+  type FinanceReceivablesSummary,
+} from "./financeReceivablesModel";
+import { loadFinanceReceivablesData } from "./financeReceivablesStore";
 
 const ACCOUNTS_TABLE = "personal_finance_accounts";
 const CATEGORIES_TABLE = "personal_finance_categories";
@@ -541,6 +547,7 @@ export async function loadFinanceWorkspace(
 ): Promise<{
   missingSchema: boolean;
   missingPlanningSchema: boolean;
+  missingReceivablesSchema: boolean;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   transactions: FinanceTransaction[];
@@ -552,15 +559,18 @@ export async function loadFinanceWorkspace(
   savings: FinanceSavingsGoal[];
   budgets: FinanceBudget[];
   planning: FinancePlanningSummary;
+  receivables: FinanceReceivable[];
+  receivablesSummary: FinanceReceivablesSummary;
 }> {
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const [accounts, categories, transactions, projectsRes, planningData] = await Promise.all([
+    const [accounts, categories, transactions, projectsRes, planningData, receivablesData] = await Promise.all([
       listFinanceAccounts(client, { includeArchived: true }),
       listFinanceCategories(client),
       listAllFinanceTransactions(client),
       client.from("personal_projects").select("id,title").order("title", { ascending: true }).limit(100),
       loadFinancePlanningData(client),
+      loadFinanceReceivablesData(client),
     ]);
 
     const monthSet = new Set<string>(transactions.map((t) => t.tx_date.slice(0, 7)));
@@ -600,9 +610,16 @@ export async function loadFinanceWorkspace(
       today,
     });
 
+    const receivablesSummary = computeFinanceReceivablesSummary({
+      receivables: receivablesData.receivables,
+      currency: analytics.currency,
+      today,
+    });
+
     return {
       missingSchema: false,
       missingPlanningSchema: planningData.missingPlanningSchema,
+      missingReceivablesSchema: receivablesData.missingReceivablesSchema,
       accounts,
       categories,
       transactions,
@@ -614,6 +631,8 @@ export async function loadFinanceWorkspace(
       savings: planningData.savings,
       budgets: planningData.budgets,
       planning,
+      receivables: receivablesData.receivables,
+      receivablesSummary,
     };
   } catch (error) {
     if (isFinanceSchemaMissing(error) || (error instanceof Error && error.message === FINANCE_MIGRATION_HINT)) {
@@ -633,6 +652,7 @@ export async function loadFinanceWorkspace(
       return {
         missingSchema: true,
         missingPlanningSchema: true,
+        missingReceivablesSchema: true,
         accounts: [],
         categories: fallbackCats,
         transactions: [],
@@ -654,6 +674,12 @@ export async function loadFinanceWorkspace(
           plans: [],
           savings: [],
           budgets: [],
+          today,
+        }),
+        receivables: [],
+        receivablesSummary: computeFinanceReceivablesSummary({
+          receivables: [],
+          currency: analytics.currency,
           today,
         }),
       };

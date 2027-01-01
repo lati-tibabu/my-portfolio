@@ -14,6 +14,11 @@ import {
   type FinanceRecurring,
   type FinanceSavingsGoal,
 } from "../app/lib/personal/financePlanningModel";
+import {
+  computeFinanceReceivablesSummary,
+  type FinanceReceivable,
+} from "../app/lib/personal/financeReceivablesModel";
+import { computeDailyExpensesSummary } from "../app/lib/personal/financeDailyModel";
 
 const acct = (id: string, name: string, open: number, type: FinanceAccount["account_type"] = "bank"): FinanceAccount => ({
   id,
@@ -270,4 +275,147 @@ test("computeFinancePlanningSummary computes safe to spend, forecast, savings pa
   // Budget exceeded
   assert.equal(summary.budgets[0].status, "over");
   assert.equal(summary.budgets[0].pct, 110);
+});
+
+test("computeFinanceReceivablesSummary groups by person, tracks overdue, and keeps currencies separate", () => {
+  const receivables: FinanceReceivable[] = [
+    {
+      id: "o1",
+      person: "Abebe",
+      reason: "Laptop repair",
+      amount: 3000,
+      amount_repaid: 1000,
+      currency: "ETB",
+      lent_date: "2026-12-01",
+      due_date: "2026-12-20",
+      account_id: null,
+      status: "open",
+      notes: "",
+      created_at: "",
+      updated_at: "",
+    },
+    {
+      id: "o2",
+      person: "abebe",
+      reason: "Dinner",
+      amount: 500,
+      amount_repaid: 0,
+      currency: "ETB",
+      lent_date: "2026-12-28",
+      due_date: "2027-01-10",
+      account_id: null,
+      status: "open",
+      notes: "",
+      created_at: "",
+      updated_at: "",
+    },
+    {
+      id: "o3",
+      person: "Sara",
+      reason: "Ticket",
+      amount: 1200,
+      amount_repaid: 1200,
+      currency: "ETB",
+      lent_date: "2026-11-15",
+      due_date: null,
+      account_id: null,
+      status: "settled",
+      notes: "",
+      created_at: "",
+      updated_at: "",
+    },
+    {
+      id: "o4",
+      person: "John",
+      reason: "USD loan",
+      amount: 50,
+      amount_repaid: 0,
+      currency: "USD",
+      lent_date: "2026-12-10",
+      due_date: null,
+      account_id: null,
+      status: "open",
+      notes: "",
+      created_at: "",
+      updated_at: "",
+    },
+    {
+      id: "o5",
+      person: "Mark",
+      reason: "Old debt",
+      amount: 400,
+      amount_repaid: 100,
+      currency: "ETB",
+      lent_date: "2026-10-01",
+      due_date: null,
+      account_id: null,
+      status: "forgiven",
+      notes: "",
+      created_at: "",
+      updated_at: "",
+    },
+  ];
+
+  const summary = computeFinanceReceivablesSummary({
+    receivables,
+    currency: "ETB",
+    today: "2027-01-01",
+  });
+
+  // Only open ETB remaining counts toward owed_total: (3000-1000) + 500 = 2500
+  assert.equal(summary.owed_total, 2500);
+  // Collected counts non-forgiven ETB repayments: 1000 (Abebe) + 1200 (Sara) = 2200
+  assert.equal(summary.repaid_total, 2200);
+  assert.equal(summary.open_count, 3);
+  assert.equal(summary.overdue_count, 1);
+  assert.equal(summary.other_currency_count, 1);
+  assert.equal(summary.people_count, 2);
+
+  // Grouped by case-insensitive person + currency
+  const abebe = summary.by_person.find((p) => p.person.toLowerCase() === "abebe");
+  assert.ok(abebe);
+  assert.equal(abebe.total_owed, 3500);
+  assert.equal(abebe.total_repaid, 1000);
+  assert.equal(abebe.remaining, 2500);
+  assert.equal(abebe.open_count, 2);
+  assert.equal(abebe.earliest_due_date, "2026-12-20");
+  assert.equal(abebe.has_overdue, true);
+
+  // Verify available cash analytics are untouched
+  const bank = acct("acc-1", "CBE", 5000);
+  const analytics = computeFinanceAnalytics({ accounts: [bank], categories: [], allTransactions: [], month: "2027-01" });
+  assert.equal(analytics.mine_now, 5000);
+  assert.equal(analytics.total_balance, 5000);
+});
+
+test("computeDailyExpensesSummary aggregates daily totals, averages, peak day, and excludes internal transfers", () => {
+  const txs: FinanceTransaction[] = [
+    tx({ id: "t1", account_id: "a1", tx_date: "2027-01-01", direction: "out", amount: 250, fee: 5, category_slug: "food-dining" }),
+    tx({ id: "t2", account_id: "a1", tx_date: "2027-01-01", direction: "out", amount: 100, category_slug: "transport" }),
+    tx({ id: "t3", account_id: "a1", tx_date: "2027-01-03", direction: "out", amount: 600, pass_through_amount: 200, category_slug: "shop-payment" }),
+    // Internal transfer should be excluded from all-accounts daily expense total (fee still counts)
+    tx({ id: "t4", account_id: "a1", tx_date: "2027-01-03", direction: "out", amount: 1000, fee: 10, is_internal_transfer: true, category_slug: "internal-transfer" }),
+    // Income counts as income, not expense
+    tx({ id: "t5", account_id: "a1", tx_date: "2027-01-01", direction: "in", amount: 5000, category_slug: "salary" }),
+  ];
+
+  const summary = computeDailyExpensesSummary({
+    transactions: txs,
+    month: "2027-01",
+    selectedAccountId: null,
+    today: "2027-01-04",
+  });
+
+  // Day 1: 250 + 5 + 100 = 355; Day 3: (600-200) + 10 = 410; Total = 765
+  assert.equal(summary.month_total, 765);
+  assert.equal(summary.month_tx_count, 4);
+  assert.equal(summary.active_days_count, 2);
+  assert.equal(summary.elapsed_days, 4);
+  assert.equal(summary.daily_avg_elapsed, 191.25);
+  assert.equal(summary.daily_avg_active, 382.5);
+  assert.equal(summary.highest_day?.date, "2027-01-03");
+  assert.equal(summary.highest_day?.total, 410);
+  assert.equal(summary.all_days_map["2027-01-01"].income, 5000);
+  assert.equal(summary.all_days_map["2027-01-01"].by_category[0].slug, "food-dining");
+  assert.equal(summary.month_bars.length, 31);
 });
