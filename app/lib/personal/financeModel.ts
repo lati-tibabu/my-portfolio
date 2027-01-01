@@ -28,6 +28,13 @@ export const financeAccountSchema = z.object({
   account_type: z.enum(financeAccountTypes).default("bank"),
   currency: z.string().trim().min(2).max(10).default("ETB").transform((v) => v.toUpperCase()),
   color: hexColorSchema.default("#2a78d6"),
+  /** Data URI; null removes it, undefined leaves it unchanged. */
+  logo: z
+    .string()
+    .max(12000, "Logo is too large.")
+    .regex(/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, "Logo must be a PNG or WebP image.")
+    .nullable()
+    .optional(),
   opening_balance: z.coerce.number().finite().min(-1_000_000_000).max(1_000_000_000).default(0),
   opening_date: personalDateSchema.nullable().default(null),
   include_in_total: z.boolean().default(true),
@@ -138,6 +145,8 @@ export type FinanceAccount = {
   account_type: (typeof financeAccountTypes)[number];
   currency: string;
   color: string;
+  /** Cacheable path of the account's logo, never the image itself. */
+  logo_url: string | null;
   opening_balance: number;
   opening_date: string | null;
   include_in_total: boolean;
@@ -223,6 +232,7 @@ export function normalizeFinanceAccount(row: Record<string, unknown>): FinanceAc
     account_type: (row.account_type as FinanceAccount["account_type"]) || "bank",
     currency: String(row.currency || "ETB"),
     color: String(row.color || "#2a78d6"),
+    logo_url: row.logo_hash ? `/api/finance/logo/${row.logo_hash}` : null,
     opening_balance: normalizeFinanceNumber(row.opening_balance),
     opening_date: row.opening_date ? String(row.opening_date) : null,
     include_in_total: row.include_in_total !== false,

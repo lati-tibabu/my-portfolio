@@ -81,6 +81,7 @@ import {
   upsertFinanceRule,
 } from "../personal/financeUpgradesStore";
 import { parseFinanceSms } from "../personal/financeSmsParser";
+import { loadSmsPatterns } from "../personal/financeSmsPatternStore";
 import { personalDateSchema, personalIdSchema, personalTimeSchema } from "../personal/model";
 
 const readOnly = { readOnlyHint: true };
@@ -900,7 +901,7 @@ export function registerFinanceTools(
     },
     ({ text, provider, import_now }) =>
       respond(async (client) => {
-        const parsed = parseFinanceSms(text, provider);
+        const parsed = parseFinanceSms(text, provider, (await loadSmsPatterns(client)).patterns);
         if (!import_now) return parsed;
         const [accounts, rules] = await Promise.all([
           listFinanceAccounts(client, { includeArchived: true }),

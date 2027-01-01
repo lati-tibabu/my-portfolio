@@ -25,6 +25,12 @@ import {
   upsertFinancePayable,
   upsertFinanceRule,
 } from "../../lib/personal/financeUpgradesStore";
+import {
+  deleteSmsPattern,
+  saveSmsPattern,
+  setSmsPatternActive,
+  smsPatternSchema,
+} from "../../lib/personal/financeSmsPatternStore";
 import { personalIdSchema } from "../../lib/personal/model";
 import type { FinanceActionResult } from "./actions";
 
@@ -50,6 +56,43 @@ function revalidateFinance() {
   revalidatePath("/personal", "layout");
   revalidatePath("/personal/today");
   revalidatePath("/personal/review");
+}
+
+// ---------------------------------------------------------------------------
+// SMS patterns
+// ---------------------------------------------------------------------------
+
+export async function saveSmsPatternAction(input: unknown): Promise<FinanceActionResult> {
+  const client = await requirePersonalAdmin();
+  try {
+    await saveSmsPattern(client, smsPatternSchema.parse(input));
+    revalidateFinance();
+    return { ok: true, message: "SMS pattern saved." };
+  } catch (error) {
+    return { error: formatError(error) };
+  }
+}
+
+export async function setSmsPatternActiveAction(id: string, active: boolean): Promise<FinanceActionResult> {
+  const client = await requirePersonalAdmin();
+  try {
+    await setSmsPatternActive(client, personalIdSchema.parse(id), Boolean(active));
+    revalidateFinance();
+    return { ok: true, message: active ? "Pattern turned on." : "Pattern turned off." };
+  } catch (error) {
+    return { error: formatError(error) };
+  }
+}
+
+export async function deleteSmsPatternAction(id: string): Promise<FinanceActionResult> {
+  const client = await requirePersonalAdmin();
+  try {
+    await deleteSmsPattern(client, personalIdSchema.parse(id));
+    revalidateFinance();
+    return { ok: true, message: "Pattern deleted." };
+  } catch (error) {
+    return { error: formatError(error) };
+  }
 }
 
 // ---------------------------------------------------------------------------

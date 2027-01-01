@@ -2,6 +2,7 @@ package com.example.financesmssync.sms
 
 import android.content.Context
 import android.provider.Telephony
+import java.util.Calendar
 
 object SmsInboxScanner {
   /**
@@ -9,9 +10,22 @@ object SmsInboxScanner {
    * telebirr / CBE / Siinqee transaction messages, and triggers background sync.
    * Deduplication happens automatically on the server via external_ref.
    */
-  fun scanAndQueue(context: Context, days: Int = 30): Int {
+  fun scanAndQueue(context: Context, days: Int = 30): Int =
+    scan(context, System.currentTimeMillis() - days * 86_400_000L, null, "last $days days")
+
+  /** One bank's messages since midnight on this phone. */
+  fun scanToday(context: Context, provider: BankProvider): Int {
+    val midnight = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 0)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    return scan(context, midnight, provider, "${provider.label} today")
+  }
+
+  private fun scan(context: Context, cutoff: Long, only: BankProvider?, range: String): Int {
     val settings = SyncStorage.loadSettings(context)
-    val cutoff = System.currentTimeMillis() - days * 86_400_000L
     val found = mutableListOf<PendingSms>()
 
     val projection = arrayOf(
@@ -38,6 +52,7 @@ object SmsInboxScanner {
         val body = cursor.getString(bodyIdx)?.trim() ?: continue
         val date = cursor.getLong(dateIdx)
         val provider = SmsFilter.detectProvider(sender, body) ?: continue
+        if (only != null && provider != only) continue
         if (!settings.isProviderEnabled(provider)) continue
         if (SmsFilter.isObviousNonTransaction(body)) continue
 
@@ -60,7 +75,7 @@ object SmsInboxScanner {
           sender = "Inbox scan",
           provider = "batch",
           status = "queued",
-          summary = "Queued $queued SMS from last $days days",
+          summary = "Queued $queued SMS from $range",
         ),
       )
       SmsSyncWorker.enqueue(context)

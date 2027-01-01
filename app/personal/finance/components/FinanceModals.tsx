@@ -15,6 +15,7 @@ import {
   updateFinanceTransactionAction,
   upsertFinanceAccountAction,
 } from "../actions";
+import AccountLogo, { shrinkLogo } from "./AccountLogo";
 import { splitFinanceTransactionAction, updateTransactionMetaAction } from "../upgradesActions";
 
 export type EntryMode = "out" | "in" | "transfer";
@@ -740,6 +741,10 @@ export function ManageAccountsModal({
   const [editing, setEditing] = useState<FinanceAccount | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // undefined: unchanged. "": remove. Otherwise the new image.
+  const [logo, setLogo] = useState<string | undefined>(undefined);
+
+  useEffect(() => setLogo(undefined), [editing, open]);
 
   useEffect(() => {
     if (open) {
@@ -753,6 +758,8 @@ export function ManageAccountsModal({
     setError(null);
     const form = new FormData(e.currentTarget);
     if (editing) form.set("id", editing.id);
+    if (logo !== undefined) form.set("logo", logo);
+    const formElement = e.currentTarget;
     startTransition(async () => {
       const res = await upsertFinanceAccountAction(form);
       if (res.error) {
@@ -760,6 +767,8 @@ export function ManageAccountsModal({
         return;
       }
       onSaved(res.message ?? "Account saved.");
+      formElement.reset();
+      setLogo(undefined);
       setEditing(null);
     });
   }
@@ -777,7 +786,7 @@ export function ManageAccountsModal({
           {accounts.map((acct) => (
             <div key={acct.id} className="fin-alert-row justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="fin-dot" style={{ background: acct.color }} />
+                <AccountLogo account={acct} size={24} />
                 <div className="min-w-0">
                   <strong className="block text-sm truncate">{acct.name}</strong>
                   <span className="pw-meta">
@@ -811,6 +820,35 @@ export function ManageAccountsModal({
                   ))}
                 </select>
               </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo} alt="New logo" width={32} height={32} className="fin-logo" />
+              ) : logo === undefined && editing ? (
+                <AccountLogo account={editing} size={32} />
+              ) : null}
+              <label className="pw-label flex-1">
+                Logo (resized automatically)
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="pw-input"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setError(null);
+                    try {
+                      setLogo(await shrinkLogo(file));
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not read that image.");
+                    }
+                  }}
+                />
+              </label>
+              {(logo || (logo === undefined && editing?.logo_url)) && (
+                <button type="button" className="pw-btn pw-btn-sm" onClick={() => setLogo("")}>Remove logo</button>
+              )}
             </div>
             <div className="grid gap-3 grid-cols-3">
               <label className="pw-label col-span-2">

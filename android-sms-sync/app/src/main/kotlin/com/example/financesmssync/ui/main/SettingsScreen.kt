@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,8 +43,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.financesmssync.data.AuthSessionStore
+import com.example.financesmssync.data.FinanceWorkspaceData
+import com.example.financesmssync.ui.components.BankLogo
 import com.example.financesmssync.data.SyncKeyManager
 import com.example.financesmssync.security.AppLockManager
+import com.example.financesmssync.sms.BankProvider
 import com.example.financesmssync.sms.SmsInboxScanner
 import com.example.financesmssync.sms.SmsSyncWorker
 import com.example.financesmssync.sms.SyncStorage
@@ -100,6 +104,10 @@ internal fun SettingsScreen(
   var newPin by remember { mutableStateOf("") }
   var themeMode by remember { mutableStateOf(AuthSessionStore.getThemeMode(context)) }
   val session = remember { AuthSessionStore.load(context) }
+  // For the bank logos: taken from the last synced workspace.
+  val accounts = remember {
+    AuthSessionStore.loadCache(context)?.let { FinanceWorkspaceData.fromJson(it) }?.accounts.orEmpty()
+  }
   val timeFormat = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
 
   fun save(next: com.example.financesmssync.sms.SyncSettings = settings.copy(serverUrl = serverUrl)) {
@@ -116,6 +124,14 @@ internal fun SettingsScreen(
       busy = false
       connected = SyncStorage.loadSyncKey(context).token.isNotBlank()
       showMessage(problem ?: "Phone connected.")
+    }
+  }
+
+  fun scanToday(bank: BankProvider) {
+    save()
+    scope.launch {
+      val n = withContext(Dispatchers.IO) { SmsInboxScanner.scanToday(context, bank) }
+      showMessage(if (n > 0) "Queued $n ${bank.label} SMS." else "No new ${bank.label} SMS today.")
     }
   }
 
@@ -154,12 +170,28 @@ internal fun SettingsScreen(
             detail = if (pendingCount > 0) "$pendingCount waiting to upload" else "Up to date",
           )
           Hairline()
-          SwitchRow("telebirr", settings.telebirrEnabled, { save(settings.copy(telebirrEnabled = it)) })
-          Hairline()
-          SwitchRow("CBE", settings.cbeEnabled, { save(settings.copy(cbeEnabled = it)) })
-          Hairline()
-          SwitchRow("Siinqee", settings.siinqeeEnabled, { save(settings.copy(siinqeeEnabled = it)) })
-          Hairline()
+          BankProvider.entries.forEach { bank ->
+            val enabled = settings.isProviderEnabled(bank)
+            fun setEnabled(on: Boolean) = save(
+              when (bank) {
+                BankProvider.TELEBIRR -> settings.copy(telebirrEnabled = on)
+                BankProvider.CBE -> settings.copy(cbeEnabled = on)
+                BankProvider.SIINQEE -> settings.copy(siinqeeEnabled = on)
+              },
+            )
+            val account = accounts.find { it.slug.contains(bank.key, true) || it.name.contains(bank.key, true) }
+            ListRow(
+              bank.label,
+              onClick = { setEnabled(!enabled) },
+              leading = { BankLogo(account?.logoUrl, bank.label) },
+            ) {
+              if (enabled && smsGranted && connected) {
+                TextButton(onClick = { scanToday(bank) }) { Text("Scan today") }
+              }
+              Switch(checked = enabled, onCheckedChange = ::setEnabled)
+            }
+            Hairline()
+          }
           if (!smsGranted) {
             ListRow("Allow SMS access", detail = "Required to read bank messages", onClick = { permLauncher.launch(SMS_PERMISSIONS) }) {
               Text("Allow")

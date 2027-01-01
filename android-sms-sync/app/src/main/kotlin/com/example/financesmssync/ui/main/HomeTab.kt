@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.financesmssync.data.FinanceWorkspaceData
 import com.example.financesmssync.data.MobileTx
+import com.example.financesmssync.ui.components.BankLogo
 import com.example.financesmssync.ui.components.Figure
 import com.example.financesmssync.ui.components.Group
 import com.example.financesmssync.ui.components.Hairline
@@ -57,6 +58,7 @@ internal fun LazyListScope.homeTab(
           title = a.name,
           detail = if (selected) "Filtering by this account. Tap to show all." else a.accountType.replaceFirstChar { it.uppercase() },
           onClick = { onSelectAccount(a.id) },
+          leading = { BankLogo(a.logoUrl, a.name) },
         ) {
           if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected")
           Figure("${a.currency} ${formatMaybeHidden(a.currentBalance, hideBalances)}")
@@ -75,6 +77,7 @@ internal fun LazyListScope.homeTab(
         TransactionRow(
           tx,
           accounts[tx.accountId]?.name ?: "Account",
+          accounts[tx.accountId]?.logoUrl,
           categories[tx.categorySlug]?.name ?: tx.categorySlug,
           hideBalances,
           showDate = true,

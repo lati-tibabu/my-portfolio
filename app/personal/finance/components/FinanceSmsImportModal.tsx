@@ -15,6 +15,7 @@ import {
   type SmsProvider,
   type SmsProviderHint,
 } from "../../../lib/personal/financeSmsParser";
+import type { SmsPattern } from "../../../lib/personal/financeSmsPatterns";
 import { matchFinanceRule, type FinanceRule } from "../../../lib/personal/financeUpgradesModel";
 import { importParsedSmsAction } from "../upgradesActions";
 import { formatMaybeHidden } from "./balancePrivacy";
@@ -38,15 +39,19 @@ export default function FinanceSmsImportModal({
   categories,
   existingTransactions,
   rules,
+  patterns,
   hideBalances,
   onClose,
   onImported,
+  onAddPattern,
 }: {
   open: boolean;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   existingTransactions: FinanceTransaction[];
   rules: FinanceRule[];
+  patterns: SmsPattern[];
+  onAddPattern: (message: string, provider?: SmsProvider) => void;
   hideBalances: boolean;
   onClose: () => void;
   onImported: (msg: string) => void;
@@ -96,8 +101,8 @@ export default function FinanceSmsImportModal({
 
   const parsed = useMemo(() => {
     if (!rawText.trim()) return null;
-    return parseFinanceSms(rawText, providerHint);
-  }, [rawText, providerHint]);
+    return parseFinanceSms(rawText, providerHint, patterns);
+  }, [rawText, providerHint, patterns]);
 
   const enriched = useMemo(() => {
     if (!parsed) return [];
@@ -340,6 +345,16 @@ export default function FinanceSmsImportModal({
                   <span className="pw-badge shrink-0">{s.provider}</span>
                   <span className="font-medium shrink-0">{s.reason}:</span>
                   <span className="pw-meta truncate">{s.preview}</span>
+                  {(s.reason.startsWith("Unrecognized") || s.provider === "unknown") && (
+                    <button
+                      type="button"
+                      className="ml-auto shrink-0 font-semibold underline"
+                      // Pasted exports carry a "[date] Sender:" header that is not part of the message.
+                      onClick={() => onAddPattern(s.raw_message.replace(/^\[[^\]]+\]\s*[^:\n]+:\s*/, ""), s.provider === "unknown" ? undefined : s.provider)}
+                    >
+                      Add pattern
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

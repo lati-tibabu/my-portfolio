@@ -183,6 +183,7 @@ export async function upsertFinanceAccountAction(form: FormData): Promise<Financ
       is_archived: form.get("is_archived") === "on",
       notes: str(form, "notes"),
       sort_order: str(form, "sort_order") || "100",
+      ...(form.has("logo") ? { logo: optStr(form, "logo") } : {}),
     });
     await upsertFinanceAccount(client, { id, ...parsed });
     revalidateFinance();

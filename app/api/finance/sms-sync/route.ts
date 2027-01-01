@@ -10,6 +10,7 @@ import {
   rotateDeviceToken,
   verifyDeviceToken,
 } from "../../../lib/personal/financeDeviceTokens";
+import { loadSmsPatterns } from "../../../lib/personal/financeSmsPatternStore";
 import {
   parseFinanceSms,
   type SmsProvider,
@@ -181,9 +182,10 @@ export async function POST(request: Request) {
 
   try {
     const client = auth.client;
-    const [accounts, rules] = await Promise.all([
+    const [accounts, rules, { patterns }] = await Promise.all([
       listFinanceAccounts(client, { includeArchived: true }),
       listFinanceRules(client).catch(() => []),
+      loadSmsPatterns(client),
     ]);
 
     // Build combined transcript so batch companion merging and transfer pairing work automatically
@@ -195,7 +197,7 @@ export async function POST(request: Request) {
       })
       .join("\n");
 
-    const parsed = parseFinanceSms(transcript, "auto");
+    const parsed = parseFinanceSms(transcript, "auto", patterns);
     let mergedLive = 0;
 
     // Live single-message Siinqee Plus companion merging against existing recent DB debit

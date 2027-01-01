@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.financesmssync.data.FinanceWorkspaceData
 import com.example.financesmssync.data.MobileTrendPoint
 import com.example.financesmssync.data.MobileTx
+import com.example.financesmssync.ui.components.BankLogo
 import com.example.financesmssync.ui.components.Figure
 import com.example.financesmssync.ui.components.Kicker
 import com.example.financesmssync.ui.components.ListRow
@@ -172,6 +173,7 @@ private fun PanelStat(label: String, value: String, note: String?, modifier: Mod
 fun TransactionRow(
   tx: MobileTx,
   accountName: String,
+  accountLogo: String?,
   categoryName: String,
   hideBalances: Boolean,
   showDate: Boolean = false,
@@ -192,6 +194,7 @@ fun TransactionRow(
     detail = detail,
     detailColor = if (tx.needsReview) colors.heldColor else null,
     onClick = onClick,
+    leading = { BankLogo(accountLogo, accountName) },
   ) {
     Column(horizontalAlignment = Alignment.End) {
       Figure(

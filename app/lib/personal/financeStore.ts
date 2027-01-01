@@ -13,6 +13,8 @@ import {
   type FinanceCategory,
   type FinanceTransaction,
 } from "./financeModel";
+import { loadSmsPatterns } from "./financeSmsPatternStore";
+import type { SmsPattern } from "./financeSmsPatterns";
 import {
   computeFinancePlanningSummary,
   type FinanceBudget,
@@ -97,6 +99,7 @@ export async function upsertFinanceAccount(
     account_type?: FinanceAccount["account_type"];
     currency?: string;
     color?: string;
+    logo?: string | null;
     opening_balance?: number;
     opening_date?: string | null;
     include_in_total?: boolean;
@@ -112,6 +115,7 @@ export async function upsertFinanceAccount(
     ...(input.account_type !== undefined ? { account_type: input.account_type } : {}),
     ...(input.currency !== undefined ? { currency: input.currency.toUpperCase() } : {}),
     ...(input.color !== undefined ? { color: input.color } : {}),
+    ...(input.logo !== undefined ? { logo: input.logo } : {}),
     ...(input.opening_balance !== undefined ? { opening_balance: input.opening_balance } : {}),
     ...(input.opening_date !== undefined ? { opening_date: input.opening_date } : {}),
     ...(input.include_in_total !== undefined ? { include_in_total: input.include_in_total } : {}),
@@ -581,6 +585,8 @@ export async function loadFinanceWorkspace(
   convertedTotal: number;
   hasForeignCurrency: boolean;
   missingFxCurrencies: string[];
+  smsPatterns: SmsPattern[];
+  missingSmsPatternsSchema: boolean;
   notes: { id: string; title: string; slug: string }[];
 }> {
   const today = new Date().toISOString().slice(0, 10);
@@ -595,6 +601,7 @@ export async function loadFinanceWorkspace(
       loadFinanceUpgradesData(client),
       client.from("notes").select("id,title,slug").order("updated_at", { ascending: false }).limit(80),
     ]);
+    const sms = await loadSmsPatterns(client);
 
     const monthSet = new Set<string>(transactions.map((t) => t.tx_date.slice(0, 7)));
     const currentMonth = new Date().toISOString().slice(0, 7);
@@ -658,6 +665,8 @@ export async function loadFinanceWorkspace(
 
     return {
       missingSchema: false,
+      smsPatterns: sms.patterns,
+      missingSmsPatternsSchema: sms.missing,
       missingPlanningSchema: planningData.missingPlanningSchema,
       missingReceivablesSchema: receivablesData.missingReceivablesSchema,
       missingUpgradesSchema: upgradesData.missingUpgradesSchema,
@@ -701,6 +710,8 @@ export async function loadFinanceWorkspace(
       });
       return {
         missingSchema: true,
+      smsPatterns: [],
+      missingSmsPatternsSchema: true,
         missingPlanningSchema: true,
         missingReceivablesSchema: true,
         missingUpgradesSchema: true,

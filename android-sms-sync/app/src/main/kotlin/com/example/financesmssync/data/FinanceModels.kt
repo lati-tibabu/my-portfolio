@@ -15,6 +15,7 @@ data class MobileAccount(
   val moneyOut: Double,
   val fees: Double,
   val gapCount: Int,
+  val logoUrl: String? = null,
 )
 
 data class MobileCategory(
@@ -193,6 +194,7 @@ data class FinanceWorkspaceData(
           moneyOut = a.optDouble("money_out", 0.0),
           fees = a.optDouble("fees", 0.0),
           gapCount = a.optInt("gap_count", 0),
+          logoUrl = a.optString("logo_url").takeIf { it.isNotBlank() && it != "null" },
         )
       }
 

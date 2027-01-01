@@ -1929,3 +1929,10 @@
   background: var(--cd-surface-low);
   color: var(--cd-on-surface-variant);
 }
+
+.fin-logo {
+  flex: none;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #fff;
+}

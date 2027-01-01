@@ -13,6 +13,7 @@ import {
   FiEyeOff,
   FiRepeat,
   FiSearch,
+  FiSettings,
   FiSliders,
   FiZap,
 } from "react-icons/fi";
@@ -78,6 +79,9 @@ import FinanceTelegramReminderModal from "./FinanceTelegramReminderModal";
 import FinanceSmsImportModal from "./FinanceSmsImportModal";
 import FinanceTrendsView from "./FinanceTrendsView";
 import FinanceRulesFxModal from "./FinanceRulesFxModal";
+import type { SmsDraftSeed } from "./FinanceSmsPatternsPanel";
+import AccountLogo from "./AccountLogo";
+import type { SmsPattern } from "../../../lib/personal/financeSmsPatterns";
 import { applyRulesToUncategorizedAction, quickCategorizeTransactionAction } from "../upgradesActions";
 import {
   HIDE_BALANCES_STORAGE_KEY,
@@ -142,6 +146,8 @@ export default function FinanceDashboard({
   payablesSummary,
   rules,
   fxRates,
+  smsPatterns,
+  missingSmsPatternsSchema,
   trends,
   convertedTotal,
   hasForeignCurrency,
@@ -153,6 +159,8 @@ export default function FinanceDashboard({
   missingPlanningSchema: boolean;
   missingReceivablesSchema: boolean;
   missingUpgradesSchema: boolean;
+  smsPatterns: SmsPattern[];
+  missingSmsPatternsSchema: boolean;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   transactions: FinanceTransaction[];
@@ -203,6 +211,7 @@ export default function FinanceDashboard({
   const [telegramItem, setTelegramItem] = useState<ReceivableComputed | null>(null);
   const [smsImportOpen, setSmsImportOpen] = useState(false);
   const [rulesFxOpen, setRulesFxOpen] = useState(false);
+  const [smsSeed, setSmsSeed] = useState<SmsDraftSeed | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [hideBalances, setHideBalances] = useState(true);
   const [includeOwed, setIncludeOwed] = useState(false);
@@ -502,8 +511,8 @@ export default function FinanceDashboard({
           <button type="button" className="pw-btn" onClick={() => setSmsImportOpen(true)} disabled={missingSchema} title="Import bank/wallet SMS (shortcut: S)">
             <FiZap size={15} aria-hidden="true" /> Import SMS
           </button>
-          <button type="button" className="pw-btn" onClick={() => setRulesFxOpen(true)} disabled={missingSchema} title="Auto-categorization rules & FX rates">
-            Rules &amp; FX
+          <button type="button" className="pw-btn" onClick={() => setRulesFxOpen(true)} disabled={missingSchema} title="SMS patterns, auto-rules and FX rates">
+            <FiSettings size={15} aria-hidden="true" /> Settings
           </button>
           <button type="button" className="pw-btn" onClick={() => setAccountsOpen(true)} disabled={missingSchema}>
             <FiSliders size={15} aria-hidden="true" /> Accounts
@@ -679,7 +688,7 @@ export default function FinanceDashboard({
                 aria-pressed={analytics.selected_account_id === acct.id}
                 onClick={() => navigateParams(analytics.month, acct.id)}
               >
-                <span className="fin-dot" style={{ background: acct.color }} />
+                <AccountLogo account={acct} />
                 {acct.name}
               </button>
             ))}
@@ -741,7 +750,7 @@ export default function FinanceDashboard({
                 >
                   <div className="fin-acct-head">
                     <span className="fin-acct-name">
-                      <span className="fin-dot" style={{ background: acct.color }} />
+                      <AccountLogo account={acct} />
                       {acct.name}
                     </span>
                     <span className="pw-meta">{acct.account_type}</span>
@@ -1184,7 +1193,7 @@ export default function FinanceDashboard({
                     <tr key={acct.id}>
                       <td>
                         <span className="inline-flex items-center gap-2">
-                          <span className="fin-dot" style={{ background: acct.color }} />
+                          <AccountLogo account={acct} />
                           <span>{acct.name}</span>
                         </span>
                         {acct.last_balance_date && (
@@ -1508,7 +1517,7 @@ export default function FinanceDashboard({
                           </td>
                           <td>
                             <span className="fin-tx-account">
-                              <span className="fin-dot" style={{ background: acct?.color ?? "#767676" }} />
+                              <AccountLogo account={acct} size={16} />
                               {acct?.name ?? "Account"}
                             </span>
                           </td>
@@ -1744,9 +1753,15 @@ export default function FinanceDashboard({
         categories={categories}
         existingTransactions={transactions}
         rules={rules}
+        patterns={smsPatterns}
         hideBalances={hideBalances}
         onClose={() => setSmsImportOpen(false)}
         onImported={showToast}
+        onAddPattern={(sample, provider) => {
+          setSmsImportOpen(false);
+          setSmsSeed({ sample, provider });
+          setRulesFxOpen(true);
+        }}
       />
 
       <FinanceRulesFxModal
@@ -1755,7 +1770,13 @@ export default function FinanceDashboard({
         rules={rules}
         fxRates={fxRates}
         missingUpgradesSchema={missingUpgradesSchema}
-        onClose={() => setRulesFxOpen(false)}
+        smsPatterns={smsPatterns}
+        missingSmsPatternsSchema={missingSmsPatternsSchema}
+        smsSeed={smsSeed}
+        onClose={() => {
+          setRulesFxOpen(false);
+          setSmsSeed(null);
+        }}
         onSaved={showToast}
       />
 

@@ -11,6 +11,8 @@ import {
   upsertFinanceFxRateAction,
   upsertFinanceRuleAction,
 } from "../upgradesActions";
+import type { SmsPattern } from "../../../lib/personal/financeSmsPatterns";
+import FinanceSmsPatternsPanel, { type SmsDraftSeed } from "./FinanceSmsPatternsPanel";
 
 export default function FinanceRulesFxModal({
   open,
@@ -18,6 +20,9 @@ export default function FinanceRulesFxModal({
   rules,
   fxRates,
   missingUpgradesSchema,
+  smsPatterns,
+  missingSmsPatternsSchema,
+  smsSeed,
   onClose,
   onSaved,
 }: {
@@ -26,11 +31,15 @@ export default function FinanceRulesFxModal({
   rules: FinanceRule[];
   fxRates: FinanceFxRate[];
   missingUpgradesSchema: boolean;
+  smsPatterns: SmsPattern[];
+  missingSmsPatternsSchema: boolean;
+  /** A message to start a new pattern from. */
+  smsSeed?: SmsDraftSeed | null;
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"rules" | "fx">("rules");
+  const [tab, setTab] = useState<"sms" | "rules" | "fx">("sms");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -43,15 +52,22 @@ export default function FinanceRulesFxModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (open && smsSeed) setTab("sms");
+  }, [open, smsSeed]);
+
   if (!open) return null;
 
   return (
-    <div className="fin-modal-backdrop" role="dialog" aria-modal="true" aria-label="Rules and FX rates" onClick={onClose}>
+    <div className="fin-modal-backdrop" role="dialog" aria-modal="true" aria-label="Finance settings" onClick={onClose}>
       <div className="fin-modal fin-modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="fin-modal-head">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold">Rules &amp; FX</h2>
+            <h2 className="text-lg font-semibold">Settings</h2>
             <div className="fin-pills">
+              <button type="button" className="fin-pill" aria-pressed={tab === "sms"} onClick={() => setTab("sms")}>
+                SMS patterns
+              </button>
               <button type="button" className="fin-pill" aria-pressed={tab === "rules"} onClick={() => setTab("rules")}>
                 Auto-rules ({rules.length})
               </button>
@@ -64,7 +80,18 @@ export default function FinanceRulesFxModal({
         </div>
 
         <div className="fin-modal-body space-y-4">
-          {missingUpgradesSchema && (
+          {tab === "sms" && (
+            <FinanceSmsPatternsPanel
+              key={smsSeed?.sample ?? "list"}
+              patterns={smsPatterns}
+              categories={categories}
+              missingSchema={missingSmsPatternsSchema}
+              seed={smsSeed}
+              onSaved={onSaved}
+            />
+          )}
+
+          {tab !== "sms" && missingUpgradesSchema && (
             <div className="rounded-xl border border-[var(--fin-held)] bg-[var(--fin-held-soft)] p-3 text-xs">
               Apply <code className="font-mono">supabase/migrations/20270101_02_personal_finance_upgrades.sql</code> first.
             </div>

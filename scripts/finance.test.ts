@@ -27,6 +27,7 @@ const acct = (id: string, name: string, open: number, type: FinanceAccount["acco
   account_type: type,
   currency: "ETB",
   color: "#2a78d6",
+  logo_url: null,
   opening_balance: open,
   opening_date: "2026-12-01",
   include_in_total: true,

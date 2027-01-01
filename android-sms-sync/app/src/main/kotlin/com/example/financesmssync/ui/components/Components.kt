@@ -92,6 +92,7 @@ fun ListRow(
   detail: String? = null,
   detailColor: Color? = null,
   onClick: (() -> Unit)? = null,
+  leading: @Composable (() -> Unit)? = null,
   trailing: @Composable (() -> Unit)? = null,
 ) {
   val c = LocalFinColors.current
@@ -104,6 +105,7 @@ fun ListRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    leading?.invoke()
     Column(Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (!detail.isNullOrBlank()) {

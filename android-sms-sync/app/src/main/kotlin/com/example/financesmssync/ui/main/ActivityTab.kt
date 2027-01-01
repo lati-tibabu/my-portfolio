@@ -123,6 +123,7 @@ private fun LazyListScope.ledgerView(
           TransactionRow(
             tx,
             accounts[tx.accountId]?.name ?: "Account",
+            accounts[tx.accountId]?.logoUrl,
             categories[tx.categorySlug]?.name ?: tx.categorySlug,
             hideBalances,
           ) { onEditTx(tx) }
