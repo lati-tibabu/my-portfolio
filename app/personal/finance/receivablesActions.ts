@@ -51,6 +51,9 @@ export async function upsertFinanceReceivableAction(form: FormData): Promise<Fin
       lent_date: str(form, "lent_date"),
       due_date: optStr(form, "due_date"),
       account_id: optStr(form, "account_id"),
+      project_id: optStr(form, "project_id"),
+      telegram_handle: optStr(form, "telegram_handle"),
+      telegram_chat_id: optStr(form, "telegram_chat_id"),
       status: str(form, "status") || "open",
       notes: str(form, "notes"),
     });

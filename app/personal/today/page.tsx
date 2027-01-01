@@ -3,6 +3,8 @@ import Link from "next/link";
 import { FiArrowUpRight, FiCheck, FiClock, FiFilm } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { buildTodayBrief } from "../../lib/personal/store";
+import { loadFinanceCrossWorkspaceSnapshot } from "../../lib/personal/financeUpgradesStore";
+import { FinancePrivacyToggleButton, MaskedAmount } from "../components/FinanceGlanceCard";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -15,7 +17,10 @@ export const dynamic = "force-dynamic";
 
 export default async function PersonalTodayPage() {
   const client = await requirePersonalAdmin();
-  const brief = await buildTodayBrief(client);
+  const [brief, finance] = await Promise.all([
+    buildTodayBrief(client),
+    loadFinanceCrossWorkspaceSnapshot(client),
+  ]);
 
   return (
     <div className="pw-shell">
@@ -299,6 +304,65 @@ export default async function PersonalTodayPage() {
           )}
         </section>
       </div>
+
+      {finance.available && (
+        <section className="pw-card mt-6" aria-labelledby="today-finance">
+          <div className="pw-section-head">
+            <h2 id="today-finance" className="pw-section-title">Money due today &amp; overdue</h2>
+            <div className="flex items-center gap-2">
+              <FinancePrivacyToggleButton />
+              <Link href="/personal/finance" className="pw-meta hover:underline">
+                Open Finance →
+              </Link>
+            </div>
+          </div>
+
+          {finance.due_today_or_overdue.length === 0 &&
+          finance.overdue_receivables.length === 0 &&
+          finance.overdue_payables.length === 0 ? (
+            <div className="pw-empty">No bills, plans, or debts overdue today.</div>
+          ) : (
+            <ul className="pw-list">
+              {finance.due_today_or_overdue.map((ev) => (
+                <li key={ev.key} className="pw-row pw-row-alert">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="pw-badge pw-badge-warn">{ev.daysAway < 0 ? `${Math.abs(ev.daysAway)}d overdue` : "Due today"}</span>
+                      <span className="pw-badge">{ev.kind}</span>
+                    </div>
+                    <p className="mt-1 font-medium">{ev.title}</p>
+                  </div>
+                  <p className="font-semibold">
+                    <MaskedAmount value={ev.amount} currency={finance.currency} />
+                  </p>
+                </li>
+              ))}
+              {finance.overdue_receivables.map((r) => (
+                <li key={r.id} className="pw-row">
+                  <div className="min-w-0 flex-1">
+                    <span className="pw-badge pw-badge-warn">Owed to me · overdue</span>
+                    <p className="mt-1 font-medium">{r.person}{r.reason ? ` — ${r.reason}` : ""}</p>
+                  </div>
+                  <p className="font-semibold">
+                    <MaskedAmount value={r.remaining} currency={r.currency} />
+                  </p>
+                </li>
+              ))}
+              {finance.overdue_payables.map((p) => (
+                <li key={p.id} className="pw-row pw-row-alert">
+                  <div className="min-w-0 flex-1">
+                    <span className="pw-badge pw-badge-warn">I owe · overdue</span>
+                    <p className="mt-1 font-medium">{p.person}{p.reason ? ` — ${p.reason}` : ""}</p>
+                  </div>
+                  <p className="font-semibold">
+                    <MaskedAmount value={p.remaining} currency={p.currency} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }

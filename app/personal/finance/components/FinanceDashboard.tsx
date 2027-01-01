@@ -14,6 +14,7 @@ import {
   FiRepeat,
   FiSearch,
   FiSliders,
+  FiZap,
 } from "react-icons/fi";
 import {
   effectiveCategorySlug,
@@ -64,6 +65,20 @@ import type {
 } from "../../../lib/personal/financeReceivablesModel";
 import { ReceivableAdjustModal, ReceivableModal } from "./FinanceReceivablesModals";
 import { ReceivablesOverviewCard, ReceivablesSection } from "./FinanceReceivablesViews";
+import type {
+  FinanceFxRate,
+  FinancePayable,
+  FinancePayablesSummary,
+  FinanceRule,
+  FinanceTrendsSummary,
+  PayableComputed,
+} from "../../../lib/personal/financeUpgradesModel";
+import { PayableAdjustModal, PayableModal, PayablesOverviewCard, PayablesSection } from "./FinancePayablesViews";
+import FinanceTelegramReminderModal from "./FinanceTelegramReminderModal";
+import FinanceSmsImportModal from "./FinanceSmsImportModal";
+import FinanceTrendsView from "./FinanceTrendsView";
+import FinanceRulesFxModal from "./FinanceRulesFxModal";
+import { applyRulesToUncategorizedAction, quickCategorizeTransactionAction } from "../upgradesActions";
 import {
   HIDE_BALANCES_STORAGE_KEY,
   INCLUDE_OWED_STORAGE_KEY,
@@ -71,7 +86,18 @@ import {
   formatMaybeHidden,
 } from "./balancePrivacy";
 
-type SectionTab = "overview" | "daily" | "flow" | "plan" | "savings" | "owed" | "fees" | "review" | "ledger";
+type SectionTab = "overview" | "daily" | "flow" | "trends" | "plan" | "savings" | "owed" | "fees" | "review" | "ledger";
+
+function MomBadge({ pct, invert = false }: { pct: number | null; invert?: boolean }) {
+  if (pct === null || !Number.isFinite(pct) || Math.abs(pct) < 0.5) return null;
+  const up = pct > 0;
+  const good = invert ? !up : up;
+  return (
+    <span className={`fin-mom ${good ? "fin-mom-good" : "fin-mom-warn"}`} title="vs previous month">
+      {up ? "▲" : "▼"} {Math.abs(pct).toFixed(0)}%
+    </span>
+  );
+}
 
 function TransactionIcon({ tx }: { tx: FinanceTransaction }) {
   const kind = tx.is_internal_transfer ? "move" : tx.direction;
@@ -111,10 +137,22 @@ export default function FinanceDashboard({
   planning,
   receivables,
   receivablesSummary,
+  missingUpgradesSchema,
+  payables,
+  payablesSummary,
+  rules,
+  fxRates,
+  trends,
+  convertedTotal,
+  hasForeignCurrency,
+  missingFxCurrencies,
+  notes,
+  telegramBotConfigured = false,
 }: {
   missingSchema: boolean;
   missingPlanningSchema: boolean;
   missingReceivablesSchema: boolean;
+  missingUpgradesSchema: boolean;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   transactions: FinanceTransaction[];
@@ -128,6 +166,16 @@ export default function FinanceDashboard({
   planning: FinancePlanningSummary;
   receivables: FinanceReceivable[];
   receivablesSummary: FinanceReceivablesSummary;
+  payables: FinancePayable[];
+  payablesSummary: FinancePayablesSummary;
+  rules: FinanceRule[];
+  fxRates: FinanceFxRate[];
+  trends: FinanceTrendsSummary;
+  convertedTotal: number;
+  hasForeignCurrency: boolean;
+  missingFxCurrencies: string[];
+  notes: { id: string; title: string; slug: string }[];
+  telegramBotConfigured?: boolean;
 }) {
   const router = useRouter();
   const [section, setSection] = useState<SectionTab>("overview");
@@ -149,6 +197,12 @@ export default function FinanceDashboard({
   const [budgetModal, setBudgetModal] = useState<{ open: boolean; editing: FinanceBudget | null }>({ open: false, editing: null });
   const [receivableModal, setReceivableModal] = useState<{ open: boolean; item: FinanceReceivable | null }>({ open: false, item: null });
   const [receivableAdjustModal, setReceivableAdjustModal] = useState<{ item: ReceivableComputed | null; mode: "repaid" | "lent_more" }>({ item: null, mode: "repaid" });
+  const [owedSubtab, setOwedSubtab] = useState<"receivables" | "payables">("receivables");
+  const [payableModal, setPayableModal] = useState<{ open: boolean; item: FinancePayable | null }>({ open: false, item: null });
+  const [payableAdjustModal, setPayableAdjustModal] = useState<{ item: PayableComputed | null; mode: "paid" | "borrowed_more" }>({ item: null, mode: "paid" });
+  const [telegramItem, setTelegramItem] = useState<ReceivableComputed | null>(null);
+  const [smsImportOpen, setSmsImportOpen] = useState(false);
+  const [rulesFxOpen, setRulesFxOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [hideBalances, setHideBalances] = useState(true);
   const [includeOwed, setIncludeOwed] = useState(false);
@@ -170,6 +224,42 @@ export default function FinanceDashboard({
     setPrivacyHydrated(true);
   }, []);
 
+  // Keyboard shortcuts for fast daily finance use (ignored when typing in inputs/dialogs).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
+      if (document.querySelector("dialog[open], .fin-modal-backdrop")) return;
+      const k = e.key.toLowerCase();
+      if (k === "n" && !missingSchema) {
+        e.preventDefault();
+        setQuickMode("out");
+        setQuickOpen(true);
+      } else if (k === "i" && !missingSchema) {
+        e.preventDefault();
+        setQuickMode("in");
+        setQuickOpen(true);
+      } else if (k === "t" && !missingSchema && accounts.length >= 2) {
+        e.preventDefault();
+        setQuickMode("transfer");
+        setQuickOpen(true);
+      } else if (k === "s" && !missingSchema) {
+        e.preventDefault();
+        setSmsImportOpen(true);
+      } else if (k === "/") {
+        e.preventDefault();
+        setSection("ledger");
+        setTimeout(() => {
+          document.querySelector<HTMLInputElement>("#fin-ledger input[type='search'], #fin-ledger input")?.focus();
+        }, 40);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [missingSchema, accounts.length]);
+
   const toggleHideBalances = () => {
     setHideBalances((prev) => {
       const next = !prev;
@@ -180,6 +270,7 @@ export default function FinanceDashboard({
       }
       if (next) document.documentElement.dataset.financeHideBalances = "true";
       else delete document.documentElement.dataset.financeHideBalances;
+      window.dispatchEvent(new Event("fin-privacy-change"));
       return next;
     });
   };
@@ -287,9 +378,13 @@ export default function FinanceDashboard({
   const planAlertCount = planning.overdue_count + planning.due_soon_count;
   const reviewCount = analytics.gaps.length + reviewQueue.length;
   const showOwedInHero = includeOwed && !analytics.selected_account_id && !missingReceivablesSchema;
+  const netWorth = Math.round(
+    (analytics.mine_now + receivablesSummary.owed_total - payablesSummary.owed_by_me_total) * 100,
+  ) / 100;
   const heroBalance = showOwedInHero
     ? Math.round((analytics.mine_now + receivablesSummary.owed_total) * 100) / 100
     : analytics.mine_now;
+  void payables;
 
   function exportCsv() {
     const header = ["date", "time", "account", "direction", "amount", "fee", "fee_estimated", "category", "counterparty", "description", "reported_balance", "is_held", "held_for", "pass_through_amount", "is_atm_cashout"];
@@ -404,6 +499,12 @@ export default function FinanceDashboard({
               <FiChevronRight size={17} aria-hidden="true" />
             </button>
           </div>
+          <button type="button" className="pw-btn" onClick={() => setSmsImportOpen(true)} disabled={missingSchema} title="Import bank/wallet SMS (shortcut: S)">
+            <FiZap size={15} aria-hidden="true" /> Import SMS
+          </button>
+          <button type="button" className="pw-btn" onClick={() => setRulesFxOpen(true)} disabled={missingSchema} title="Auto-categorization rules & FX rates">
+            Rules &amp; FX
+          </button>
           <button type="button" className="pw-btn" onClick={() => setAccountsOpen(true)} disabled={missingSchema}>
             <FiSliders size={15} aria-hidden="true" /> Accounts
           </button>
@@ -467,6 +568,22 @@ export default function FinanceDashboard({
               {!missingReceivablesSchema && !analytics.selected_account_id && (receivablesSummary.owed_total > 0 || showOwedInHero) && (
                 <span>Owed <span className="fin-sensitive ml-1">{formatMaybeHidden(receivablesSummary.owed_total, hideBalances)}</span></span>
               )}
+              {!missingUpgradesSchema && !analytics.selected_account_id && payablesSummary.owed_by_me_total > 0 && (
+                <span>I owe <span className="fin-sensitive ml-1">{formatMaybeHidden(payablesSummary.owed_by_me_total, hideBalances)}</span></span>
+              )}
+              {!analytics.selected_account_id && (payablesSummary.owed_by_me_total > 0 || receivablesSummary.owed_total > 0) && (
+                <span>Net worth <span className="fin-sensitive ml-1">{formatMaybeHidden(netWorth, hideBalances)}</span></span>
+              )}
+              {hasForeignCurrency && !analytics.selected_account_id && (
+                <span title="Converted using your FX rates">
+                  FX total <span className="fin-sensitive ml-1">{formatMaybeHidden(convertedTotal, hideBalances)}</span>
+                </span>
+              )}
+              {missingFxCurrencies.length > 0 && (
+                <button type="button" className="fin-hero-toggle" onClick={() => setRulesFxOpen(true)}>
+                  Set {missingFxCurrencies.join("/")} rate
+                </button>
+              )}
               {analytics.held_total > 0 && (
                 <span>Total <span className="fin-sensitive ml-1">{formatMaybeHidden(analytics.total_balance, hideBalances)}</span></span>
               )}
@@ -509,12 +626,12 @@ export default function FinanceDashboard({
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#1baf7a" }} />
             <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.money_in, hideBalances)}</p>
-            <p className="fin-kpi-label">In</p>
+            <p className="fin-kpi-label">In <MomBadge pct={trends.mom?.money_in_pct ?? null} /></p>
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: "#eb6834" }} />
             <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.money_out, hideBalances)}</p>
-            <p className="fin-kpi-label">Out</p>
+            <p className="fin-kpi-label">Out <MomBadge pct={trends.mom?.money_out_pct ?? null} invert /></p>
           </div>
           <div className="fin-kpi">
             <span className="fin-kpi-bar" style={{ background: analytics.net_change >= 0 ? "#3987e5" : "#e34948" }} />
@@ -531,7 +648,7 @@ export default function FinanceDashboard({
             <span className="fin-kpi-bar" style={{ background: "#e34948" }} />
             <p className="fin-kpi-value fin-sensitive">{formatMaybeHidden(analytics.fees_total, hideBalances)}</p>
             <p className="fin-kpi-label">
-              Fees · {analytics.charged_tx_count}× · {analytics.fee_per_100.toFixed(2)}%
+              Fees · {analytics.charged_tx_count}× · {analytics.fee_per_100.toFixed(2)}% <MomBadge pct={trends.mom?.fees_pct ?? null} invert />
             </p>
           </div>
           <div className="fin-kpi">
@@ -577,6 +694,7 @@ export default function FinanceDashboard({
             ["overview", "Overview"],
             ["daily", "Daily"],
             ["flow", "Flow"],
+            ["trends", "Trends"],
             ["plan", "Plan"],
             ["savings", "Savings"],
             ["owed", "Owed"],
@@ -589,15 +707,23 @@ export default function FinanceDashboard({
             {label}
             {id === "plan" && planAlertCount > 0 && <span className="fin-count-pill">{planAlertCount}</span>}
             {id === "savings" && savings.length > 0 && <span className="fin-count-pill fin-count-neutral">{savings.length}</span>}
-            {id === "owed" && receivablesSummary.open_count > 0 && (
-              <span className={`fin-count-pill ${receivablesSummary.overdue_count > 0 ? "" : "fin-count-neutral"}`}>
-                {receivablesSummary.open_count}
+            {id === "owed" && (receivablesSummary.open_count + payablesSummary.open_count) > 0 && (
+              <span className={`fin-count-pill ${(receivablesSummary.overdue_count + payablesSummary.overdue_count) > 0 ? "" : "fin-count-neutral"}`}>
+                {receivablesSummary.open_count + payablesSummary.open_count}
               </span>
             )}
             {id === "review" && reviewCount > 0 && <span className="fin-count-pill">{reviewCount}</span>}
           </button>
         ))}
       </div>
+
+      <p className="hidden sm:flex items-center gap-3 text-[11px] pw-meta -mt-2 mb-4 px-1" aria-hidden="true">
+        <span><kbd className="fin-kbd">N</kbd> Out</span>
+        <span><kbd className="fin-kbd">I</kbd> In</span>
+        <span><kbd className="fin-kbd">T</kbd> Move</span>
+        <span><kbd className="fin-kbd">S</kbd> Import SMS</span>
+        <span><kbd className="fin-kbd">/</kbd> Search</span>
+      </p>
 
       {/* OVERVIEW */}
       {section === "overview" && (
@@ -664,9 +790,26 @@ export default function FinanceDashboard({
             summary={receivablesSummary}
             missingReceivablesSchema={missingReceivablesSchema}
             hideBalances={hideBalances}
-            onOpenOwed={() => setSection("owed")}
+            onOpenOwed={() => {
+              setOwedSubtab("receivables");
+              setSection("owed");
+            }}
             onNewReceivable={() => setReceivableModal({ open: true, item: null })}
             onAdjustReceivable={(item, mode) => setReceivableAdjustModal({ item, mode })}
+            onRemindTelegram={(item) => setTelegramItem(item)}
+          />
+
+          <PayablesOverviewCard
+            currency={analytics.currency}
+            summary={payablesSummary}
+            missingUpgradesSchema={missingUpgradesSchema}
+            hideBalances={hideBalances}
+            onOpenPayables={() => {
+              setOwedSubtab("payables");
+              setSection("owed");
+            }}
+            onNewPayable={() => setPayableModal({ open: true, item: null })}
+            onAdjustPayable={(item, mode) => setPayableAdjustModal({ item, mode })}
           />
 
           <div className="pw-card">
@@ -892,19 +1035,73 @@ export default function FinanceDashboard({
         />
       )}
 
-      {/* OWED TO ME */}
-      {section === "owed" && (
-        <ReceivablesSection
+      {/* TRENDS */}
+      {section === "trends" && (
+        <FinanceTrendsView
           currency={analytics.currency}
-          accounts={accounts}
-          summary={receivablesSummary}
-          missingReceivablesSchema={missingReceivablesSchema}
+          trends={trends}
           hideBalances={hideBalances}
-          onNewReceivable={() => setReceivableModal({ open: true, item: null })}
-          onEditReceivable={(item) => setReceivableModal({ open: true, item })}
-          onAdjustReceivable={(item, mode) => setReceivableAdjustModal({ item, mode })}
-          onNotify={showToast}
+          onSelectMonth={(m) => {
+            navigateParams(m, analytics.selected_account_id);
+            setSection("overview");
+          }}
         />
+      )}
+
+      {/* OWED TO ME / I OWE */}
+      {section === "owed" && (
+        <div className="space-y-4 mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="fin-pills" role="group" aria-label="Owed view">
+              <button
+                type="button"
+                className="fin-pill"
+                aria-pressed={owedSubtab === "receivables"}
+                onClick={() => setOwedSubtab("receivables")}
+              >
+                Owed to me ({receivablesSummary.open_count})
+              </button>
+              <button
+                type="button"
+                className="fin-pill"
+                aria-pressed={owedSubtab === "payables"}
+                onClick={() => setOwedSubtab("payables")}
+              >
+                I owe ({payablesSummary.open_count})
+              </button>
+            </div>
+            <span className="pw-meta fin-sensitive">
+              Net owed: {hideBalances ? MASKED_AMOUNT : `${analytics.currency} ${formatMoney(receivablesSummary.owed_total - payablesSummary.owed_by_me_total)}`}
+            </span>
+          </div>
+
+          {owedSubtab === "receivables" ? (
+            <ReceivablesSection
+              currency={analytics.currency}
+              accounts={accounts}
+              summary={receivablesSummary}
+              missingReceivablesSchema={missingReceivablesSchema}
+              hideBalances={hideBalances}
+              onNewReceivable={() => setReceivableModal({ open: true, item: null })}
+              onEditReceivable={(item) => setReceivableModal({ open: true, item })}
+              onAdjustReceivable={(item, mode) => setReceivableAdjustModal({ item, mode })}
+              onRemindTelegram={(item) => setTelegramItem(item)}
+              onNotify={showToast}
+            />
+          ) : (
+            <PayablesSection
+              currency={analytics.currency}
+              accounts={accounts}
+              summary={payablesSummary}
+              missingUpgradesSchema={missingUpgradesSchema}
+              hideBalances={hideBalances}
+              onNewPayable={() => setPayableModal({ open: true, item: null })}
+              onEditPayable={(item) => setPayableModal({ open: true, item })}
+              onAdjustPayable={(item, mode) => setPayableAdjustModal({ item, mode })}
+              onNotify={showToast}
+            />
+          )}
+        </div>
       )}
 
       {/* FEES */}
@@ -1076,36 +1273,70 @@ export default function FinanceDashboard({
             <div className="pw-card">
               <div className="pw-section-head">
                 <h2 className="pw-section-title">Unlabeled debits ({reviewQueue.length})</h2>
-                <span className="pw-meta">ATM</span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="pw-btn pw-btn-sm"
+                    disabled={missingUpgradesSchema || rules.length === 0}
+                    onClick={() => {
+                      startTransition(async () => {
+                        const res = await applyRulesToUncategorizedAction();
+                        showToast(res.error ?? res.message ?? "Done.");
+                        router.refresh();
+                      });
+                    }}
+                  >
+                    Run auto-rules
+                  </button>
+                  <button type="button" className="pw-btn pw-btn-sm" onClick={() => setSmsImportOpen(true)}>
+                    <FiZap size={13} aria-hidden="true" /> Import SMS
+                  </button>
+                </div>
               </div>
               <div className="space-y-2">
                 {reviewQueue.map((tx) => {
                   const acct = accountMap.get(tx.account_id);
+                  const quickPick = (slug: string, extra?: { is_atm_cashout?: boolean; is_internal_transfer?: boolean }) => {
+                    startTransition(async () => {
+                      const res = await quickCategorizeTransactionAction(tx.id, slug, extra);
+                      showToast(res.error ?? res.message ?? "Updated.");
+                      router.refresh();
+                    });
+                  };
                   return (
-                    <label key={tx.id} className="fin-alert-row cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={tx.is_atm_cashout}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          startTransition(async () => {
-                            const res = await toggleFinanceAtmAction(tx.id, checked);
-                            if (res.error) showToast(res.error);
-                            else showToast(res.message ?? "Updated.");
-                          });
-                        }}
-                      />
-                      <span className="min-w-0 flex-1 text-sm">
-                        <strong>{tx.counterparty || "Debit (no recipient)"}</strong>
-                        <span className="block pw-meta">
-                          {tx.tx_date} {tx.tx_time ?? ""} · {acct?.name ?? "Account"}
-                          {tx.fee > 0 ? (
-                            <> · fee <span className="fin-sensitive">{formatMaybeHidden(tx.fee, hideBalances)}</span></>
-                          ) : ""}
+                    <div key={tx.id} className="fin-alert-row flex-wrap">
+                      <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          checked={tx.is_atm_cashout}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            startTransition(async () => {
+                              const res = await toggleFinanceAtmAction(tx.id, checked);
+                              if (res.error) showToast(res.error);
+                              else showToast(res.message ?? "Updated.");
+                            });
+                          }}
+                        />
+                        <span className="min-w-0 flex-1 text-sm">
+                          <strong>{tx.counterparty || "Debit (no recipient)"}</strong>
+                          <span className="block pw-meta">
+                            {tx.tx_date} {tx.tx_time ?? ""} · {acct?.name ?? "Account"}
+                            {tx.fee > 0 ? (
+                              <> · fee <span className="fin-sensitive">{formatMaybeHidden(tx.fee, hideBalances)}</span></>
+                            ) : ""}
+                          </span>
                         </span>
-                      </span>
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button type="button" className="fin-quick-chip" onClick={() => quickPick("food-dining")}>Food</button>
+                        <button type="button" className="fin-quick-chip" onClick={() => quickPick("transport")}>Transport</button>
+                        <button type="button" className="fin-quick-chip" onClick={() => quickPick("shop-payment")}>Shop</button>
+                        <button type="button" className="fin-quick-chip" onClick={() => quickPick("atm-cash-out", { is_atm_cashout: true })}>ATM</button>
+                        <button type="button" className="fin-quick-chip" onClick={() => quickPick("internal-transfer", { is_internal_transfer: true })}>Own move</button>
+                      </div>
                       <span className="fin-amt-out fin-sensitive">{formatMaybeHidden(tx.amount, hideBalances)}</span>
-                    </label>
+                    </div>
                   );
                 })}
               </div>
@@ -1415,6 +1646,7 @@ export default function FinanceDashboard({
         accounts={accounts}
         categories={categories}
         projects={projects}
+        notes={notes}
         onClose={() => setEditingTx(null)}
         onSaved={showToast}
       />
@@ -1474,6 +1706,7 @@ export default function FinanceDashboard({
         open={receivableModal.open}
         item={receivableModal.item}
         accounts={accounts}
+        projects={projects}
         defaultCurrency={analytics.currency}
         knownPeople={knownOwedPeople}
         onClose={() => setReceivableModal({ open: false, item: null })}
@@ -1486,6 +1719,51 @@ export default function FinanceDashboard({
         accounts={accounts}
         onClose={() => setReceivableAdjustModal({ item: null, mode: "repaid" })}
         onSaved={showToast}
+      />
+
+      <PayableModal
+        open={payableModal.open}
+        item={payableModal.item}
+        accounts={accounts}
+        defaultCurrency={analytics.currency}
+        onClose={() => setPayableModal({ open: false, item: null })}
+        onSaved={showToast}
+      />
+
+      <PayableAdjustModal
+        item={payableAdjustModal.item}
+        mode={payableAdjustModal.mode}
+        accounts={accounts}
+        onClose={() => setPayableAdjustModal({ item: null, mode: "paid" })}
+        onSaved={showToast}
+      />
+
+      <FinanceSmsImportModal
+        open={smsImportOpen}
+        accounts={accounts}
+        categories={categories}
+        existingTransactions={transactions}
+        rules={rules}
+        hideBalances={hideBalances}
+        onClose={() => setSmsImportOpen(false)}
+        onImported={showToast}
+      />
+
+      <FinanceRulesFxModal
+        open={rulesFxOpen}
+        categories={categories}
+        rules={rules}
+        fxRates={fxRates}
+        missingUpgradesSchema={missingUpgradesSchema}
+        onClose={() => setRulesFxOpen(false)}
+        onSaved={showToast}
+      />
+
+      <FinanceTelegramReminderModal
+        item={telegramItem}
+        botConfigured={telegramBotConfigured}
+        onClose={() => setTelegramItem(null)}
+        onNotify={showToast}
       />
     </div>
   );

@@ -35,6 +35,7 @@ export function ReceivableModal({
   open,
   item,
   accounts,
+  projects = [],
   defaultCurrency,
   knownPeople,
   onClose,
@@ -43,6 +44,7 @@ export function ReceivableModal({
   open: boolean;
   item: FinanceReceivable | null;
   accounts: FinanceAccount[];
+  projects?: { id: string; title: string }[];
   defaultCurrency: string;
   knownPeople: string[];
   onClose: () => void;
@@ -234,6 +236,30 @@ export function ReceivableModal({
               <select name="status" className="pw-select" defaultValue={item.status}>
                 {financeReceivableStatuses.map((s) => (
                   <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="pw-label">
+            Telegram @username or phone (optional)
+            <input
+              name="telegram_handle"
+              type="text"
+              className="pw-input"
+              defaultValue={item?.telegram_handle ?? ""}
+              placeholder="@username or +2519..."
+              maxLength={120}
+            />
+          </label>
+
+          {projects.length > 0 && (
+            <label className="pw-label">
+              Linked project (optional)
+              <select name="project_id" className="pw-select" defaultValue={item?.project_id ?? ""}>
+                <option value="">None</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.title}</option>
                 ))}
               </select>
             </label>

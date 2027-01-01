@@ -43,6 +43,9 @@ export async function upsertFinanceReceivable(
     lent_date: string;
     due_date?: string | null;
     account_id?: string | null;
+    project_id?: string | null;
+    telegram_handle?: string | null;
+    telegram_chat_id?: string | null;
     status?: FinanceReceivableStatus;
     notes?: string;
     recordTx?: boolean;
@@ -58,7 +61,7 @@ export async function upsertFinanceReceivable(
         : "open";
   const finalRepaid = status === "settled" ? amount : amountRepaid;
 
-  const payload = {
+  const basePayload = {
     person: input.person.trim(),
     reason: input.reason?.trim() ?? "",
     amount,
@@ -70,20 +73,37 @@ export async function upsertFinanceReceivable(
     status,
     notes: input.notes?.trim() ?? "",
   };
+  const payload = {
+    ...basePayload,
+    ...(input.project_id !== undefined ? { project_id: input.project_id } : {}),
+    ...(input.telegram_handle !== undefined ? { telegram_handle: input.telegram_handle } : {}),
+    ...(input.telegram_chat_id !== undefined ? { telegram_chat_id: input.telegram_chat_id } : {}),
+  };
 
   if (input.id) {
-    const { data, error } = await client
+    let { data, error } = await client
       .from(RECEIVABLES_TABLE)
       .update(payload)
       .eq("id", input.id)
       .select("*")
       .maybeSingle();
+    if (error && (error.code === "42703" || /project_id|telegram_/i.test(error.message ?? ""))) {
+      ({ data, error } = await client
+        .from(RECEIVABLES_TABLE)
+        .update(basePayload)
+        .eq("id", input.id)
+        .select("*")
+        .maybeSingle());
+    }
     if (error) wrapReceivablesError(error);
     if (!data) throw new Error("Entry not found.");
     return normalizeFinanceReceivable(data as Record<string, unknown>);
   }
 
-  const { data, error } = await client.from(RECEIVABLES_TABLE).insert(payload).select("*").single();
+  let { data, error } = await client.from(RECEIVABLES_TABLE).insert(payload).select("*").single();
+  if (error && (error.code === "42703" || /project_id|telegram_/i.test(error.message ?? ""))) {
+    ({ data, error } = await client.from(RECEIVABLES_TABLE).insert(basePayload).select("*").single());
+  }
   if (error) wrapReceivablesError(error);
   const created = normalizeFinanceReceivable(data as Record<string, unknown>);
 

@@ -13,6 +13,8 @@ import {
   projectUpdateKinds,
 } from "../../../lib/personal/model";
 import { getProject } from "../../../lib/personal/store";
+import { loadProjectFinanceSummary } from "../../../lib/personal/financeUpgradesStore";
+import { FinancePrivacyToggleButton, MaskedAmount } from "../../components/FinanceGlanceCard";
 import WorkspaceForm from "../../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -34,6 +36,7 @@ export default async function PersonalProjectDetailPage({
   if (!data) notFound();
 
   const { project, milestones, updates, tasks, follow_ups, linked_notes, reading_items } = data;
+  const projectFinance = await loadProjectFinanceSummary(client, project.id);
   const today = personalToday();
   const completedMilestones = milestones.filter((m) => m.done).length;
 
@@ -415,6 +418,51 @@ export default async function PersonalProjectDetailPage({
             </section>
           )}
         </div>
+      )}
+
+      {projectFinance.available && (projectFinance.transactions.length > 0 || projectFinance.receivables.length > 0) && (
+        <section className="pw-card mt-4" aria-labelledby="proj-finance">
+          <div className="pw-section-head">
+            <h2 id="proj-finance" className="pw-section-title">Linked finances</h2>
+            <div className="flex items-center gap-2">
+              <FinancePrivacyToggleButton />
+              <Link href="/personal/finance" className="pw-meta hover:underline">Open Finance →</Link>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-4 mb-4">
+            <div>
+              <p className="pw-meta">Received</p>
+              <p className="text-lg font-bold"><MaskedAmount value={projectFinance.income_total} currency={projectFinance.currency} /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Expenses</p>
+              <p className="text-lg font-bold"><MaskedAmount value={projectFinance.expense_total} currency={projectFinance.currency} /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Net</p>
+              <p className="text-lg font-bold"><MaskedAmount value={projectFinance.net} currency={projectFinance.currency} signed /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Open owed</p>
+              <p className="text-lg font-bold"><MaskedAmount value={projectFinance.receivable_open_total} currency={projectFinance.currency} /></p>
+            </div>
+          </div>
+          {projectFinance.transactions.length > 0 && (
+            <ul className="pw-list">
+              {projectFinance.transactions.slice(0, 8).map((tx) => (
+                <li key={tx.id} className="pw-row">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{tx.counterparty || tx.description || tx.category_slug}</p>
+                    <p className="pw-meta">{tx.tx_date} · {tx.category_slug}</p>
+                  </div>
+                  <p className="text-sm font-semibold">
+                    <MaskedAmount value={tx.direction === "in" ? tx.amount : -tx.amount} currency={projectFinance.currency} signed />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );

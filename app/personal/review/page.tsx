@@ -4,6 +4,8 @@ import { FiCalendar } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { addDaysToDate, personalDateSchema, personalToday, weekStartForDate } from "../../lib/personal/model";
 import { buildWeeklyReviewContext, listWeeklyReviews } from "../../lib/personal/store";
+import { loadWeeklyFinanceSnapshot } from "../../lib/personal/financeUpgradesStore";
+import { FinancePrivacyToggleButton, MaskedAmount } from "../components/FinanceGlanceCard";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -26,9 +28,10 @@ export default async function PersonalReviewPage({
     ? weekStartForDate(parsedWeek.data)
     : weekStartForDate(personalToday());
 
-  const [context, { reviews }] = await Promise.all([
+  const [context, { reviews }, money] = await Promise.all([
     buildWeeklyReviewContext(client, selectedWeek),
     listWeeklyReviews(client, { limit: 12 }),
+    loadWeeklyFinanceSnapshot(client, selectedWeek),
   ]);
 
   const existing = context.existing_review;
@@ -94,6 +97,40 @@ export default async function PersonalReviewPage({
           </p>
         </div>
       </section>
+
+      {money.available && (
+        <section className="pw-card mb-6" aria-labelledby="weekly-money">
+          <div className="pw-section-head">
+            <h2 id="weekly-money" className="pw-section-title">Money this week ({money.tx_count} transactions)</h2>
+            <div className="flex items-center gap-2">
+              <FinancePrivacyToggleButton />
+              <Link href="/personal/finance" className="pw-meta hover:underline">Open Finance →</Link>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-5">
+            <div>
+              <p className="pw-meta">In</p>
+              <p className="text-lg font-bold"><MaskedAmount value={money.money_in} currency={money.currency} /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Out</p>
+              <p className="text-lg font-bold"><MaskedAmount value={money.money_out} currency={money.currency} /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Net</p>
+              <p className="text-lg font-bold"><MaskedAmount value={money.net} currency={money.currency} signed /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Fees</p>
+              <p className="text-lg font-bold"><MaskedAmount value={money.fees} currency={money.currency} /></p>
+            </div>
+            <div>
+              <p className="pw-meta">Review · Overdue owed</p>
+              <p className="text-lg font-bold">{money.needs_review_count} · {money.overdue_owed_count}</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="pw-grid-2">
         {/* Snapshot editor */}

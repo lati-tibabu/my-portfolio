@@ -15,6 +15,7 @@ import {
   updateFinanceTransactionAction,
   upsertFinanceAccountAction,
 } from "../actions";
+import { splitFinanceTransactionAction, updateTransactionMetaAction } from "../upgradesActions";
 
 export type EntryMode = "out" | "in" | "transfer";
 
@@ -428,6 +429,7 @@ export function EditTransactionModal({
   accounts,
   categories,
   projects,
+  notes = [],
   onClose,
   onSaved,
 }: {
@@ -435,6 +437,7 @@ export function EditTransactionModal({
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   projects: { id: string; title: string }[];
+  notes?: { id: string; title: string; slug: string }[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -442,11 +445,22 @@ export function EditTransactionModal({
   useDialogSync(Boolean(tx), dialogRef);
 
   const [error, setError] = useState<string | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitParts, setSplitParts] = useState<{ amount: string; category_slug: string; description: string }[]>([]);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     setError(null);
-  }, [tx?.id]);
+    setSplitOpen(false);
+    if (tx) {
+      const half = Math.round((tx.amount / 2) * 100) / 100;
+      const rest = Math.round((tx.amount - half) * 100) / 100;
+      setSplitParts([
+        { amount: String(half), category_slug: tx.category_slug, description: "" },
+        { amount: String(rest), category_slug: "uncategorized", description: "" },
+      ]);
+    }
+  }, [tx]);
 
   if (!tx) return <dialog ref={dialogRef} className="fin-dialog" />;
 
@@ -461,11 +475,23 @@ export function EditTransactionModal({
     form.set("needs_review_present", "1");
     form.set("is_atm_cashout_present", "1");
 
+    const noteIdRaw = form.has("note_id") ? String(form.get("note_id") ?? "").trim() : undefined;
+    const receiptRaw = form.has("receipt_url") ? String(form.get("receipt_url") ?? "").trim() : undefined;
+
     startTransition(async () => {
       const res = await updateFinanceTransactionAction(form);
       if (res.error) {
         setError(res.error);
         return;
+      }
+      if (
+        (noteIdRaw !== undefined && (noteIdRaw || null) !== (tx.note_id ?? null)) ||
+        (receiptRaw !== undefined && (receiptRaw || null) !== (tx.receipt_url ?? null))
+      ) {
+        await updateTransactionMetaAction(tx.id, {
+          ...(noteIdRaw !== undefined ? { note_id: noteIdRaw || null } : {}),
+          ...(receiptRaw !== undefined ? { receipt_url: receiptRaw || null } : {}),
+        });
       }
       onSaved(res.message ?? "Updated.");
       onClose();
@@ -582,8 +608,105 @@ export function EditTransactionModal({
                     </select>
                   </label>
                 )}
+                {notes.length > 0 && (
+                  <label className="pw-label">
+                    Linked note
+                    <select name="note_id" className="pw-select" defaultValue={tx.note_id ?? ""}>
+                      <option value="">None</option>
+                      {notes.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="pw-label">
+                  Receipt URL (optional)
+                  <input name="receipt_url" type="url" className="pw-input" placeholder="https://..." defaultValue={tx.receipt_url ?? ""} />
+                </label>
               </div>
             </details>
+
+            {!tx.is_internal_transfer && tx.amount > 0 && (
+              <details className="fin-editor-group" open={splitOpen} onToggle={(e) => setSplitOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                <summary><FiSliders /> Split transaction <FiChevronDown /></summary>
+                <div className="space-y-2 pt-1">
+                  <p className="pw-meta text-xs">
+                    Split {formatMoney(tx.amount)} across categories.
+                  </p>
+                  {splitParts.map((part, i) => (
+                    <div key={i} className="grid gap-2 sm:grid-cols-[100px_1fr_auto]">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="pw-input py-1.5 text-sm"
+                        value={part.amount}
+                        onChange={(e) => {
+                          const next = [...splitParts];
+                          next[i] = { ...next[i], amount: e.target.value };
+                          setSplitParts(next);
+                        }}
+                        placeholder="0.00"
+                      />
+                      <select
+                        className="pw-select py-1.5 text-sm"
+                        value={part.category_slug}
+                        onChange={(e) => {
+                          const next = [...splitParts];
+                          next[i] = { ...next[i], category_slug: e.target.value };
+                          setSplitParts(next);
+                        }}
+                      >
+                        {categories.map((c) => (
+                          <option key={c.slug} value={c.slug}>{c.name}</option>
+                        ))}
+                      </select>
+                      {splitParts.length > 2 && (
+                        <button
+                          type="button"
+                          className="pw-btn pw-btn-sm"
+                          onClick={() => setSplitParts(splitParts.filter((_, idx) => idx !== i))}
+                        >
+                          <FiX size={13} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      className="pw-btn pw-btn-sm"
+                      onClick={() => setSplitParts([...splitParts, { amount: "", category_slug: "uncategorized", description: "" }])}
+                    >
+                      + Add part
+                    </button>
+                    <button
+                      type="button"
+                      className="pw-btn pw-btn-sm pw-btn-primary"
+                      onClick={() => {
+                        setError(null);
+                        const parsed = splitParts.map((p) => ({
+                          amount: Number(p.amount.replaceAll(",", "")),
+                          category_slug: p.category_slug,
+                          description: p.description || undefined,
+                        }));
+                        startTransition(async () => {
+                          const res = await splitFinanceTransactionAction(tx.id, parsed);
+                          if (res.error) setError(res.error);
+                          else {
+                            onSaved(res.message ?? "Split saved.");
+                            onClose();
+                          }
+                        });
+                      }}
+                    >
+                      Apply split
+                    </button>
+                  </div>
+                </div>
+              </details>
+            )}
             <BalanceOverride balance={tx.reported_balance} />
           </fieldset>
         </div>

@@ -48,6 +48,39 @@ import {
   upsertFinanceRecurring,
   upsertFinanceSavings,
 } from "../personal/financePlanningStore";
+import {
+  computeFinanceReceivablesSummary,
+  financeReceivableSchema,
+  financeReceivableStatuses,
+} from "../personal/financeReceivablesModel";
+import {
+  adjustFinanceReceivable,
+  deleteFinanceReceivable,
+  listFinanceReceivables,
+  setFinanceReceivableStatus,
+  upsertFinanceReceivable,
+} from "../personal/financeReceivablesStore";
+import {
+  computeFinancePayablesSummary,
+  financeFxRateSchema,
+  financePayableSchema,
+  financePayableStatuses,
+  financeRuleSchema,
+  matchFinanceRule,
+} from "../personal/financeUpgradesModel";
+import {
+  adjustFinancePayable,
+  deleteFinancePayable,
+  deleteFinanceRule,
+  listFinanceFxRates,
+  listFinancePayables,
+  listFinanceRules,
+  setFinancePayableStatus,
+  upsertFinanceFxRate,
+  upsertFinancePayable,
+  upsertFinanceRule,
+} from "../personal/financeUpgradesStore";
+import { parseFinanceSms } from "../personal/financeSmsParser";
 import { personalDateSchema, personalIdSchema, personalTimeSchema } from "../personal/model";
 
 const readOnly = { readOnlyHint: true };
@@ -638,5 +671,279 @@ export function registerFinanceTools(
       annotations: destructive,
     },
     ({ id }) => respond(async (client) => { await deleteFinanceBudget(client, id); return { deleted: id }; }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Receivables ("Owed to me")
+  // -------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_finance_receivables",
+    {
+      title: "List money owed to me (receivables)",
+      description: "List receivables (loans/unpaid client amounts owed to you), grouped by person and overdue status.",
+      annotations: readOnly,
+    },
+    () =>
+      respond(async (client) => {
+        const receivables = await listFinanceReceivables(client);
+        return computeFinanceReceivablesSummary({ receivables });
+      }),
+  );
+
+  server.registerTool(
+    "upsert_finance_receivable",
+    {
+      title: "Create or update receivable",
+      description: "Record money someone owes you (optionally linked to a project_id). Set record_tx=true when creating to also log the outflow transaction.",
+      inputSchema: financeReceivableSchema.extend({
+        id: personalIdSchema.optional(),
+        record_tx: z.boolean().optional().default(false),
+      }),
+      annotations: editing,
+    },
+    ({ record_tx, ...input }) =>
+      respond(async (client) => ({ receivable: await upsertFinanceReceivable(client, { ...input, recordTx: record_tx }) })),
+  );
+
+  server.registerTool(
+    "adjust_finance_receivable",
+    {
+      title: "Record repayment or lend more",
+      description: "Record a partial/full repayment or lend more on an existing receivable. Optionally pass account_id to log the cash transaction.",
+      inputSchema: {
+        id: personalIdSchema,
+        amount: z.coerce.number().finite().positive(),
+        mode: z.enum(["repaid", "lent_more"]).default("repaid"),
+        account_id: personalIdSchema.nullable().optional(),
+        tx_date: personalDateSchema.optional(),
+      },
+      annotations: write,
+    },
+    ({ id, amount, mode, account_id, tx_date }) =>
+      respond((client) => adjustFinanceReceivable(client, id, { amount, mode, accountId: account_id, txDate: tx_date })),
+  );
+
+  server.registerTool(
+    "set_finance_receivable_status",
+    {
+      title: "Set receivable status",
+      description: "Mark a receivable as open, settled, or forgiven.",
+      inputSchema: {
+        id: personalIdSchema,
+        status: z.enum(financeReceivableStatuses),
+      },
+      annotations: editing,
+    },
+    ({ id, status }) => respond((client) => setFinanceReceivableStatus(client, id, status)),
+  );
+
+  server.registerTool(
+    "delete_finance_receivable",
+    {
+      title: "Delete receivable",
+      description: "Delete a receivable record by ID.",
+      inputSchema: { id: personalIdSchema },
+      annotations: destructive,
+    },
+    ({ id }) => respond(async (client) => { await deleteFinanceReceivable(client, id); return { deleted: id }; }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Payables ("Money I owe")
+  // -------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_finance_payables",
+    {
+      title: "List money I owe (payables)",
+      description: "List payables/debts you owe others, grouped by person and overdue status.",
+      annotations: readOnly,
+    },
+    () =>
+      respond(async (client) => {
+        const [payables, fxRates] = await Promise.all([
+          listFinancePayables(client),
+          listFinanceFxRates(client).catch(() => []),
+        ]);
+        return computeFinancePayablesSummary({ payables, fxRates });
+      }),
+  );
+
+  server.registerTool(
+    "upsert_finance_payable",
+    {
+      title: "Create or update payable",
+      description: "Record money you owe someone (debt, bill, loan). Set record_tx=true when creating to also log the inflow.",
+      inputSchema: financePayableSchema.extend({
+        id: personalIdSchema.optional(),
+        record_tx: z.boolean().optional().default(false),
+      }),
+      annotations: editing,
+    },
+    ({ record_tx, ...input }) =>
+      respond(async (client) => ({ payable: await upsertFinancePayable(client, { ...input, recordTx: record_tx }) })),
+  );
+
+  server.registerTool(
+    "adjust_finance_payable",
+    {
+      title: "Record debt payment or borrow more",
+      description: "Record a partial/full payment or add to what you owe. Optionally pass account_id to log the transaction.",
+      inputSchema: {
+        id: personalIdSchema,
+        amount: z.coerce.number().finite().positive(),
+        mode: z.enum(["paid", "borrowed_more"]).default("paid"),
+        account_id: personalIdSchema.nullable().optional(),
+        tx_date: personalDateSchema.optional(),
+      },
+      annotations: write,
+    },
+    ({ id, amount, mode, account_id, tx_date }) =>
+      respond((client) => adjustFinancePayable(client, id, { amount, mode, accountId: account_id, txDate: tx_date })),
+  );
+
+  server.registerTool(
+    "set_finance_payable_status",
+    {
+      title: "Set payable status",
+      description: "Mark a payable as open, settled, or forgiven.",
+      inputSchema: {
+        id: personalIdSchema,
+        status: z.enum(financePayableStatuses),
+      },
+      annotations: editing,
+    },
+    ({ id, status }) => respond((client) => setFinancePayableStatus(client, id, status)),
+  );
+
+  server.registerTool(
+    "delete_finance_payable",
+    {
+      title: "Delete payable",
+      description: "Delete a payable record by ID.",
+      inputSchema: { id: personalIdSchema },
+      annotations: destructive,
+    },
+    ({ id }) => respond(async (client) => { await deleteFinancePayable(client, id); return { deleted: id }; }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Counterparty Rules, FX Rates & SMS Parser
+  // -------------------------------------------------------------------------
+
+  server.registerTool(
+    "list_finance_rules",
+    {
+      title: "List auto-categorization rules",
+      description: "List saved counterparty/description rules used to auto-categorize transactions.",
+      annotations: readOnly,
+    },
+    () => respond(async (client) => ({ rules: await listFinanceRules(client) })),
+  );
+
+  server.registerTool(
+    "upsert_finance_rule",
+    {
+      title: "Create or update auto-categorization rule",
+      description: "Create or update a counterparty auto-categorization rule.",
+      inputSchema: financeRuleSchema.extend({ id: personalIdSchema.optional() }),
+      annotations: editing,
+    },
+    (input) => respond(async (client) => ({ rule: await upsertFinanceRule(client, input) })),
+  );
+
+  server.registerTool(
+    "delete_finance_rule",
+    {
+      title: "Delete auto-categorization rule",
+      description: "Delete a counterparty rule by ID.",
+      inputSchema: { id: personalIdSchema },
+      annotations: destructive,
+    },
+    ({ id }) => respond(async (client) => { await deleteFinanceRule(client, id); return { deleted: id }; }),
+  );
+
+  server.registerTool(
+    "list_finance_fx_rates",
+    {
+      title: "List FX exchange rates",
+      description: "List currency exchange rates relative to base currency (ETB).",
+      annotations: readOnly,
+    },
+    () => respond(async (client) => ({ rates: await listFinanceFxRates(client) })),
+  );
+
+  server.registerTool(
+    "upsert_finance_fx_rate",
+    {
+      title: "Set FX exchange rate",
+      description: "Set the manual conversion rate of a currency to ETB (e.g. USD = 125).",
+      inputSchema: financeFxRateSchema,
+      annotations: editing,
+    },
+    (input) => respond(async (client) => ({ rate: await upsertFinanceFxRate(client, input) })),
+  );
+
+  server.registerTool(
+    "parse_finance_sms",
+    {
+      title: "Parse Ethiopian bank/wallet SMS messages",
+      description:
+        "Parse raw or exported SMS messages for Telebirr (English & Afaan Oromo), CBE, and Siinqee Bank (merging SIINQEE Plus companions and detecting cross-account internal transfers). Set import_now=true to immediately insert deduplicated transactions using matching accounts and active rules.",
+      inputSchema: {
+        text: z.string().trim().min(10).max(500_000),
+        provider: z.enum(["auto", "telebirr", "cbe", "siinqee"]).optional().default("auto"),
+        import_now: z.boolean().optional().default(false),
+      },
+      annotations: write,
+    },
+    ({ text, provider, import_now }) =>
+      respond(async (client) => {
+        const parsed = parseFinanceSms(text, provider);
+        if (!import_now) return parsed;
+        const [accounts, rules] = await Promise.all([
+          listFinanceAccounts(client, { includeArchived: true }),
+          listFinanceRules(client).catch(() => []),
+        ]);
+        const acctByProvider = (prov: string) =>
+          accounts.find((a) => a.slug.toLowerCase().includes(prov) || a.name.toLowerCase().includes(prov))?.id;
+        const rows = parsed.transactions
+          .map((tx) => {
+            const account_id = acctByProvider(tx.provider);
+            if (!account_id) return null;
+            const rule = matchFinanceRule(tx, rules);
+            const transfer_account_id = tx.transfer_target_provider ? acctByProvider(tx.transfer_target_provider) ?? null : null;
+            return {
+              account_id,
+              tx_date: tx.tx_date,
+              tx_time: tx.tx_time,
+              direction: tx.direction,
+              amount: tx.amount,
+              fee: tx.fee,
+              fee_estimated: tx.fee_estimated,
+              category_slug: rule?.category_slug ?? tx.category_slug,
+              counterparty: tx.counterparty,
+              description: tx.description,
+              reported_balance: tx.reported_balance,
+              is_internal_transfer: rule?.is_internal_transfer || tx.is_internal_transfer,
+              transfer_account_id,
+              needs_review: rule ? false : tx.needs_review,
+              is_atm_cashout: rule?.is_atm_cashout || tx.is_atm_cashout,
+              tags: [...new Set([...tx.tags, ...(rule?.tags ?? [])])],
+              external_ref: tx.external_ref,
+              source: "sms" as const,
+            };
+          })
+          .filter((r): r is NonNullable<typeof r> => r !== null);
+        const result = await bulkImportFinanceTransactions(client, rows);
+        return {
+          ...result,
+          parsed_count: parsed.transactions.length,
+          skipped_notices: parsed.skipped.length,
+          internal_transfer_pairs: parsed.internal_transfer_pairs,
+          merged_companions: parsed.merged_companions,
+        };
+      }),
   );
 }

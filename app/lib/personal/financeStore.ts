@@ -28,6 +28,17 @@ import {
   type FinanceReceivablesSummary,
 } from "./financeReceivablesModel";
 import { loadFinanceReceivablesData } from "./financeReceivablesStore";
+import {
+  computeConvertedAccountTotal,
+  computeFinancePayablesSummary,
+  computeMonthlyTrends,
+  type FinanceFxRate,
+  type FinancePayable,
+  type FinancePayablesSummary,
+  type FinanceRule,
+  type FinanceTrendsSummary,
+} from "./financeUpgradesModel";
+import { loadFinanceUpgradesData } from "./financeUpgradesStore";
 
 const ACCOUNTS_TABLE = "personal_finance_accounts";
 const CATEGORIES_TABLE = "personal_finance_categories";
@@ -561,16 +572,28 @@ export async function loadFinanceWorkspace(
   planning: FinancePlanningSummary;
   receivables: FinanceReceivable[];
   receivablesSummary: FinanceReceivablesSummary;
+  missingUpgradesSchema: boolean;
+  payables: FinancePayable[];
+  payablesSummary: FinancePayablesSummary;
+  rules: FinanceRule[];
+  fxRates: FinanceFxRate[];
+  trends: FinanceTrendsSummary;
+  convertedTotal: number;
+  hasForeignCurrency: boolean;
+  missingFxCurrencies: string[];
+  notes: { id: string; title: string; slug: string }[];
 }> {
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const [accounts, categories, transactions, projectsRes, planningData, receivablesData] = await Promise.all([
+    const [accounts, categories, transactions, projectsRes, planningData, receivablesData, upgradesData, notesRes] = await Promise.all([
       listFinanceAccounts(client, { includeArchived: true }),
       listFinanceCategories(client),
       listAllFinanceTransactions(client),
       client.from("personal_projects").select("id,title").order("title", { ascending: true }).limit(100),
       loadFinancePlanningData(client),
       loadFinanceReceivablesData(client),
+      loadFinanceUpgradesData(client),
+      client.from("notes").select("id,title,slug").order("updated_at", { ascending: false }).limit(80),
     ]);
 
     const monthSet = new Set<string>(transactions.map((t) => t.tx_date.slice(0, 7)));
@@ -616,10 +639,28 @@ export async function loadFinanceWorkspace(
       today,
     });
 
+    const payablesSummary = computeFinancePayablesSummary({
+      payables: upgradesData.payables,
+      currency: analytics.currency,
+      fxRates: upgradesData.fxRates,
+      today,
+    });
+
+    const trends = computeMonthlyTrends({
+      transactions,
+      selectedMonth: chosenMonth,
+      selectedAccountId: validAccountId,
+      monthsCount: 12,
+      categories,
+    });
+
+    const fxTotal = computeConvertedAccountTotal(analytics.accounts, upgradesData.fxRates, analytics.currency);
+
     return {
       missingSchema: false,
       missingPlanningSchema: planningData.missingPlanningSchema,
       missingReceivablesSchema: receivablesData.missingReceivablesSchema,
+      missingUpgradesSchema: upgradesData.missingUpgradesSchema,
       accounts,
       categories,
       transactions,
@@ -633,6 +674,15 @@ export async function loadFinanceWorkspace(
       planning,
       receivables: receivablesData.receivables,
       receivablesSummary,
+      payables: upgradesData.payables,
+      payablesSummary,
+      rules: upgradesData.rules,
+      fxRates: upgradesData.fxRates,
+      trends,
+      convertedTotal: fxTotal.total,
+      hasForeignCurrency: fxTotal.hasForeignCurrency,
+      missingFxCurrencies: fxTotal.missingCurrencies,
+      notes: ((notesRes.data ?? []) as { id: string; title: string; slug: string }[]),
     };
   } catch (error) {
     if (isFinanceSchemaMissing(error) || (error instanceof Error && error.message === FINANCE_MIGRATION_HINT)) {
@@ -653,6 +703,7 @@ export async function loadFinanceWorkspace(
         missingSchema: true,
         missingPlanningSchema: true,
         missingReceivablesSchema: true,
+        missingUpgradesSchema: true,
         accounts: [],
         categories: fallbackCats,
         transactions: [],
@@ -682,6 +733,24 @@ export async function loadFinanceWorkspace(
           currency: analytics.currency,
           today,
         }),
+        payables: [],
+        payablesSummary: computeFinancePayablesSummary({
+          payables: [],
+          currency: analytics.currency,
+          today,
+        }),
+        rules: [],
+        fxRates: [],
+        trends: computeMonthlyTrends({
+          transactions: [],
+          selectedMonth: currentMonth,
+          monthsCount: 12,
+          categories: fallbackCats,
+        }),
+        convertedTotal: 0,
+        hasForeignCurrency: false,
+        missingFxCurrencies: [],
+        notes: [],
       };
     }
     throw error;

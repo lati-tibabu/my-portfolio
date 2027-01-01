@@ -9,6 +9,7 @@ import {
   FiEdit2,
   FiPlus,
   FiRotateCcw,
+  FiSend,
   FiUsers,
 } from "react-icons/fi";
 import type { FinanceAccount } from "../../../lib/personal/financeModel";
@@ -47,6 +48,7 @@ export function ReceivablesOverviewCard({
   onOpenOwed,
   onNewReceivable,
   onAdjustReceivable,
+  onRemindTelegram,
 }: {
   currency: string;
   summary: FinanceReceivablesSummary;
@@ -55,6 +57,7 @@ export function ReceivablesOverviewCard({
   onOpenOwed: () => void;
   onNewReceivable: () => void;
   onAdjustReceivable: (item: ReceivableComputed, mode: "repaid" | "lent_more") => void;
+  onRemindTelegram?: (item: ReceivableComputed) => void;
 }) {
   if (missingReceivablesSchema) return null;
 
@@ -107,6 +110,17 @@ export function ReceivablesOverviewCard({
                   {item.currency !== currency ? `${item.currency} ` : ""}
                   {formatMaybeHidden(item.remaining, hideBalances)}
                 </span>
+                {onRemindTelegram && (
+                  <button
+                    type="button"
+                    className="fin-mini-check"
+                    title="Remind on Telegram"
+                    aria-label={`Remind ${item.person} on Telegram`}
+                    onClick={() => onRemindTelegram(item)}
+                  >
+                    <FiSend size={13} aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="fin-mini-check"
@@ -135,6 +149,7 @@ export function ReceivablesSection({
   onNewReceivable,
   onEditReceivable,
   onAdjustReceivable,
+  onRemindTelegram,
   onNotify,
 }: {
   currency: string;
@@ -145,6 +160,7 @@ export function ReceivablesSection({
   onNewReceivable: () => void;
   onEditReceivable: (item: FinanceReceivable) => void;
   onAdjustReceivable: (item: ReceivableComputed, mode: "repaid" | "lent_more") => void;
+  onRemindTelegram?: (item: ReceivableComputed) => void;
   onNotify: (msg: string) => void;
 }) {
   const [statusFilter, setStatusFilter] = useState<"open" | "settled" | "all">("open");
@@ -352,6 +368,17 @@ export function ReceivablesSection({
                     <div className="fin-item-actions">
                       {isOpen ? (
                         <>
+                          {onRemindTelegram && (
+                            <button
+                              type="button"
+                              className="pw-btn pw-btn-sm"
+                              title="Send Telegram reminder"
+                              disabled={pending}
+                              onClick={() => onRemindTelegram(item)}
+                            >
+                              <FiSend size={13} aria-hidden="true" /> Remind
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="pw-btn pw-btn-sm"

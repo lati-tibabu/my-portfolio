@@ -25,6 +25,9 @@ export const financeReceivableSchema = z
     lent_date: personalDateSchema,
     due_date: personalDateSchema.nullable().default(null),
     account_id: personalIdSchema.nullable().default(null),
+    project_id: personalIdSchema.nullable().default(null),
+    telegram_handle: z.string().trim().max(120).nullable().optional().default(null),
+    telegram_chat_id: z.string().trim().max(64).nullable().optional().default(null),
     status: z.enum(financeReceivableStatuses).default("open"),
     notes: z.string().trim().max(2000).default(""),
   })
@@ -43,6 +46,9 @@ export type FinanceReceivable = {
   lent_date: string;
   due_date: string | null;
   account_id: string | null;
+  project_id?: string | null;
+  telegram_handle?: string | null;
+  telegram_chat_id?: string | null;
   status: FinanceReceivableStatus;
   notes: string;
   created_at: string;
@@ -107,6 +113,9 @@ export function normalizeFinanceReceivable(row: Record<string, unknown>): Financ
     lent_date: String(row.lent_date),
     due_date: row.due_date ? String(row.due_date) : null,
     account_id: row.account_id ? String(row.account_id) : null,
+    project_id: row.project_id ? String(row.project_id) : null,
+    telegram_handle: row.telegram_handle ? String(row.telegram_handle) : null,
+    telegram_chat_id: row.telegram_chat_id ? String(row.telegram_chat_id) : null,
     status: (financeReceivableStatuses.includes(row.status as FinanceReceivableStatus)
       ? row.status
       : "open") as FinanceReceivableStatus,

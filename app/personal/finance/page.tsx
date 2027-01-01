@@ -27,11 +27,12 @@ export default async function PersonalFinancePage({
   const accountId = typeof params.account === "string" && params.account.trim() ? params.account.trim() : null;
 
   const data = await loadFinanceWorkspace(client, { month, accountId });
+  const telegramBotConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim());
 
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: restoreHideBalances }} />
-      <FinanceDashboard {...data} />
+      <FinanceDashboard {...data} telegramBotConfigured={telegramBotConfigured} />
     </>
   );
 }

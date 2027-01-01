@@ -1805,3 +1805,127 @@
   color: var(--cd-on-surface-variant);
   font: 500 0.8rem/1 var(--font-mono), monospace;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Upgrades: SMS Importer, Rules/FX, Payables modals & MoM badges             */
+/* -------------------------------------------------------------------------- */
+
+.fin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(10, 14, 24, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.fin-modal {
+  width: min(520px, 100%);
+  max-height: min(90vh, 840px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-lowest);
+  color: var(--cd-on-surface);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.fin-modal-wide {
+  width: min(920px, 100%);
+}
+
+.fin-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--cd-outline-variant);
+}
+
+.fin-modal-body {
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.fin-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-low);
+}
+
+.fin-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: var(--cd-on-surface-variant);
+  cursor: pointer;
+}
+
+.fin-icon-btn:hover {
+  background: var(--cd-surface-high);
+  color: var(--cd-on-surface);
+}
+
+.fin-mom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  margin-left: 0.35rem;
+  background: var(--cd-surface-high);
+  color: var(--cd-on-surface-variant);
+}
+
+.fin-mom-good {
+  background: color-mix(in srgb, var(--fin-in) 14%, transparent);
+  color: var(--fin-in);
+}
+
+.fin-mom-warn {
+  background: color-mix(in srgb, var(--fin-fee) 14%, transparent);
+  color: var(--fin-fee);
+}
+
+.fin-quick-chip {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-low);
+  color: var(--cd-on-surface-variant);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-quick-chip:hover {
+  border-color: var(--cd-primary);
+  color: var(--cd-on-surface);
+}
+
+.fin-kbd {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  padding: 0.08rem 0.35rem;
+  border-radius: 5px;
+  border: 1px solid var(--cd-outline-variant);
+  background: var(--cd-surface-low);
+  color: var(--cd-on-surface-variant);
+}

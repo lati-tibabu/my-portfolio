@@ -184,6 +184,9 @@ export type FinanceTransaction = {
   is_atm_cashout: boolean;
   tags: string[];
   project_id: string | null;
+  note_id?: string | null;
+  receipt_url?: string | null;
+  split_group_id?: string | null;
   external_ref: string | null;
   source: (typeof financeSources)[number];
   created_at: string;
@@ -270,6 +273,9 @@ export function normalizeFinanceTransaction(row: Record<string, unknown>): Finan
     is_atm_cashout: Boolean(row.is_atm_cashout),
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
     project_id: row.project_id ? String(row.project_id) : null,
+    note_id: row.note_id ? String(row.note_id) : null,
+    receipt_url: row.receipt_url ? String(row.receipt_url) : null,
+    split_group_id: row.split_group_id ? String(row.split_group_id) : null,
     external_ref: row.external_ref ? String(row.external_ref) : null,
     source: (row.source as FinanceTransaction["source"]) || "manual",
     created_at: String(row.created_at ?? ""),

@@ -6,6 +6,7 @@ import { requirePersonalAdmin } from "../lib/personalAuth";
 import { formatDay, loadDashboard, type ChartPoint } from "../lib/personal/dashboard";
 import { personalTimezone } from "../lib/personal/model";
 import { BarChart, LineChart } from "./components/Charts";
+import { FinanceGlanceCard } from "./components/FinanceGlanceCard";
 import WorkspaceForm from "./components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -102,6 +103,17 @@ export default async function PersonalPage() {
           </div>
         </section>
       </div>
+
+      {data.finance.available && (
+        <FinanceGlanceCard
+          currency={data.finance.currency}
+          safeToSpend={data.finance.safe_to_spend}
+          netWorth={data.finance.net_worth}
+          dueSoonCount={data.finance.due_soon_count}
+          overdueOwedCount={data.finance.overdue_receivables.length + data.finance.overdue_payables.length}
+          needsReviewCount={data.finance.needs_review_count}
+        />
+      )}
     </div>
   );
 }

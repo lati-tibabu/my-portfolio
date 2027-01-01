@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDaysToDate, daysBetweenDates, personalToday, weekStartForDate, type PersonalProject } from "./model";
 import { buildTodayBrief } from "./store";
+import { loadFinanceCrossWorkspaceSnapshot } from "./financeUpgradesStore";
 
 const WEEKS = 8;
 const ACTIVITY_DAYS = 30;
@@ -42,8 +43,9 @@ export async function loadDashboard(client: SupabaseClient, now = new Date()) {
   // A day early, because timestamps are UTC and the days below are local.
   const since = `${addDaysToDate(firstWeek, -1)}T00:00:00Z`;
 
-  const [brief, tasks, milestones, followUps, captures, notes, viewings, activeProjects] = await Promise.all([
+  const [brief, finance, tasks, milestones, followUps, captures, notes, viewings, activeProjects] = await Promise.all([
     buildTodayBrief(client, now),
+    loadFinanceCrossWorkspaceSnapshot(client, now),
     rows<{ completed_at: string }>("tasks", client.from("personal_tasks").select("completed_at").gte("completed_at", since)),
     rows<{ done_at: string }>("milestones", client.from("personal_project_milestones").select("done_at").gte("done_at", since)),
     rows<{ completed_at: string }>("follow-ups", client.from("personal_follow_ups").select("completed_at").gte("completed_at", since)),
@@ -98,6 +100,7 @@ export async function loadDashboard(client: SupabaseClient, now = new Date()) {
     today,
     todayIndex: daysBetweenDates(thisWeek, today),
     brief,
+    finance,
     activeProjects: activeProjects.count ?? 0,
     doneThisWeek,
     doneTotal: tasksByWeek[WEEKS - 1].value,
