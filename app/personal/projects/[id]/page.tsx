@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowLeft, FiArrowUpRight, FiCheck, FiTrash2 } from "react-icons/fi";
+import { FiArrowUpRight, FiCheck, FiTrash2 } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../lib/personalAuth";
 import {
   isFollowUpStale,
@@ -15,6 +15,7 @@ import {
 import { getProject } from "../../../lib/personal/store";
 import { loadProjectFinanceSummary } from "../../../lib/personal/financeUpgradesStore";
 import { FinancePrivacyToggleButton, MaskedAmount } from "../../components/FinanceGlanceCard";
+import PersonalBreadcrumb from "../../components/PersonalBreadcrumb";
 import WorkspaceForm from "../../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -42,9 +43,7 @@ export default async function PersonalProjectDetailPage({
 
   return (
     <div className="pw-shell">
-      <Link href="/personal/projects" className="pw-meta mb-4 inline-flex items-center gap-1.5 hover:underline">
-        <FiArrowLeft size={14} aria-hidden="true" /> All projects
-      </Link>
+      <PersonalBreadcrumb items={[{ label: "Projects", href: "/personal/projects" }, { label: project.title }]} />
 
       <div className="pw-head">
         <div>

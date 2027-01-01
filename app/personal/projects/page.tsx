@@ -10,6 +10,7 @@ import {
   projectStatuses,
 } from "../../lib/personal/model";
 import { listProjects } from "../../lib/personal/store";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -41,6 +42,7 @@ export default async function PersonalProjectsPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Projects" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Workspace</p>

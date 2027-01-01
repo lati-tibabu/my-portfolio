@@ -3,10 +3,11 @@ import { FiClock, FiStar, FiUser } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../lib/personalAuth";
 import { movieIdSchema } from "../../../lib/movies/model";
 import { getMovie, listMovieViewings } from "../../../lib/movies/store";
+import PersonalBreadcrumb from "../../components/PersonalBreadcrumb";
 import Artwork from "../components/Artwork";
 import MovieEditor from "../components/MovieEditor";
 import PosterViewer from "../components/PosterViewer";
-import { MovieBack, pageNumber } from "../components/Screen";
+import { moviesPath, pageNumber } from "../components/Screen";
 import Trailer from "../components/Trailer";
 import WatchHistory from "../components/WatchHistory";
 
@@ -30,7 +31,7 @@ export default async function MovieDetailPage({ params, searchParams }: {
   return (
     <div className="movie-detail-scene">
       <div className="movie-shell">
-        <MovieBack />
+        <PersonalBreadcrumb items={[{ label: "Movies", href: moviesPath }, { label: movie.title }]} />
         <section className="movie-detail-hero" aria-labelledby="movie-title">
           {backdrop && <Artwork className="movie-detail-art" source={backdrop} priority sizes="(max-width: 680px) 100vw, 45vw" />}
           <div className="movie-detail-heading">

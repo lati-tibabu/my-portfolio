@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FiArrowUpRight, FiCheck, FiClock, FiPlus, FiSearch, FiStar } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { listMovieCards } from "../../lib/movies/store";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import Artwork from "./components/Artwork";
 import { MovieEmpty, MovieNav, MoviePagination, moviesPath, pageNumber } from "./components/Screen";
 
@@ -36,6 +37,7 @@ export default async function MoviesPage({ searchParams }: {
 
   return (
     <div className="movie-shell movie-library">
+      <PersonalBreadcrumb items={[{ label: "Movies" }]} />
       <header className="movie-page-heading">
         <h1 className="pw-title">Movies</h1>
         <Link href={`${moviesPath}/new`} className="pw-btn pw-btn-primary">

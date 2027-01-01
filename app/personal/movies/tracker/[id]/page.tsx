@@ -5,12 +5,13 @@ import { requirePersonalAdmin } from "../../../../lib/personalAuth";
 import { movieIdSchema } from "../../../../lib/movies/model";
 import { describeMovieSchedule, movieToday, planMovieSessions } from "../../../../lib/movies/schedule";
 import { getMovieProject, getMovieProjectQueue } from "../../../../lib/movies/store";
+import PersonalBreadcrumb from "../../../components/PersonalBreadcrumb";
 import ActionForm from "../../components/ActionForm";
 import Artwork from "../../components/Artwork";
 import { ProjectFields } from "../../components/Fields";
 import ProjectDialog from "../../components/ProjectDialog";
 import QueueEditor from "../../components/QueueEditor";
-import { MovieBack, MoviePagination, moviesPath, pageNumber, Progress, trackerPath } from "../../components/Screen";
+import { MoviePagination, moviesPath, pageNumber, Progress, trackerPath } from "../../components/Screen";
 
 const queueLimit = 8;
 const displayDay = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -53,7 +54,7 @@ export default async function MovieProjectPage({ params, searchParams }: {
   return (
     <div className="movie-shell movie-project">
       <div className="movie-project-toolbar">
-        <MovieBack tracker />
+        <PersonalBreadcrumb items={[{ label: "Movies", href: moviesPath }, { label: "Watch tracker", href: trackerPath }, { label: project.title }]} />
         <ProjectDialog mode="settings" title={project.title}>
           <ProjectFields project={project} today={movieToday(project.timezone)} />
           <ActionForm action="deleteProject" className="movie-editor-delete"

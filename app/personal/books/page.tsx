@@ -4,6 +4,7 @@ import { FiArrowUpRight, FiBookOpen, FiCheck, FiTrash2 } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { readingKinds, readingStatuses } from "../../lib/personal/model";
 import { listProjects, listReadingItems } from "../../lib/personal/store";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -39,6 +40,7 @@ export default async function PersonalBooksPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Books" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Library</p>

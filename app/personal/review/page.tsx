@@ -6,6 +6,7 @@ import { addDaysToDate, personalDateSchema, personalToday, weekStartForDate } fr
 import { buildWeeklyReviewContext, listWeeklyReviews } from "../../lib/personal/store";
 import { loadWeeklyFinanceSnapshot } from "../../lib/personal/financeUpgradesStore";
 import { FinancePrivacyToggleButton, MaskedAmount } from "../components/FinanceGlanceCard";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function PersonalReviewPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Weekly review" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Workspace</p>

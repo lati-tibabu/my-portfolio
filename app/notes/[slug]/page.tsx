@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { FiArrowLeft, FiArrowUpRight, FiGlobe } from "react-icons/fi";
+import { FiArrowUpRight, FiGlobe } from "react-icons/fi";
 import FullPageHtml from "../../components/FullPageHtml";
 import HeadingRail from "../../components/HeadingRail";
 import NoteContent from "../../components/NoteContent";
@@ -9,7 +9,7 @@ import NoteCover from "../../components/NoteCover";
 import { loadNoteBySlug, readingMinutes } from "../../lib/notes";
 import { noteShareUrl } from "../../lib/noteLinks";
 import { isFullPageNote } from "../../lib/notesShared";
-import { NoteLinkIcon } from "../NotesNavigation";
+import PersonalBreadcrumb from "../../personal/components/PersonalBreadcrumb";
 import { NotePageSkeleton } from "../NotesSkeleton";
 
 export const dynamic = "force-dynamic";
@@ -61,9 +61,10 @@ async function NoteReader({ params }: PageProps) {
       <div data-full-page-note className="note-print-page fixed inset-0 flex flex-col bg-[var(--color-background)] text-[var(--color-on-background)]">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--color-surface-border)] px-4 py-2 print:hidden">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href="/notes" className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-electric-blue)]">
-              ← All notes
-            </Link>
+            <PersonalBreadcrumb
+              items={[{ label: "Notes", href: "/notes" }, { label: note.title }]}
+              className="!mb-0"
+            />
             {publicLink}
           </div>
           {actions}
@@ -78,9 +79,10 @@ async function NoteReader({ params }: PageProps) {
   return (
     <div className="note-print-page notes-reader">
       <div className="notes-reader-bar print:hidden">
-        <Link href="/notes" className="pw-btn">
-          <NoteLinkIcon><FiArrowLeft aria-hidden="true" /></NoteLinkIcon> All notes
-        </Link>
+        <PersonalBreadcrumb
+          items={[{ label: "Notes", href: "/notes" }, { label: note.title }]}
+          className="!mb-0"
+        />
         {actions}
       </div>
       <article>

@@ -10,6 +10,7 @@ import {
   taskKinds,
 } from "../../lib/personal/model";
 import { listFollowUps, listProjects, listTasks } from "../../lib/personal/store";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -47,6 +48,7 @@ export default async function PersonalFollowUpsPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Tasks & follow-ups" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Workspace</p>

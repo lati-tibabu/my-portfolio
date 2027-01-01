@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowLeft, FiPlus, FiTrash2 } from "react-icons/fi";
+import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../../lib/personalAuth";
 import { playlistShareUrl } from "../../../lib/personal/playlistsModel";
 import { getPlaylistByIdOrSlug } from "../../../lib/personal/playlistsStore";
+import PersonalBreadcrumb from "../../components/PersonalBreadcrumb";
 import PlaylistForm from "../components/PlaylistForm";
 import PlaylistPlayer from "../components/PlaylistPlayer";
 import PlaylistShareControl from "../components/PlaylistShareControl";
@@ -32,9 +33,7 @@ export default async function PersonalPlaylistDetailPage({
 
   return (
     <div className="pw-shell">
-      <Link href="/personal/playlists" className="pw-meta mb-4 inline-flex items-center gap-1.5 hover:underline">
-        <FiArrowLeft size={14} aria-hidden="true" /> All playlists
-      </Link>
+      <PersonalBreadcrumb items={[{ label: "Playlists", href: "/personal/playlists" }, { label: playlist.name }]} />
 
       <div className="pw-head">
         <div>

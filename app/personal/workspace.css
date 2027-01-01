@@ -654,3 +654,68 @@ a.pw-badge:hover {
 
 /* Lines up with the header of shared pages. */
 .shared-playlist .pw-shell { max-width: 1120px; padding-top: 48px; }
+
+/* Breadcrumb trail for backtracing across personal pages (excluding Finance). */
+.pw-breadcrumb {
+  margin-bottom: 16px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--cd-on-surface-variant);
+}
+
+.pw-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pw-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pw-breadcrumb a {
+  color: var(--cd-on-surface-variant);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 120ms ease-out;
+}
+
+.pw-breadcrumb a:hover {
+  color: var(--cd-on-surface);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pw-breadcrumb a:focus-visible {
+  outline: 2px solid var(--cd-primary-container);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.pw-breadcrumb [aria-current="page"] {
+  color: var(--cd-on-surface);
+  font-weight: 500;
+  max-width: min(46ch, 70vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pw-breadcrumb-sep {
+  flex: none;
+  color: var(--cd-outline);
+}
+
+@media print {
+  .pw-breadcrumb {
+    display: none;
+  }
+}

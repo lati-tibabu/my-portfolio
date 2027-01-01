@@ -4,8 +4,9 @@ import { requirePersonalAdmin } from "../../../lib/personalAuth";
 import { defaultMovieTimezone } from "../../../lib/movies/model";
 import { describeMovieSchedule, movieToday } from "../../../lib/movies/schedule";
 import { listMovieProjects } from "../../../lib/movies/store";
+import PersonalBreadcrumb from "../../components/PersonalBreadcrumb";
 import { ProjectFields } from "../components/Fields";
-import { MovieEmpty, MovieNav, MoviePagination, pageNumber, Progress, trackerPath } from "../components/Screen";
+import { MovieEmpty, MovieNav, MoviePagination, moviesPath, pageNumber, Progress, trackerPath } from "../components/Screen";
 
 const limit = 18;
 
@@ -20,6 +21,7 @@ export default async function MovieTrackerPage({ searchParams }: {
 
   return (
     <div className="movie-shell movie-tracker">
+      <PersonalBreadcrumb items={[{ label: "Movies", href: moviesPath }, { label: "Watch tracker" }]} />
       <header className="movie-page-heading">
         <h1 className="pw-title">Watch tracker</h1>
         <Link className="pw-btn pw-btn-primary" href={`${trackerPath}?${archived ? "archived=1&" : ""}create=1#new-project`}>

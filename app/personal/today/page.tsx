@@ -5,6 +5,7 @@ import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { buildTodayBrief } from "../../lib/personal/store";
 import { loadFinanceCrossWorkspaceSnapshot } from "../../lib/personal/financeUpgradesStore";
 import { FinancePrivacyToggleButton, MaskedAmount } from "../components/FinanceGlanceCard";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default async function PersonalTodayPage() {
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Today" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Workspace</p>

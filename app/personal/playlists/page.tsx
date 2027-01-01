@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FiArrowUpRight, FiLink2, FiMusic, FiSearch } from "react-icons/fi";
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { listAllPlaylistTags, listPlaylists } from "../../lib/personal/playlistsStore";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import PlaylistForm from "./components/PlaylistForm";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function PersonalPlaylistsPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Playlists" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Library</p>

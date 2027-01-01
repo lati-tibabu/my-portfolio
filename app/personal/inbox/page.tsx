@@ -4,6 +4,7 @@ import { FiArchive, FiArrowUpRight, FiCheck, FiInbox, FiRotateCcw } from "react-
 import { requirePersonalAdmin } from "../../lib/personalAuth";
 import { inboxDestinations, inboxStatuses } from "../../lib/personal/model";
 import { listInboxItems, listProjects } from "../../lib/personal/store";
+import PersonalBreadcrumb from "../components/PersonalBreadcrumb";
 import WorkspaceForm from "../components/WorkspaceForm";
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default async function PersonalInboxPage({
 
   return (
     <div className="pw-shell">
+      <PersonalBreadcrumb items={[{ label: "Inbox" }]} />
       <div className="pw-head">
         <div>
           <p className="pw-kicker">Workspace</p>

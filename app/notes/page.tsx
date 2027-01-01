@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { FiArrowUpRight, FiFileText, FiFolder, FiPlus, FiStar, FiX } from "react-icons/fi";
 import { listNoteFolders, loadNotesPage, noteExcerpt, NOTES_PAGE_SIZE, readingMinutes } from "../lib/notes";
 import { noteFolderEntries, notesLibraryHref } from "../lib/notesShared";
+import PersonalBreadcrumb from "../personal/components/PersonalBreadcrumb";
 import NoteFolderOrganizer, { NoteMoveButton } from "./NoteFolderOrganizer";
 import { NoteLinkIcon, NotesFilterLink, NotesNavigation, NotesResultsRegion, NotesSearch } from "./NotesNavigation";
 import { NotesLibrarySkeleton, NotesResultsSkeleton } from "./NotesSkeleton";
@@ -29,17 +30,20 @@ export default function NotesPage({ searchParams }: { searchParams: Promise<Sear
 
 function NotesHeading({ newNoteHref }: { newNoteHref?: string }) {
   return (
-    <header className="pw-head notes-library-heading">
-      <div>
-        <p className="pw-kicker">Library</p>
-        <h1 className="pw-title">Notes</h1>
-      </div>
-      {newNoteHref ? (
-        <Link href={newNoteHref} className="pw-btn pw-btn-primary">
-          <NoteLinkIcon><FiPlus size={16} aria-hidden="true" /></NoteLinkIcon> New note
-        </Link>
-      ) : <span className="notes-skeleton-line notes-skeleton-action" aria-hidden="true" />}
-    </header>
+    <>
+      <PersonalBreadcrumb items={[{ label: "Notes" }]} />
+      <header className="pw-head notes-library-heading">
+        <div>
+          <p className="pw-kicker">Library</p>
+          <h1 className="pw-title">Notes</h1>
+        </div>
+        {newNoteHref ? (
+          <Link href={newNoteHref} className="pw-btn pw-btn-primary">
+            <NoteLinkIcon><FiPlus size={16} aria-hidden="true" /></NoteLinkIcon> New note
+          </Link>
+        ) : <span className="notes-skeleton-line notes-skeleton-action" aria-hidden="true" />}
+      </header>
+    </>
   );
 }
 
