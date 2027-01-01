@@ -973,3 +973,58 @@ export function computeFinanceAnalytics({
     client_payments_total: clientPaymentsTotal,
   };
 }
+
+export type FinanceDuplicateProbe = {
+  account_id: string;
+  tx_date: string;
+  tx_time?: string | null;
+  direction: string;
+  amount: number;
+  fee?: number | null;
+  reported_balance?: number | null;
+  external_ref?: string | null;
+};
+
+/**
+ * Flags the incoming rows that are already recorded. The same bank message can arrive
+ * under another reference (file import, then phone sync), so rows also match on account,
+ * day, direction, total moved, balance after and time. Each recorded row matches once.
+ */
+export function markFinanceDuplicates(incoming: FinanceDuplicateProbe[], existing: FinanceDuplicateProbe[]): boolean[] {
+  const minutes = (time?: string | null) => (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null);
+  const cents = (row: FinanceDuplicateProbe) => Math.round((Number(row.amount) + Number(row.fee ?? 0)) * 100);
+  const used = new Set<number>();
+  const result = incoming.map(() => false);
+  const seenRefs = new Set<string>();
+
+  // Exact references first, so they claim their own row.
+  incoming.forEach((row, i) => {
+    if (!row.external_ref) return;
+    const at = existing.findIndex((other, j) => !used.has(j) && other.external_ref === row.external_ref);
+    if (at >= 0) used.add(at);
+    result[i] = at >= 0 || seenRefs.has(row.external_ref);
+    seenRefs.add(row.external_ref);
+  });
+
+  incoming.forEach((row, i) => {
+    if (result[i]) return;
+    const time = minutes(row.tx_time);
+    const at = existing.findIndex((other, j) => {
+      if (used.has(j)) return false;
+      if (other.account_id !== row.account_id || other.tx_date !== row.tx_date) return false;
+      if (other.direction !== row.direction || cents(other) !== cents(row)) return false;
+      const otherTime = minutes(other.tx_time);
+      const apart = time !== null && otherTime !== null ? Math.abs(time - otherTime) : null;
+      if (row.reported_balance == null || other.reported_balance == null) return apart !== null && apart <= 2;
+      if (Math.round(Number(row.reported_balance) * 100) !== Math.round(Number(other.reported_balance) * 100)) return false;
+      // The same balance after the same payment is strong evidence, so allow more clock drift.
+      return apart === null || apart <= 10;
+    });
+    if (at >= 0) {
+      used.add(at);
+      result[i] = true;
+    }
+  });
+
+  return result;
+}

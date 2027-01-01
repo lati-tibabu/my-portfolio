@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   bulkImportFinanceTransactions,
+  findFinanceDuplicates,
   listFinanceAccounts,
 } from "../../../lib/personal/financeStore";
 import {
@@ -32,9 +33,16 @@ const singleSmsSchema = z.object({
 const requestSchema = z.union([
   singleSmsSchema,
   z.object({
-    messages: z.array(singleSmsSchema).min(1).max(200),
+    messages: z.array(singleSmsSchema).min(1).max(500),
+    // Transactions the user unticked while reviewing.
+    exclude_refs: z.array(z.string().max(200)).max(1000).optional(),
   }),
 ]);
+
+// A separate field name, so a server without preview support rejects the request instead of saving it.
+const previewSchema = z.object({
+  preview_messages: z.array(singleSmsSchema).min(1).max(500),
+});
 
 function getServiceClient(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -170,7 +178,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const parsedInput = requestSchema.safeParse(bodyJson);
+  const preview = action === "preview";
+  const parsedInput = preview ? previewSchema.safeParse(bodyJson) : requestSchema.safeParse(bodyJson);
   if (!parsedInput.success) {
     return NextResponse.json(
       { ok: false, error: parsedInput.error.issues[0]?.message ?? "Invalid payload." },
@@ -178,7 +187,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const items = "messages" in parsedInput.data ? parsedInput.data.messages : [parsedInput.data];
+  const items =
+    "preview_messages" in parsedInput.data
+      ? parsedInput.data.preview_messages
+      : "messages" in parsedInput.data
+        ? parsedInput.data.messages
+        : [parsedInput.data];
 
   try {
     const client = auth.client;
@@ -201,7 +215,8 @@ export async function POST(request: Request) {
     let mergedLive = 0;
 
     // Live single-message Siinqee Plus companion merging against existing recent DB debit
-    for (const item of items) {
+    // A preview must not change anything.
+    for (const item of preview ? [] : items) {
       const comp = parseSiinqeeCompanion(item.body);
       if (!comp) continue;
       const sqAccountId = resolveAccountId(accounts, "siinqee");
@@ -211,6 +226,18 @@ export async function POST(request: Request) {
         (tx) => tx.provider === "siinqee" && tx.description.includes(comp.ref),
       );
       if (alreadyInBatch) continue;
+
+      // Already recorded with this amount and its fee: nothing left to merge.
+      const { data: done } = await client
+        .from("personal_finance_transactions")
+        .select("id")
+        .eq("account_id", sqAccountId)
+        .eq("direction", "out")
+        .eq("tx_date", comp.date)
+        .eq("amount", comp.amount)
+        .gt("fee", 0)
+        .limit(1);
+      if (done?.length) continue;
 
       const { data: candidates } = await client
         .from("personal_finance_transactions")
@@ -250,7 +277,9 @@ export async function POST(request: Request) {
       }
     }
 
+    const excluded = new Set("exclude_refs" in parsedInput.data ? parsedInput.data.exclude_refs : []);
     const rowsToImport = parsed.transactions
+      .filter((tx) => !excluded.has(tx.external_ref))
       .map((tx) => {
         const account_id = resolveAccountId(accounts, tx.provider);
         if (!account_id) return null;
@@ -280,6 +309,27 @@ export async function POST(request: Request) {
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
+
+    if (preview) {
+      const duplicate = await findFinanceDuplicates(client, rowsToImport);
+      return NextResponse.json({
+        ok: true,
+        status: "preview",
+        skipped: parsed.skipped.length,
+        transactions: rowsToImport.map((r, i) => ({
+          ref: r.external_ref,
+          date: r.tx_date,
+          time: r.tx_time,
+          direction: r.direction,
+          amount: r.amount,
+          fee: r.fee,
+          counterparty: r.counterparty,
+          category_slug: r.category_slug,
+          bank: accounts.find((a) => a.id === r.account_id)?.name ?? "",
+          synced: duplicate[i],
+        })),
+      });
+    }
 
     if (rowsToImport.length === 0) {
       if (mergedLive > 0) {

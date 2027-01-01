@@ -48,7 +48,6 @@ import com.example.financesmssync.ui.components.BankLogo
 import com.example.financesmssync.data.SyncKeyManager
 import com.example.financesmssync.security.AppLockManager
 import com.example.financesmssync.sms.BankProvider
-import com.example.financesmssync.sms.SmsInboxScanner
 import com.example.financesmssync.sms.SmsSyncWorker
 import com.example.financesmssync.sms.SyncStorage
 import com.example.financesmssync.ui.components.ButtonShape
@@ -79,6 +78,7 @@ internal fun SettingsScreen(
   onLockNow: () -> Unit,
   onSignedOut: () -> Unit,
   onThemeChanged: (String) -> Unit,
+  onSync: (BankProvider?) -> Unit,
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -124,14 +124,6 @@ internal fun SettingsScreen(
       busy = false
       connected = SyncStorage.loadSyncKey(context).token.isNotBlank()
       showMessage(problem ?: "Phone connected.")
-    }
-  }
-
-  fun scanToday(bank: BankProvider) {
-    save()
-    scope.launch {
-      val n = withContext(Dispatchers.IO) { SmsInboxScanner.scanToday(context, bank) }
-      showMessage(if (n > 0) "Queued $n ${bank.label} SMS." else "No new ${bank.label} SMS today.")
     }
   }
 
@@ -186,7 +178,7 @@ internal fun SettingsScreen(
               leading = { BankLogo(account?.logoUrl, bank.label) },
             ) {
               if (enabled && smsGranted && connected) {
-                TextButton(onClick = { scanToday(bank) }) { Text("Scan today") }
+                TextButton(onClick = { save(); onSync(bank) }) { Text("Sync…") }
               }
               Switch(checked = enabled, onCheckedChange = ::setEnabled)
             }
@@ -197,18 +189,11 @@ internal fun SettingsScreen(
               Text("Allow")
             }
           } else {
-            val canScan = connected
             ListRow(
-              "Scan the last 30 days",
-              detail = if (canScan) "Queue older bank messages" else "Connect this phone first",
-              onClick = if (!canScan) null else {
-                {
-                  save()
-                  scope.launch {
-                    val n = withContext(Dispatchers.IO) { SmsInboxScanner.scanAndQueue(context, 30) }
-                    showMessage(if (n > 0) "Queued $n SMS." else "No new bank SMS.")
-                  }
-                }
+              "Choose messages to sync",
+              detail = if (connected) "Preview by bank and date first" else "Connect this phone first",
+              onClick = if (!connected) null else {
+                { save(); onSync(null) }
               },
             )
           }

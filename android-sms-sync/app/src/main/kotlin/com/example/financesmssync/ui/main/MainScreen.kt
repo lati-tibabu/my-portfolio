@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Badge
@@ -58,6 +59,7 @@ import com.example.financesmssync.data.FinanceWorkspaceData
 import com.example.financesmssync.data.MobileReceivable
 import com.example.financesmssync.data.MobileTx
 import com.example.financesmssync.data.SyncKeyManager
+import com.example.financesmssync.sms.BankProvider
 import com.example.financesmssync.sms.SmsSyncWorker
 import com.example.financesmssync.sms.SyncSettings
 import com.example.financesmssync.sms.SyncStorage
@@ -97,6 +99,8 @@ fun MainScreen(
 
   var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
   var showSettings by rememberSaveable { mutableStateOf(false) }
+  var showSync by rememberSaveable { mutableStateOf(false) }
+  var syncBank by rememberSaveable { mutableStateOf<BankProvider?>(null) }
   var planSection by rememberSaveable { mutableStateOf("owed") }
   var byDay by rememberSaveable { mutableStateOf(false) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -177,8 +181,21 @@ fun MainScreen(
     }
   }
 
-  BackHandler(enabled = showSettings || tab != Tab.HOME) {
-    if (showSettings) showSettings = false else tab = Tab.HOME
+  BackHandler(enabled = showSync || showSettings || tab != Tab.HOME) {
+    if (showSync) showSync = false else if (showSettings) showSettings = false else tab = Tab.HOME
+  }
+
+  if (showSync) {
+    SyncScreen(
+      initialBank = syncBank,
+      snackbar = snackbar,
+      showMessage = ::showMessage,
+      onBack = {
+        showSync = false
+        fetchData(silent = true)
+      },
+    )
+    return
   }
 
   if (showSettings) {
@@ -189,6 +206,10 @@ fun MainScreen(
       onLockNow = onLockNow,
       onSignedOut = onSignedOut,
       onThemeChanged = onThemeChanged,
+      onSync = {
+        syncBank = it
+        showSync = true
+      },
     )
     return
   }
@@ -207,6 +228,12 @@ fun MainScreen(
         actions = {
           if (data != null && tab != Tab.PLAN) {
             MonthMenu(data.month, data.availableMonths) { fetchData(month = it) }
+          }
+          IconButton(onClick = {
+            syncBank = null
+            showSync = true
+          }) {
+            Icon(Icons.Outlined.Sms, contentDescription = "Import SMS")
           }
           IconButton(onClick = { showSettings = true }) {
             BadgedBox(badge = { if (pendingCount > 0) Badge { Text("$pendingCount") } }) {

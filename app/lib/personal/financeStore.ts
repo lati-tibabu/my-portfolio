@@ -12,6 +12,8 @@ import {
   type FinanceAnalytics,
   type FinanceCategory,
   type FinanceTransaction,
+  markFinanceDuplicates,
+  type FinanceDuplicateProbe,
 } from "./financeModel";
 import { loadSmsPatterns } from "./financeSmsPatternStore";
 import type { SmsPattern } from "./financeSmsPatterns";
@@ -478,6 +480,40 @@ export async function deleteFinanceTransaction(
   return { deleted_ids: [id] };
 }
 
+/** Which of these rows are already recorded, by reference or by what the bank reported. */
+export async function findFinanceDuplicates(
+  client: SupabaseClient,
+  rows: FinanceDuplicateProbe[],
+): Promise<boolean[]> {
+  if (!rows.length) return [];
+  const dates = rows.map((r) => r.tx_date).sort();
+  const columns = "id,account_id,tx_date,tx_time,direction,amount,fee,reported_balance,external_ref";
+  const existing = new Map<string, FinanceDuplicateProbe>();
+
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await client
+      .from(TX_TABLE)
+      .select(columns)
+      .gte("tx_date", dates[0])
+      .lte("tx_date", dates[dates.length - 1])
+      .order("id")
+      .range(from, from + 999);
+    if (error) wrapSchemaError(error);
+    for (const row of data ?? []) existing.set(String(row.id), row as FinanceDuplicateProbe);
+    if ((data?.length ?? 0) < 1000) break;
+  }
+
+  // A reference stays unique even if its date was edited afterwards.
+  const refs = rows.map((r) => r.external_ref).filter((ref): ref is string => Boolean(ref));
+  for (let i = 0; i < refs.length; i += 100) {
+    const { data, error } = await client.from(TX_TABLE).select(columns).in("external_ref", refs.slice(i, i + 100));
+    if (error) wrapSchemaError(error);
+    for (const row of data ?? []) existing.set(String(row.id), row as FinanceDuplicateProbe);
+  }
+
+  return markFinanceDuplicates(rows, [...existing.values()]);
+}
+
 export async function bulkImportFinanceTransactions(
   client: SupabaseClient,
   rows: Array<{
@@ -534,8 +570,10 @@ export async function bulkImportFinanceTransactions(
     source: input.source ?? "import",
   }));
 
-  const withRef = normalized.filter((r) => r.external_ref);
-  const withoutRef = normalized.filter((r) => !r.external_ref);
+  const duplicate = await findFinanceDuplicates(client, normalized);
+  const fresh = normalized.filter((_, i) => !duplicate[i]);
+  const withRef = fresh.filter((r) => r.external_ref);
+  const withoutRef = fresh.filter((r) => !r.external_ref);
   let imported = 0;
 
   if (withRef.length) {

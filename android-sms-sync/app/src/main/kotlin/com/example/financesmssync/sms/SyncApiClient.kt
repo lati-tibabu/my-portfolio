@@ -19,15 +19,63 @@ data class ApiResult(
   val rawJson: String? = null,
 )
 
+/** A transaction the server would save, and whether it already has it. */
+data class PreviewTx(
+  val ref: String,
+  val date: String,
+  val time: String,
+  val direction: String,
+  val amount: Double,
+  val counterparty: String,
+  val category: String,
+  val bank: String,
+  val synced: Boolean,
+)
+
 object SyncApiClient {
   private const val CONNECT_TIMEOUT_MS = 15_000
-  private const val READ_TIMEOUT_MS = 25_000
+  private const val READ_TIMEOUT_MS = 60_000
 
   fun ping(serverUrl: String, token: String): ApiResult = call(serverUrl, token, null)
 
   fun rotate(serverUrl: String, token: String): ApiResult = call(serverUrl, token, JSONObject().put("action", "rotate"))
 
   fun revoke(serverUrl: String, token: String): ApiResult = call(serverUrl, token, JSONObject().put("action", "revoke"))
+
+  /** Parses on the server without saving anything. */
+  fun preview(serverUrl: String, token: String, batch: List<PendingSms>): Pair<ApiResult, List<PreviewTx>> {
+    val result = call(serverUrl, token, JSONObject().put("action", "preview").put("preview_messages", toJson(batch)))
+    val arr = result.rawJson?.let { JSONObject(it).optJSONArray("transactions") }
+    val rows = List(arr?.length() ?: 0) { i ->
+      val tx = arr!!.getJSONObject(i)
+      PreviewTx(
+        ref = tx.optString("ref"),
+        date = tx.optString("date"),
+        time = if (tx.isNull("time")) "" else tx.optString("time").take(5),
+        direction = tx.optString("direction"),
+        amount = tx.optDouble("amount", 0.0),
+        counterparty = tx.optString("counterparty"),
+        category = tx.optString("category_slug"),
+        bank = tx.optString("bank"),
+        synced = tx.optBoolean("synced"),
+      )
+    }
+    // An older server answers 400 to a preview.
+    val explained = if (result.httpCode == 400) result.copy(summary = "The server does not support preview yet. Deploy the website first.") else result
+    return explained to rows
+  }
+
+  private fun toJson(batch: List<PendingSms>) = JSONArray().apply {
+    for (msg in batch) {
+      put(
+        JSONObject()
+          .put("sender", msg.sender)
+          .put("provider", msg.provider)
+          .put("body", msg.body)
+          .put("received_at", msg.receivedAtMillis),
+      )
+    }
+  }
 
   private fun call(serverUrl: String, token: String, body: JSONObject?): ApiResult = runCatching {
     val conn = (URL("${serverUrl.trim().trimEnd('/')}/api/finance/sms-sync").openConnection() as HttpURLConnection).apply {
@@ -49,20 +97,14 @@ object SyncApiClient {
     ApiResult(ok, code, code >= 500, if (ok) "ok" else "error", "HTTP $code", rawJson = if (ok) text else null)
   }.getOrElse { ApiResult(false, 0, true, "error", it.message ?: "Network error") }
 
-  fun sendMessages(serverUrl: String, token: String, batch: List<PendingSms>): ApiResult {
+  fun sendMessages(
+    serverUrl: String,
+    token: String,
+    batch: List<PendingSms>,
+    excludeRefs: Collection<String> = emptyList(),
+  ): ApiResult {
     val endpoint = "${serverUrl.trim().trimEnd('/')}/api/finance/sms-sync"
-    val messagesArray = JSONArray()
-    for (msg in batch) {
-      messagesArray.put(
-        JSONObject().apply {
-          put("sender", msg.sender)
-          put("provider", msg.provider)
-          put("body", msg.body)
-          put("received_at", msg.receivedAtMillis)
-        },
-      )
-    }
-    val payload = JSONObject().put("messages", messagesArray).toString()
+    val payload = JSONObject().put("messages", toJson(batch)).put("exclude_refs", JSONArray(excludeRefs)).toString()
 
     return runCatching {
       val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {

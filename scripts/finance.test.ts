@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   computeFinanceAnalytics,
+  markFinanceDuplicates,
   type FinanceAccount,
   type FinanceTransaction,
 } from "../app/lib/personal/financeModel";
@@ -419,4 +420,19 @@ test("computeDailyExpensesSummary aggregates daily totals, averages, peak day, a
   assert.equal(summary.all_days_map["2027-01-01"].income, 5000);
   assert.equal(summary.all_days_map["2027-01-01"].by_category[0].slug, "food-dining");
   assert.equal(summary.month_bars.length, 31);
+});
+
+test("the same bank message under another reference is a duplicate", () => {
+  const row = { account_id: "tb", tx_date: "2026-12-05", tx_time: "07:34", direction: "out", amount: 100, fee: 2, reported_balance: 898 };
+  const existing = [{ ...row, external_ref: "html:1" }];
+  const check = (change: object) => markFinanceDuplicates([{ ...row, external_ref: "tb:A", ...change }], existing)[0];
+  assert.equal(check({}), true);
+  assert.equal(check({ tx_time: "07:33" }), true);
+  assert.equal(check({ amount: 102, fee: 0 }), true); // fee reported inside the amount
+  assert.equal(check({ reported_balance: 796 }), false);
+  assert.equal(check({ tx_time: "09:00" }), false); // money came back, then the same payment again
+  assert.equal(check({ account_id: "cbe" }), false);
+  // One recorded row cannot absorb two payments, and a repeated reference is saved once.
+  assert.deepEqual(markFinanceDuplicates([{ ...row, external_ref: "tb:A" }, { ...row, external_ref: "tb:B" }], existing), [true, false]);
+  assert.deepEqual(markFinanceDuplicates([{ ...row, external_ref: "tb:C" }, { ...row, external_ref: "tb:C" }], []), [false, true]);
 });
