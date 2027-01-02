@@ -5,7 +5,6 @@ import ImageUploader from "./ImageUploader";
 import ListInput from "./ListInput";
 import ContentEditor from "./ContentEditor";
 import FeaturedProducts from "./FeaturedProducts";
-import ProductChromeDialog from "./ProductChromeDialog";
 import ProductHtmlEditor, { ProductHtmlImageSidebar } from "./ProductHtmlEditor";
 import { featuredInOrder, MAX_FEATURED, saveFeatured, supportsFeatured } from "../lib/featured";
 
@@ -63,7 +62,6 @@ export default function MarketplacePanel({
   const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"list" | "edit">("list");
   const [titleError, setTitleError] = useState(false);
-  const [showChromeDialog, setShowChromeDialog] = useState(false);
   const saveDraftRef = useRef<() => void>(() => {});
   const { confirm, dialogProps } = useConfirmDialog();
 
@@ -609,22 +607,7 @@ export default function MarketplacePanel({
             </Button>
             <Button
               variant="primary"
-              onClick={() => {
-                if (form.pageMode === "html") {
-                  if (!form.name.trim()) {
-                    setTitleError(true);
-                    setMessage("Product title is required.");
-                    return;
-                  }
-                  if (!form.customHtml.trim()) {
-                    setMessage("Single HTML products need HTML content before publishing.");
-                    return;
-                  }
-                  setShowChromeDialog(true);
-                  return;
-                }
-                void save({ asDraft: false });
-              }}
+              onClick={() => void save({ asDraft: false })}
               disabled={busy}
             >
               {form.id && !form.isDraft ? "Save & publish" : "Publish"}
@@ -679,6 +662,10 @@ export default function MarketplacePanel({
                   <ProductHtmlImageSidebar
                     productId={form.id}
                     slug={form.slug}
+                    showSiteChrome={form.showSiteChrome}
+                    onShowSiteChromeChange={(showSiteChrome) =>
+                      setForm({ ...form, showSiteChrome })
+                    }
                     disabled={busy}
                     savingDraft={busy}
                     onSaveDraft={() => save({ asDraft: true })}
@@ -957,17 +944,6 @@ export default function MarketplacePanel({
       )}
 
       <ConfirmDialog {...dialogProps} />
-      {showChromeDialog && (
-        <ProductChromeDialog
-          current={form.showSiteChrome}
-          onCancel={() => setShowChromeDialog(false)}
-          onChoose={(showSiteChrome) => {
-            setShowChromeDialog(false);
-            setForm((current) => ({ ...current, showSiteChrome }));
-            void save({ asDraft: false, showSiteChromeOverride: showSiteChrome });
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@
     "@supabase/supabase-js": "^2.106.2",
     "@vercel/analytics": "^1.4.1",
     "chart.js": "^4.5.1",
+    "codejar": "^5.0.0",
     "daisyui": "^5.0.46",
     "dotenv": "^17.4.2",
     "highlight.js": "^11.12.0",

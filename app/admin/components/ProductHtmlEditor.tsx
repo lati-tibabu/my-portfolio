@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { FiCheck, FiCopy, FiFile, FiTrash2 } from "react-icons/fi";
 import ProductHtmlFrame from "../../components/ProductHtmlFrame";
+import HtmlCodeJarEditor from "./HtmlCodeJarEditor";
 import { MAX_PRODUCT_HTML_BYTES, PRODUCT_MEDIA_FOLDER, sanitizeProductFolderSlug } from "../../lib/productHtml";
 import { supabaseBrowser } from "../../lib/supabase/browser";
 import { Button, StatusPill } from "./ui";
@@ -81,6 +82,8 @@ type ProductHtmlEditorProps = {
 type ProductHtmlImageSidebarProps = {
   productId: string | null;
   slug: string;
+  showSiteChrome: boolean;
+  onShowSiteChromeChange: (show: boolean) => void;
   disabled?: boolean;
   savingDraft?: boolean;
   onSaveDraft?: () => Promise<void>;
@@ -187,15 +190,11 @@ export default function ProductHtmlEditor({
           )}
         </div>
       ) : (
-        <textarea
-          aria-label="Product HTML source"
-          spellCheck={false}
-          disabled={disabled}
-          className="pw-textarea studio-blog-markdown"
-          style={{ minHeight: "460px" }}
-          placeholder={`<!DOCTYPE html>\n<html lang="en">\n  ...\n</html>`}
+        <HtmlCodeJarEditor
           value={html}
-          onChange={(event) => onHtmlChange(event.target.value)}
+          onChange={onHtmlChange}
+          disabled={disabled}
+          minHeight="480px"
         />
       )}
 
@@ -209,6 +208,8 @@ export default function ProductHtmlEditor({
 export function ProductHtmlImageSidebar({
   productId,
   slug,
+  showSiteChrome,
+  onShowSiteChromeChange,
   disabled,
   savingDraft,
   onSaveDraft,
@@ -342,6 +343,26 @@ export function ProductHtmlImageSidebar({
 
   return (
     <div className="space-y-4">
+    <section className="pw-card space-y-2.5" aria-label="Page display">
+      <h2 className="pw-section-title">Display</h2>
+      <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-[var(--color-on-surface)]">
+        <span>Show header &amp; footer</span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="toggle toggle-sm checked:bg-[var(--color-electric-blue)]"
+          checked={showSiteChrome}
+          disabled={disabled}
+          onChange={(event) => onShowSiteChromeChange(event.target.checked)}
+        />
+      </label>
+      <p className="pw-meta">
+        {showSiteChrome
+          ? "Sits between the site header and footer."
+          : "Full page on its own — hides site header, footer, and grain."}
+      </p>
+    </section>
+
     <section className="pw-card space-y-3" aria-label="Product images">
       <div className="flex items-center justify-between gap-2">
         <h2 className="pw-section-title">Images</h2>
