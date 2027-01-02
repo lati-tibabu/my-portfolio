@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createPortfolioMcpServer } from "../../lib/mcp/portfolioServer";
+import { findValidApiKey, hasActiveApiKey, isApiKeyFormat, isApiKeyStorageReady } from "../../lib/mcp/apiKeys";
 import { bearerChallenge, findValidAccessToken, getMcpResource, getPublicOrigin, hasAdminMcpScope, isOAuthStorageReady, isPortfolioAdmin } from "../../lib/mcp/oauth";
 
 export const runtime = "nodejs";
@@ -57,7 +58,15 @@ async function authorizeRequest(request: Request): Promise<Response | null> {
     const hash = (value: string) => createHash("sha256").update(value).digest();
     if (timingSafeEqual(hash(token), hash(key))) return null;
   }
-  if (token && authorization?.startsWith("Bearer ")) {
+  if (token && isApiKeyFormat(token)) {
+    try {
+      const apiKey = await findValidApiKey(token);
+      if (apiKey) return null;
+    } catch {
+      return Response.json({ error: "Authentication service unavailable." }, { status: 503 });
+    }
+  }
+  if (token && /^Bearer\s+/i.test(authorization ?? "")) {
     try {
       const access = await findValidAccessToken(token, getMcpResource(request));
       if (access && hasAdminMcpScope(access.scope as string) && await isPortfolioAdmin(access.user_id)) return null;
@@ -99,14 +108,21 @@ export async function GET(request: Request) {
     if (error) return withCors(request, error);
   }
 
+  const apiKeyEnvConfigured = Boolean(process.env.MCP_API_KEY?.trim());
   const oauthEnvConfigured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() &&
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
   );
-  const oauthStorageReady = oauthEnvConfigured ? await isOAuthStorageReady() : false;
+  const [oauthStorageReady, apiKeysReady] = oauthEnvConfigured
+    ? await Promise.all([isOAuthStorageReady(), isApiKeyStorageReady()])
+    : [false, false];
+  const hasDbApiKey = apiKeysReady ? await hasActiveApiKey() : false;
   return withCors(request, Response.json({
-    mcpKeyConfigured: Boolean(process.env.MCP_API_KEY?.trim()),
+    mcpKeyConfigured: apiKeyEnvConfigured || hasDbApiKey,
+    apiKeyEnvConfigured,
+    apiKeysReady,
+    apiKeysSetupNeeded: oauthEnvConfigured && !apiKeysReady,
     oauthConfigured: oauthEnvConfigured && oauthStorageReady,
     oauthSetupNeeded: oauthEnvConfigured && !oauthStorageReady,
   }));

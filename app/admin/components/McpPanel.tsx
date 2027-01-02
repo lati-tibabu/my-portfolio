@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FiCheck,
   FiCopy,
-  FiKey,
   FiRefreshCw,
   FiServer,
   FiTerminal,
   FiZap,
 } from "react-icons/fi";
 import WorkspaceHeader from "./WorkspaceHeader";
+import McpApiKeysPanel from "./McpApiKeysPanel";
 import McpConnectionsPanel from "./McpConnectionsPanel";
 import { TOOL_GROUPS } from "../../lib/mcp/toolDirectory";
 import { sectionClass } from "../lib/constants";
@@ -18,7 +18,7 @@ import { Button, FormField, FormSection, StatusPill, Toolbar } from "./ui";
 
 type EndpointState =
   | { status: "checking" }
-  | { status: "configured"; key: boolean; oauth: boolean }
+  | { status: "configured"; key: boolean; oauth: boolean; apiKeysReady: boolean; apiKeysSetupNeeded: boolean }
   | { status: "disabled"; message: string }
   | { status: "error"; message: string };
 
@@ -52,7 +52,6 @@ export default function McpPanel() {
   const [endpointState, setEndpointState] = useState<EndpointState>({
     status: "checking",
   });
-  const [generatedKey, setGeneratedKey] = useState("");
   const [testToken, setTestToken] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<LiveTestResult | null>(null);
@@ -69,17 +68,29 @@ export default function McpPanel() {
     try {
       const res = await fetch("/api/mcp", { method: "GET" });
       if (!res.ok) throw new Error(`Endpoint returned HTTP ${res.status}.`);
-      const status = (await res.json()) as { mcpKeyConfigured?: boolean; oauthConfigured?: boolean; oauthSetupNeeded?: boolean };
+      const status = (await res.json()) as {
+        mcpKeyConfigured?: boolean;
+        apiKeysReady?: boolean;
+        apiKeysSetupNeeded?: boolean;
+        oauthConfigured?: boolean;
+        oauthSetupNeeded?: boolean;
+      };
       if (typeof status.mcpKeyConfigured !== "boolean") {
         throw new Error("The endpoint returned an invalid status response.");
       }
-      setEndpointState(status.mcpKeyConfigured || status.oauthConfigured
-        ? { status: "configured", key: status.mcpKeyConfigured, oauth: Boolean(status.oauthConfigured) }
+      setEndpointState(status.mcpKeyConfigured || status.oauthConfigured || status.apiKeysReady
+        ? {
+            status: "configured",
+            key: status.mcpKeyConfigured,
+            oauth: Boolean(status.oauthConfigured),
+            apiKeysReady: Boolean(status.apiKeysReady),
+            apiKeysSetupNeeded: Boolean(status.apiKeysSetupNeeded),
+          }
         : {
         status: "disabled",
-        message: status.oauthSetupNeeded
-          ? "Apply supabase/migrations/20261203_mcp_oauth.sql to the connected Supabase project, then recheck OAuth readiness."
-          : "Configure the server's Supabase URL, anon key, and service role key to enable OAuth for Gemini, or set MCP_API_KEY for key-based clients.",
+        message: status.oauthSetupNeeded || status.apiKeysSetupNeeded
+          ? "Apply supabase/migrations/20261203_mcp_oauth.sql and 20270109_mcp_api_keys.sql to the connected Supabase project, then recheck."
+          : "Configure the server's Supabase URL, anon key, and service role key to enable OAuth and browser-managed API keys, or set MCP_API_KEY.",
       });
     } catch (error) {
       setEndpointState({
@@ -103,21 +114,12 @@ export default function McpPanel() {
     }
   };
 
-  const generateSecret = () => {
-    const bytes = new Uint8Array(32);
-    window.crypto.getRandomValues(bytes);
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
-      "",
-    );
-    setGeneratedKey(hex);
-  };
-
   const runLiveTest = async () => {
     const token = testToken.trim();
     if (!token) {
       setTestResult({
         ok: false,
-        message: "Enter your configured MCP_API_KEY first.",
+        message: "Enter one of your API keys (or MCP_API_KEY) first.",
       });
       return;
     }
@@ -187,7 +189,7 @@ export default function McpPanel() {
             "portfolio-cms": {
               url: `${origin}/api/mcp`,
               headers: {
-                Authorization: `Bearer ${generatedKey || "<YOUR_MCP_API_KEY>"}`,
+                Authorization: "Bearer <YOUR_MCP_API_KEY>",
               },
             },
           },
@@ -195,7 +197,7 @@ export default function McpPanel() {
         null,
         2,
       ),
-    [origin, generatedKey],
+    [origin],
   );
 
   return (
@@ -247,9 +249,8 @@ export default function McpPanel() {
         aria-labelledby="mcp-tab-setup"
         hidden={tab !== "setup"}
       >
-      {/* Live Endpoint Status + Token Generator */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className={`min-w-0 ${sectionClass}`}>
+      {/* Live Endpoint Status */}
+      <section className={`min-w-0 ${sectionClass}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--studio-accent-soft)] text-[var(--studio-accent-text)]">
@@ -271,11 +272,17 @@ export default function McpPanel() {
               {endpointState.status === "configured" && (
                 <>
                   {endpointState.oauth && <StatusPill tone="success">OAuth ready</StatusPill>}
-                  {endpointState.key && <StatusPill tone="neutral">API key ready</StatusPill>}
+                  {endpointState.key && <StatusPill tone="success">API key ready</StatusPill>}
+                  {!endpointState.key && endpointState.apiKeysReady && (
+                    <StatusPill tone="neutral">No active keys</StatusPill>
+                  )}
+                  {endpointState.apiKeysSetupNeeded && (
+                    <StatusPill tone="warning">Keys migration needed</StatusPill>
+                  )}
                 </>
               )}
               {endpointState.status === "disabled" && (
-                <StatusPill tone="neutral">Needs MCP_API_KEY</StatusPill>
+                <StatusPill tone="neutral">Needs setup</StatusPill>
               )}
               {endpointState.status === "error" && (
                 <StatusPill tone="warning">Error</StatusPill>
@@ -294,8 +301,8 @@ export default function McpPanel() {
           <p className="mt-4 text-sm leading-relaxed text-[var(--color-on-surface-variant)]">
             {endpointState.status === "configured"
               ? endpointState.oauth
-                ? "Gemini can connect through OAuth and your existing admin sign-in. API key access remains available for other MCP clients."
-                : "MCP_API_KEY is active on this server. Paste your bearer token below to verify the live capabilities."
+                ? "Gemini can connect through OAuth and your existing admin sign-in. Create and revoke named API keys below for other MCP clients."
+                : "API key access is active on this server. Paste a bearer token below to verify the live capabilities."
               : endpointState.status === "disabled"
                 ? endpointState.message
                 : "Test your Streamable HTTP MCP connection against this deployment."}
@@ -318,7 +325,7 @@ export default function McpPanel() {
                 setTestResult(null);
               }}
               disabled={testing}
-              placeholder="Paste MCP_API_KEY to test live..."
+              placeholder="Paste an API key to test live..."
               autoComplete="off"
               spellCheck={false}
               aria-label="MCP API Key for live test"
@@ -346,70 +353,10 @@ export default function McpPanel() {
               {testResult.message}
             </div>
           )}
-        </section>
+      </section>
 
-        <section className={`min-w-0 ${sectionClass}`}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--studio-accent-soft)] text-[var(--studio-accent-text)]">
-                <FiKey size={18} aria-hidden />
-              </span>
-              <div>
-                <h2 className="font-heading text-lg text-[var(--color-on-surface)]">
-                  Generate an API key
-                </h2>
-                <p className="text-xs text-[var(--color-on-surface-variant)]">
-                  Random 256-bit hex secret for .env &amp; Vercel Environment Variables
-                </p>
-              </div>
-            </div>
-            <Button variant="secondary" size="sm" onClick={generateSecret}>
-              Generate key
-            </Button>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-[var(--color-surface-border)] bg-[var(--studio-muted)] p-3">
-            {generatedKey ? (
-              <div className="flex items-center justify-between gap-2">
-                <code className="min-w-0 truncate font-mono text-xs text-[var(--color-on-surface)]">
-                  MCP_API_KEY={generatedKey}
-                </code>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyText("env-line", `MCP_API_KEY=${generatedKey}`)
-                  }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface-container-lowest)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-on-surface)] hover:border-[var(--color-electric-blue)]"
-                >
-                  {copiedId === "env-line" ? (
-                    <>
-                      <FiCheck size={12} className="text-emerald-500" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <FiCopy size={12} />
-                      Copy
-                    </>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--color-on-surface-variant)]">
-                Click <strong>Generate key</strong> to create a token locally in
-                your browser (never stored or logged), then paste it into{" "}
-                <code>.env</code> or Vercel → Settings → Environment Variables.
-              </p>
-            )}
-          </div>
-
-          <p className="mt-3 text-xs leading-relaxed text-[var(--color-on-surface-variant)]">
-            Local stdio via <code>npm run mcp</code> uses{" "}
-            <code>SUPABASE_SERVICE_ROLE_KEY</code> directly from{" "}
-            <code>.env</code> and does not require <code>MCP_API_KEY</code>.
-          </p>
-        </section>
-      </div>
+      {/* Browser-managed API keys */}
+      <McpApiKeysPanel origin={origin} onKeysChange={checkEndpoint} />
 
       {/* Client Snippets */}
       <FormSection
@@ -446,7 +393,7 @@ export default function McpPanel() {
 
         <FormField
           label="Remote Streamable HTTP Config (Vercel / Production)"
-          hint="Uses MCP_API_KEY; Gemini uses the OAuth connection above"
+          hint="Create a key above; Gemini uses the OAuth connection"
           className="min-w-0"
         >
           <div className="relative">
