@@ -205,7 +205,9 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   const createdPayloads: Record<string, unknown>[] = [];
   const updatedPayloads: Record<string, unknown>[] = [];
   const linkedAssets: Record<string, unknown>[] = [];
+  const linkedFiles: Record<string, unknown>[] = [];
   const removedStoragePaths: string[] = [];
+  const removedProductFilePaths: string[] = [];
   let existingRow: Record<string, unknown> | null = null;
 
   t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
@@ -214,9 +216,18 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
       uploadedPath = url.pathname.split("/portfolio-media/")[1];
       return Response.json({ Key: `portfolio-media/${uploadedPath}` });
     }
+    if (url.pathname.includes("/storage/v1/object/product-files/")) {
+      const filePath = url.pathname.split("/product-files/")[1];
+      return Response.json({ Key: `product-files/${filePath}` });
+    }
     if (url.pathname.endsWith("/storage/v1/object/portfolio-media") && init?.method === "DELETE") {
       const body = JSON.parse(String(init.body)) as { prefixes?: string[] };
       removedStoragePaths.push(...(body.prefixes ?? []));
+      return Response.json((body.prefixes ?? []).map((name) => ({ name })));
+    }
+    if (url.pathname.endsWith("/storage/v1/object/product-files") && init?.method === "DELETE") {
+      const body = JSON.parse(String(init.body)) as { prefixes?: string[] };
+      removedProductFilePaths.push(...(body.prefixes ?? []));
       return Response.json((body.prefixes ?? []).map((name) => ({ name })));
     }
     if (url.pathname.endsWith("/product_assets")) {
@@ -230,7 +241,40 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
         linkedAssets.push(asset);
         return Response.json(asset);
       }
+      if (init?.method === "DELETE") {
+        const idEq = url.searchParams.get("id")?.replace(/^eq\./, "");
+        const idx = linkedAssets.findIndex((a) => a.id === idEq);
+        if (idx >= 0) linkedAssets.splice(idx, 1);
+        return new Response(null, { status: 204 });
+      }
+      const idEq = url.searchParams.get("id")?.replace(/^eq\./, "");
+      if (idEq) {
+        return Response.json(linkedAssets.filter((a) => a.id === idEq));
+      }
       return Response.json(linkedAssets);
+    }
+    if (url.pathname.endsWith("/product_files")) {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        const row = {
+          id: `00000000-0000-4000-8000-00000000020${linkedFiles.length + 1}`,
+          created_at: "2027-01-02T05:00:00Z",
+          ...body,
+        };
+        linkedFiles.push(row);
+        return Response.json(row);
+      }
+      if (init?.method === "DELETE") {
+        const idEq = url.searchParams.get("id")?.replace(/^eq\./, "");
+        const idx = linkedFiles.findIndex((f) => f.id === idEq);
+        if (idx >= 0) linkedFiles.splice(idx, 1);
+        return new Response(null, { status: 204 });
+      }
+      const idEq = url.searchParams.get("id")?.replace(/^eq\./, "");
+      if (idEq) {
+        return Response.json(linkedFiles.filter((f) => f.id === idEq));
+      }
+      return Response.json(linkedFiles);
     }
     if (url.pathname.endsWith("/marketplace_items")) {
       if (init?.method === "POST") {
@@ -312,21 +356,24 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   assert.equal(linkedAssets[0]?.product_id, productId);
   assert.equal(linkedAssets[0]?.original_filename, "Hero Banner.png");
 
-  // Publish the HTML page with isDraft: false.
+  // Publish the HTML page with isDraft: false and hide site header/footer.
   const html = `<!DOCTYPE html><html><body><img src="${uploaded.imageUrl}" alt="Hero shot" /></body></html>`;
   const publishUpdate = await call("publish_product_html", {
     slug: "demo-app",
     description: "Standalone HTML product showcase.",
     html,
+    showSiteChrome: false,
     isDraft: false,
   });
   assert.equal(publishUpdate.isError, undefined);
-  const published = JSON.parse(publishUpdate.text) as { action: string; isDraft: boolean; url: string };
+  const published = JSON.parse(publishUpdate.text) as { action: string; isDraft: boolean; showSiteChrome: boolean; url: string };
   assert.equal(published.action, "updated");
   assert.equal(published.isDraft, false);
+  assert.equal(published.showSiteChrome, false);
   assert.equal(published.url, "https://portfolio.example/marketplace/demo-app");
   assert.equal(updatedPayloads[0]?.page_mode, "html");
   assert.equal(updatedPayloads[0]?.is_draft, false);
+  assert.equal(updatedPayloads[0]?.show_site_chrome, false);
   assert.equal(updatedPayloads[0]?.custom_html, html);
 
   const badUpload = await call("upload_product_image", {
@@ -359,12 +406,44 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   assert.match(batch.errors[0].error, /PNG, JPEG, GIF, WebP, or AVIF/);
   assert.equal(linkedAssets.length, 3);
 
-  // Deleting the product must remove all linked objects from storage.
+  // Upload a downloadable product file linked to the product.
+  const fileResult = await call("upload_product_file", {
+    productSlug: "demo-app",
+    filename: "Call Ledger v1.2.apk",
+    contentType: "application/vnd.android.package-archive",
+    base64Data: Buffer.from("fake-apk-bytes").toString("base64"),
+  });
+  assert.equal(fileResult.isError, undefined);
+  const uploadedFile = JSON.parse(fileResult.text) as {
+    id: string;
+    filename: string;
+    filePath: string;
+    downloadUrl: string;
+    htmlTag: string;
+  };
+  assert.equal(uploadedFile.filename, "Call Ledger v1.2.apk");
+  assert.match(uploadedFile.filePath, /^products\/demo-app\/call-ledger-v1\.2-[a-f0-9]{8}\.apk$/);
+  assert.match(uploadedFile.downloadUrl, /download=Call(\+|%20)Ledger(\+|%20)v1\.2\.apk/);
+  assert.match(uploadedFile.htmlTag, /download="Call Ledger v1\.2\.apk"/);
+  assert.equal(linkedFiles.length, 1);
+
+  // Delete one linked image via MCP (removes from storage + DB).
+  const oneAssetId = String(linkedAssets[2]?.id);
+  const delImgResult = await call("delete_product_image", { assetId: oneAssetId });
+  assert.equal(delImgResult.isError, undefined);
+  assert.equal(JSON.parse(delImgResult.text).deleted, true);
+  assert.equal(linkedAssets.length, 2);
+  assert.equal(removedStoragePaths.length, 1);
+
+  // Deleting the product must remove all remaining linked objects from both image and file storage.
   const deleteResult = await call("delete_marketplace_item", { slug: "demo-app" });
   assert.equal(deleteResult.isError, undefined);
-  const deleted = JSON.parse(deleteResult.text) as { deleted: boolean; deletedAssets: number };
+  const deleted = JSON.parse(deleteResult.text) as { deleted: boolean; deletedAssets: number; deletedFiles: number };
   assert.equal(deleted.deleted, true);
-  assert.equal(deleted.deletedAssets, 3);
+  assert.equal(deleted.deletedAssets, 2);
+  assert.equal(deleted.deletedFiles, 1);
   assert.equal(removedStoragePaths.length, 3);
+  assert.equal(removedProductFilePaths.length, 1);
   assert.ok(removedStoragePaths.includes(uploaded.imagePath));
+  assert.ok(removedProductFilePaths.includes(uploadedFile.filePath));
 });

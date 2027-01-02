@@ -187,13 +187,16 @@ type ProductHtmlFrameProps = {
   title: string;
   /** Optional minimum height for embedded previews (defaults to full space below the sticky header). */
   minHeight?: string;
+  /** Sticky header height subtracted when scrolling to in-page #anchor links (0 when header is hidden). */
+  headerOffset?: number;
   /** Optional eager loading hint. */
   eager?: boolean;
 };
 
 /**
  * Renders a standalone, author-styled product HTML document in an opaque-origin
- * sandboxed iframe spanning the full width between the site header and footer.
+ * sandboxed iframe spanning the full width between the site header and footer
+ * (or the entire viewport when site chrome is hidden).
  * No site base stylesheet overrides the author's styles, while `data-theme`,
  * `color-scheme`, mirrored CSS variables, and a `themechange` window event stay
  * synchronized live with the header theme toggle.
@@ -202,6 +205,7 @@ export default function ProductHtmlFrame({
   source,
   title,
   minHeight = `calc(100dvh - ${HEADER_OFFSET_PX}px)`,
+  headerOffset = HEADER_OFFSET_PX,
   eager = true,
 }: ProductHtmlFrameProps) {
   const id = useId();
@@ -237,14 +241,14 @@ export default function ProductHtmlFrame({
       ) {
         const frameTop =
           frameRef.current.getBoundingClientRect().top + window.scrollY;
-        const targetTop = Math.max(0, frameTop + data.top - HEADER_OFFSET_PX - 12);
+        const targetTop = Math.max(0, frameTop + data.top - headerOffset - (headerOffset > 0 ? 12 : 0));
         window.scrollTo({ top: targetTop, behavior: "smooth" });
       }
     };
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id]);
+  }, [id, headerOffset]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {

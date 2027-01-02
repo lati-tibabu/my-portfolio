@@ -87,8 +87,15 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
   };
 
   if (item.pageMode === "html" && item.customHtml?.trim()) {
+    const showChrome = item.showSiteChrome !== false;
     return (
-      <div className="product-html-shell w-full">
+      <div
+        className={
+          showChrome
+            ? "product-html-shell w-full"
+            : "product-html-shell product-standalone w-full"
+        }
+      >
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -98,7 +105,12 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
             ),
           }}
         />
-        <ProductHtmlFrame source={item.customHtml} title={item.name} />
+        <ProductHtmlFrame
+          source={item.customHtml}
+          title={item.name}
+          minHeight={showChrome ? "calc(100dvh - 64px)" : "100dvh"}
+          headerOffset={showChrome ? 64 : 0}
+        />
       </div>
     );
   }

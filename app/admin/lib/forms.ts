@@ -98,6 +98,7 @@ export const emptyMarketplaceForm = (): MarketplaceForm => ({
   screenshotsText: "",
   pageMode: "structured",
   customHtml: "",
+  showSiteChrome: true,
   isDraft: true,
   isFeatured: false,
   featuredPosition: 6,

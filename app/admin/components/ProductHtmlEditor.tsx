@@ -2,10 +2,60 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { FiCheck, FiCopy, FiTrash2 } from "react-icons/fi";
+import { FiCheck, FiCopy, FiFile, FiTrash2 } from "react-icons/fi";
 import ProductHtmlFrame from "../../components/ProductHtmlFrame";
-import { MAX_PRODUCT_HTML_BYTES } from "../../lib/productHtml";
+import { MAX_PRODUCT_HTML_BYTES, PRODUCT_MEDIA_FOLDER, sanitizeProductFolderSlug } from "../../lib/productHtml";
+import { supabaseBrowser } from "../../lib/supabase/browser";
 import { Button, StatusPill } from "./ui";
+
+const PRODUCT_FILES_BUCKET = "product-files";
+const MAX_PRODUCT_FILE_BYTES = 50 * 1024 * 1024;
+const FORCE_DOWNLOAD_EXTS = new Set([".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".cjs", ".xml"]);
+
+type UploadedProductFileItem = {
+  id: string;
+  filename: string;
+  fileUrl: string;
+  downloadUrl: string;
+  filePath: string;
+  bytes: number;
+  htmlTag: string;
+};
+
+function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function escapeAttr(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function escapeText(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function makeDownloadTag(downloadUrl: string, filename: string) {
+  return `<a href="${escapeAttr(downloadUrl)}" download="${escapeAttr(filename)}">Download ${escapeText(filename)}</a>`;
+}
+
+function cleanProductFilename(raw: string) {
+  const leaf = raw.replace(/\\/g, "/").split("/").pop()?.trim() || "download.bin";
+  const displayName = leaf.slice(0, 180);
+  const match = /^(.+?)(\.[A-Za-z0-9]{1,12})$/.exec(displayName);
+  const rawBase = match ? match[1] : displayName;
+  const extension = match ? match[2].toLowerCase() : "";
+  const safeBase =
+    rawBase
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^[._-]+|[._-]+$/g, "")
+      .slice(0, 80) || "file";
+  return { displayName, safeBase, extension };
+}
 
 type UploadedAsset = {
   id?: string;
@@ -291,6 +341,7 @@ export function ProductHtmlImageSidebar({
   };
 
   return (
+    <div className="space-y-4">
     <section className="pw-card space-y-3" aria-label="Product images">
       <div className="flex items-center justify-between gap-2">
         <h2 className="pw-section-title">Images</h2>
@@ -421,6 +472,280 @@ export function ProductHtmlImageSidebar({
                         <FiTrash2 size={13} aria-hidden />
                       </button>
                     )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+
+    <ProductFilesSidebar
+      productId={productId}
+      slug={slug}
+      disabled={disabled}
+      onMessage={onMessage}
+    />
+    </div>
+  );
+}
+
+function ProductFilesSidebar({
+  productId,
+  slug,
+  disabled,
+  onMessage,
+}: {
+  productId: string | null;
+  slug: string;
+  disabled?: boolean;
+  onMessage?: (message: string) => void;
+}) {
+  const [files, setFiles] = useState<UploadedProductFileItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const uploading = uploadingCount > 0;
+  const locked = !productId;
+
+  useEffect(() => {
+    if (!productId) {
+      setFiles([]);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    void fetch(`/api/marketplace/files?productId=${encodeURIComponent(productId)}`)
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = (await response.json().catch(() => null)) as {
+          files?: UploadedProductFileItem[];
+        } | null;
+        if (!cancelled && Array.isArray(data?.files)) {
+          setFiles(data.files);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
+
+  const copy = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      setCopiedKey(null);
+    }
+  };
+
+  const handleFileUpload = async (fileList: FileList | File[] | null | undefined) => {
+    if (!productId) {
+      onMessage?.("Save draft first before uploading files.");
+      return;
+    }
+    const selected = Array.from(fileList ?? []);
+    if (selected.length === 0) return;
+
+    setUploadingCount(selected.length);
+    const storage = supabaseBrowser.storage.from(PRODUCT_FILES_BUCKET);
+    const safeSlug = sanitizeProductFolderSlug(slug);
+    const prefix = safeSlug ? `${PRODUCT_MEDIA_FOLDER}/${safeSlug}` : PRODUCT_MEDIA_FOLDER;
+    const uploaded: UploadedProductFileItem[] = [];
+    const errors: string[] = [];
+
+    try {
+      for (const file of selected) {
+        try {
+          if (file.size <= 0) throw new Error(`${file.name}: empty file.`);
+          if (file.size > MAX_PRODUCT_FILE_BYTES) {
+            throw new Error(`${file.name}: exceeds 50 MB limit.`);
+          }
+          const { displayName, safeBase, extension } = cleanProductFilename(file.name);
+          const filePath = `${prefix}/${safeBase}-${crypto.randomUUID().slice(0, 8)}${extension}`;
+          const contentType = FORCE_DOWNLOAD_EXTS.has(extension)
+            ? "application/octet-stream"
+            : file.type || "application/octet-stream";
+
+          const { error: uploadError } = await storage.upload(filePath, file, {
+            contentType,
+            cacheControl: "3600",
+            upsert: false,
+          });
+          if (uploadError) throw new Error(`${file.name}: ${uploadError.message}`);
+
+          const fileUrl = storage.getPublicUrl(filePath).data.publicUrl;
+          const downloadUrl = storage.getPublicUrl(filePath, { download: displayName }).data.publicUrl;
+
+          const { data: row, error: dbError } = await supabaseBrowser
+            .from("product_files")
+            .insert({
+              product_id: productId,
+              file_url: fileUrl,
+              file_path: filePath,
+              original_filename: displayName,
+              content_type: contentType,
+              size_bytes: file.size,
+            })
+            .select("id")
+            .single();
+
+          if (dbError) {
+            await storage.remove([filePath]).catch(() => undefined);
+            if (dbError.code === "42P01" || dbError.code === "PGRST205") {
+              throw new Error("Run supabase/migrations/20270107_product_files.sql in Supabase first.");
+            }
+            throw new Error(`${file.name}: ${dbError.message}`);
+          }
+
+          uploaded.push({
+            id: row.id as string,
+            filename: displayName,
+            fileUrl,
+            downloadUrl,
+            filePath,
+            bytes: file.size,
+            htmlTag: makeDownloadTag(downloadUrl, displayName),
+          });
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : `${file.name}: upload failed.`);
+        }
+      }
+
+      if (uploaded.length > 0) {
+        setFiles((current) => [...uploaded, ...current]);
+      }
+      if (errors.length > 0) {
+        onMessage?.(
+          uploaded.length > 0
+            ? `Uploaded ${uploaded.length} file${uploaded.length === 1 ? "" : "s"}; ${errors[0]}`
+            : errors[0],
+        );
+      } else if (uploaded.length > 0) {
+        onMessage?.(
+          uploaded.length === 1
+            ? "File uploaded and linked to this product."
+            : `${uploaded.length} files uploaded and linked to this product.`,
+        );
+      }
+    } finally {
+      setUploadingCount(0);
+    }
+  };
+
+  const handleRemove = async (file: UploadedProductFileItem) => {
+    setRemovingId(file.id);
+    try {
+      const response = await fetch(
+        `/api/marketplace/files?fileId=${encodeURIComponent(file.id)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error || "Could not remove file.");
+      }
+      setFiles((current) => current.filter((item) => item.id !== file.id));
+      onMessage?.("File deleted from storage and product.");
+    } catch (err) {
+      onMessage?.(err instanceof Error ? err.message : "Could not remove file.");
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  return (
+    <section className="pw-card space-y-3" aria-label="Product files">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="pw-section-title">Files</h2>
+        {files.length > 0 && <span className="pw-meta">{files.length}</span>}
+      </div>
+
+      {locked ? (
+        <p className="pw-meta">
+          Save draft first to upload downloadable files.
+        </p>
+      ) : (
+        <>
+          <label
+            onDragOver={(event) => {
+              if (uploading || disabled) return;
+              event.preventDefault();
+            }}
+            onDrop={(event) => {
+              if (uploading || disabled) return;
+              event.preventDefault();
+              void handleFileUpload(event.dataTransfer.files);
+            }}
+            className={`pw-btn w-full justify-center ${
+              uploading || disabled ? "opacity-60" : "cursor-pointer"
+            }`}
+          >
+            {uploading ? `Uploading ${uploadingCount}…` : "Upload files"}
+            <input
+              type="file"
+              multiple
+              className="hidden"
+              disabled={uploading || disabled}
+              onChange={(event) => {
+                void handleFileUpload(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+
+          {loading && <p className="pw-meta">Loading…</p>}
+
+          {files.length > 0 && (
+            <ul className="divide-y divide-[var(--color-surface-border)]">
+              {files.map((file) => (
+                <li key={file.id} className="space-y-1.5 py-2.5 first:pt-1 last:pb-0">
+                  <div className="flex items-center gap-2">
+                    <FiFile size={14} className="shrink-0 text-[var(--color-on-surface-variant)]" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-xs text-[var(--color-on-surface)]" title={file.filename}>
+                      {file.filename}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[var(--color-on-surface-variant)]">
+                      {formatBytes(file.bytes)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      onClick={() => void copy(`furl:${file.id}`, file.downloadUrl)}
+                    >
+                      {copiedKey === `furl:${file.id}` ? (
+                        <FiCheck size={12} aria-hidden />
+                      ) : (
+                        <FiCopy size={12} aria-hidden />
+                      )}
+                      URL
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => void copy(`ftag:${file.id}`, file.htmlTag)}
+                    >
+                      {copiedKey === `ftag:${file.id}` ? (
+                        <FiCheck size={12} aria-hidden />
+                      ) : (
+                        <FiCopy size={12} aria-hidden />
+                      )}
+                      &lt;a&gt;
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemove(file)}
+                      disabled={removingId === file.id || disabled}
+                      aria-label="Remove file"
+                      className="ml-auto p-1 text-[var(--color-on-surface-variant)] transition hover:text-rose-600 disabled:opacity-50"
+                    >
+                      <FiTrash2 size={13} aria-hidden />
+                    </button>
                   </div>
                 </li>
               ))}

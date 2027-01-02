@@ -1743,3 +1743,7 @@ html { background-color: var(--color-background); }
 /* Monochrome palette shared by the home services, products and project journey. */
 .mono-section { --deck-bg: #fafafa; --deck-card: #ffffff; --deck-art: #f6f6f6; --deck-line: #e8e8e8; --deck-ink: #171717; --deck-muted: #636363; --deck-dim: .05; --deck-shadow: rgb(0 0 0 / .1); }
 [data-theme="dark"] .mono-section { --deck-bg: #09090a; --deck-card: #0f0f10; --deck-art: #141416; --deck-line: #222225; --deck-ink: #ededed; --deck-muted: #98989d; --deck-dim: .4; --deck-shadow: rgb(0 0 0 / .6); }
+
+/* Standalone single-HTML product pages can hide the site header, footer, and grain overlay. */
+body:has(.product-standalone) :is(.site-header, .site-footer) { display: none; }
+body:has(.product-standalone)::after { display: none; }

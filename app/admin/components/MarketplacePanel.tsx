@@ -5,6 +5,7 @@ import ImageUploader from "./ImageUploader";
 import ListInput from "./ListInput";
 import ContentEditor from "./ContentEditor";
 import FeaturedProducts from "./FeaturedProducts";
+import ProductChromeDialog from "./ProductChromeDialog";
 import ProductHtmlEditor, { ProductHtmlImageSidebar } from "./ProductHtmlEditor";
 import { featuredInOrder, MAX_FEATURED, saveFeatured, supportsFeatured } from "../lib/featured";
 
@@ -62,6 +63,7 @@ export default function MarketplacePanel({
   const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"list" | "edit">("list");
   const [titleError, setTitleError] = useState(false);
+  const [showChromeDialog, setShowChromeDialog] = useState(false);
   const saveDraftRef = useRef<() => void>(() => {});
   const { confirm, dialogProps } = useConfirmDialog();
 
@@ -80,6 +82,8 @@ export default function MarketplacePanel({
     records.length === 0 || records.some((item) => typeof item.page_mode === "string");
   const canUseDrafts =
     records.length === 0 || records.some((item) => typeof item.is_draft === "boolean");
+  const canToggleChrome =
+    records.length === 0 || records.some((item) => typeof item.show_site_chrome === "boolean");
   const featured = featuredInOrder(records);
   const featuredIds = featured.map((item) => item.id);
   // A product that is not yet featured can only take a slot if one is free.
@@ -164,6 +168,7 @@ export default function MarketplacePanel({
       screenshotsText: (item.screenshots ?? []).join("\n"),
       pageMode: item.page_mode === "html" ? "html" : "structured",
       customHtml: textValue(item.custom_html),
+      showSiteChrome: item.show_site_chrome !== false,
       isDraft: Boolean(item.is_draft),
       isFeatured: Boolean(item.is_featured),
       featuredPosition: item.is_featured ? featuredIds.indexOf(item.id) + 1 : MAX_FEATURED,
@@ -202,6 +207,7 @@ export default function MarketplacePanel({
       screenshotsText: (item.screenshots ?? []).join("\n"),
       pageMode: item.page_mode === "html" ? "html" : "structured",
       customHtml: textValue(item.custom_html),
+      showSiteChrome: item.show_site_chrome !== false,
       isDraft: true,
       isFeatured: false,
       featuredPosition: MAX_FEATURED,
@@ -211,7 +217,13 @@ export default function MarketplacePanel({
     setView("edit");
   };
 
-  const save = async ({ asDraft }: { asDraft: boolean }) => {
+  const save = async ({
+    asDraft,
+    showSiteChromeOverride,
+  }: {
+    asDraft: boolean;
+    showSiteChromeOverride?: boolean;
+  }) => {
     const trimmedName = form.name.trim();
     const baseSlug = slugify(form.slug || trimmedName);
     if (!trimmedName || !baseSlug) {
@@ -224,6 +236,7 @@ export default function MarketplacePanel({
       setMessage("Single HTML products need HTML content before publishing.");
       return;
     }
+    const nextShowSiteChrome = showSiteChromeOverride ?? form.showSiteChrome;
     setBusy(true);
     try {
       let coverImageUrl = form.coverImageUrl;
@@ -272,6 +285,9 @@ export default function MarketplacePanel({
             }
           : {}),
         ...(canUseDrafts || asDraft ? { is_draft: asDraft } : {}),
+        ...(canToggleChrome || showSiteChromeOverride !== undefined
+          ? { show_site_chrome: nextShowSiteChrome }
+          : {}),
       };
 
       const query = form.id
@@ -303,6 +319,7 @@ export default function MarketplacePanel({
           id: saved.id,
           slug: uniqueSlug,
           isDraft: true,
+          showSiteChrome: nextShowSiteChrome,
         }));
         setSlugManuallyEdited(true);
         setMessage(`Draft saved (${uniqueSlug}). You can now upload images linked to this product.`);
@@ -332,22 +349,30 @@ export default function MarketplacePanel({
 
   const removeStoredAssets = async (productIds: string[]) => {
     if (productIds.length === 0) return;
-    const { data, error } = await supabaseBrowser
-      .from("product_assets")
-      .select("image_path")
-      .in("product_id", productIds);
-    if (error) {
-      if (error.code === "42P01" || error.code === "PGRST205") return;
-      throw new Error(error.message);
-    }
-    const paths = (data ?? [])
-      .map((row) => row.image_path as string | null)
-      .filter((value): value is string => Boolean(value));
-    if (paths.length === 0) return;
-    const { error: storageError } = await supabaseBrowser.storage
-      .from(STORAGE_BUCKET)
-      .remove(paths);
-    if (storageError) throw new Error(storageError.message);
+
+    const removeFromBucket = async (table: "product_assets" | "product_files", column: "image_path" | "file_path", bucket: string) => {
+      const { data, error } = await supabaseBrowser
+        .from(table)
+        .select(column)
+        .in("product_id", productIds);
+      if (error) {
+        if (error.code === "42P01" || error.code === "PGRST205") return;
+        throw new Error(error.message);
+      }
+      const paths = (data ?? [])
+        .map((row) => (row as Record<string, string | null>)[column])
+        .filter((value): value is string => Boolean(value));
+      if (paths.length === 0) return;
+      const { error: storageError } = await supabaseBrowser.storage
+        .from(bucket)
+        .remove(paths);
+      if (storageError) throw new Error(storageError.message);
+    };
+
+    await Promise.all([
+      removeFromBucket("product_assets", "image_path", STORAGE_BUCKET),
+      removeFromBucket("product_files", "file_path", "product-files"),
+    ]);
   };
 
   const remove = (item: MarketplaceRecord) => {
@@ -582,7 +607,26 @@ export default function MarketplacePanel({
             <Button onClick={() => void save({ asDraft: true })} disabled={busy}>
               Save draft
             </Button>
-            <Button variant="primary" onClick={() => void save({ asDraft: false })} disabled={busy}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (form.pageMode === "html") {
+                  if (!form.name.trim()) {
+                    setTitleError(true);
+                    setMessage("Product title is required.");
+                    return;
+                  }
+                  if (!form.customHtml.trim()) {
+                    setMessage("Single HTML products need HTML content before publishing.");
+                    return;
+                  }
+                  setShowChromeDialog(true);
+                  return;
+                }
+                void save({ asDraft: false });
+              }}
+              disabled={busy}
+            >
               {form.id && !form.isDraft ? "Save & publish" : "Publish"}
             </Button>
             <Button onClick={resetForm} disabled={busy}>Cancel</Button>
@@ -913,6 +957,17 @@ export default function MarketplacePanel({
       )}
 
       <ConfirmDialog {...dialogProps} />
+      {showChromeDialog && (
+        <ProductChromeDialog
+          current={form.showSiteChrome}
+          onCancel={() => setShowChromeDialog(false)}
+          onChoose={(showSiteChrome) => {
+            setShowChromeDialog(false);
+            setForm((current) => ({ ...current, showSiteChrome }));
+            void save({ asDraft: false, showSiteChromeOverride: showSiteChrome });
+          }}
+        />
+      )}
     </div>
   );
 }

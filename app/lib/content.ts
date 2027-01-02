@@ -49,6 +49,7 @@ type MarketplaceRow = {
   screenshots: string[] | string | null;
   page_mode?: string | null;
   custom_html?: string | null;
+  show_site_chrome?: boolean | null;
   is_draft?: boolean | null;
   author_name: string;
   created_at: string;
@@ -278,6 +279,7 @@ export async function loadMarketplaceItems(): Promise<MarketplaceItem[]> {
     screenshots: normalizeArray(row.screenshots),
     pageMode: row.page_mode === "html" && row.custom_html?.trim() ? "html" : "structured",
     customHtml: row.custom_html ?? undefined,
+    showSiteChrome: row.show_site_chrome !== false,
     isDraft: Boolean(row.is_draft),
     authorName: row.author_name || "latitibabu",
     createdAt: row.created_at,

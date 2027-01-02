@@ -56,6 +56,7 @@ create table if not exists public.marketplace_items (
   page_mode text not null default 'structured'
     check (page_mode in ('structured', 'html')),
   custom_html text,
+  show_site_chrome boolean not null default true,
   is_draft boolean not null default false,
   author_name text not null default 'latitibabu',
   created_at timestamptz not null default now(),
@@ -65,6 +66,7 @@ create table if not exists public.marketplace_items (
 alter table public.marketplace_items
   add column if not exists page_mode text not null default 'structured',
   add column if not exists custom_html text,
+  add column if not exists show_site_chrome boolean not null default true,
   add column if not exists is_draft boolean not null default false;
 
 create index if not exists marketplace_items_is_draft_idx
@@ -87,6 +89,20 @@ alter table public.product_assets
 
 create index if not exists product_assets_product_idx
   on public.product_assets (product_id, created_at desc);
+
+create table if not exists public.product_files (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.marketplace_items(id) on delete cascade,
+  file_url text not null,
+  file_path text not null unique,
+  original_filename text not null,
+  content_type text not null default 'application/octet-stream',
+  size_bytes bigint not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists product_files_product_idx
+  on public.product_files (product_id, created_at desc);
 
 alter table public.marketplace_items
   drop constraint if exists marketplace_items_page_mode_check;
@@ -357,9 +373,16 @@ on conflict (id) do update
 set file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('product-files', 'product-files', true, 52428800)
+on conflict (id) do update
+set public = true,
+    file_size_limit = excluded.file_size_limit;
+
 alter table public.graphics_items enable row level security;
 alter table public.marketplace_items enable row level security;
 alter table public.product_assets enable row level security;
+alter table public.product_files enable row level security;
 alter table public.blog_posts enable row level security;
 alter table public.blog_comments enable row level security;
 alter table public.client_testimonials enable row level security;
@@ -441,6 +464,64 @@ on public.product_assets
 for delete
 to authenticated
 using (public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can read product files" on public.product_files;
+create policy "CMS users can read product files"
+on public.product_files
+for select
+to authenticated
+using (public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can insert product files" on public.product_files;
+create policy "CMS users can insert product files"
+on public.product_files
+for insert
+to authenticated
+with check (public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can update product files" on public.product_files;
+create policy "CMS users can update product files"
+on public.product_files
+for update
+to authenticated
+using (public.can_manage_portfolio_content())
+with check (public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can delete product files" on public.product_files;
+create policy "CMS users can delete product files"
+on public.product_files
+for delete
+to authenticated
+using (public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can read product files metadata" on storage.objects;
+create policy "CMS users can read product files metadata"
+on storage.objects
+for select
+to authenticated
+using (bucket_id = 'product-files' and public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can upload product files" on storage.objects;
+create policy "CMS users can upload product files"
+on storage.objects
+for insert
+to authenticated
+with check (bucket_id = 'product-files' and public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can update product files" on storage.objects;
+create policy "CMS users can update product files"
+on storage.objects
+for update
+to authenticated
+using (bucket_id = 'product-files' and public.can_manage_portfolio_content())
+with check (bucket_id = 'product-files' and public.can_manage_portfolio_content());
+
+drop policy if exists "CMS users can delete product files" on storage.objects;
+create policy "CMS users can delete product files"
+on storage.objects
+for delete
+to authenticated
+using (bucket_id = 'product-files' and public.can_manage_portfolio_content());
 
 drop policy if exists "Authenticated can insert marketplace items" on public.marketplace_items;
 create policy "Authenticated can insert marketplace items"

@@ -20,12 +20,23 @@ import { registerWorkspaceTools } from "./workspaceTools";
 import {
   decodeBase64Image,
   deleteAllProductAssets,
+  deleteProductAsset,
   listProductAssets,
   MAX_MEDIA_BYTES as PRODUCT_MAX_MEDIA_BYTES,
   readImageFromUrl,
   resolveLinkedProduct,
   uploadProductMedia,
 } from "../marketplace/media";
+import {
+  decodeBase64ProductFile,
+  deleteAllProductFiles,
+  deleteProductFile,
+  listProductFiles,
+  MAX_BASE64_PRODUCT_FILE_BYTES,
+  MAX_PRODUCT_FILE_BYTES,
+  readProductFileFromUrl,
+  uploadProductFile,
+} from "../marketplace/files";
 import {
   PRODUCT_HTML_GUIDELINES,
   PRODUCT_MEDIA_FOLDER,
@@ -922,14 +933,18 @@ export function createPortfolioMcpServer({
 
   server.registerTool("get_marketplace_item", {
     title: "Get marketplace product",
-    description: "Fetch a product by ID or slug, including its full listing, linked uploaded assets, and featured status when available.",
+    description: "Fetch a product by ID or slug, including its full listing, linked uploaded images (`assets`), downloadable files (`files`), and featured status when available.",
     inputSchema: catalogTarget,
     annotations: { readOnlyHint: true },
   }, async (target) => {
     try {
       const item = await resolveCatalogItem("marketplace_items", target);
-      const assets = await listProductAssets(getServiceClient(), item.id as string).catch(() => []);
-      return jsonResult({ item, assets, url: `${getSiteUrl()}/marketplace/${item.slug}` });
+      const client = getServiceClient();
+      const [assets, files] = await Promise.all([
+        listProductAssets(client, item.id as string).catch(() => []),
+        listProductFiles(client, item.id as string).catch(() => []),
+      ]);
+      return jsonResult({ item, assets, files, url: `${getSiteUrl()}/marketplace/${item.slug}` });
     } catch (err) {
       return errorResult(err);
     }
@@ -980,6 +995,7 @@ export function createPortfolioMcpServer({
         detailsHtml: z.string().optional(),
         pageMode: z.enum(["structured", "html"]).optional().default("structured"),
         customHtml: z.string().optional(),
+        showSiteChrome: z.boolean().optional().default(true).describe("When false on a single-HTML page, hides the portfolio header, footer, and grain overlay."),
         isDraft: z.boolean().optional().default(false),
         coverImageUrl: z.string().optional(),
         compatibility: z.string().optional(),
@@ -1044,12 +1060,16 @@ export function createPortfolioMcpServer({
             ? { page_mode: args.pageMode, custom_html: args.customHtml ?? null }
             : {}),
           ...(args.isDraft ? { is_draft: true } : {}),
+          ...(args.showSiteChrome === false ? { show_site_chrome: false } : {}),
         };
         const { data, error } = await client
           .from("marketplace_items")
           .insert(payload)
           .select("*")
           .single();
+        if (error?.code === "PGRST204" && String(error.message).includes("show_site_chrome")) {
+          throw new Error("Apply supabase/migrations/20270108_product_site_chrome.sql to Supabase first.");
+        }
         if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
           throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
         }
@@ -1091,6 +1111,7 @@ export function createPortfolioMcpServer({
         detailsHtml: z.string().optional(),
         pageMode: z.enum(["structured", "html"]).optional(),
         customHtml: z.string().nullable().optional(),
+        showSiteChrome: z.boolean().optional().describe("When false on a single-HTML page, hides the portfolio header, footer, and grain overlay."),
         isDraft: z.boolean().optional(),
         coverImageUrl: z.string().optional(),
         compatibility: z.string().nullable().optional(),
@@ -1175,6 +1196,7 @@ export function createPortfolioMcpServer({
           updates.page_mode = args.pageMode;
         }
         if (args.isDraft !== undefined) updates.is_draft = args.isDraft;
+        if (args.showSiteChrome !== undefined) updates.show_site_chrome = args.showSiteChrome;
         if (args.coverImageUrl !== undefined)
           updates.cover_image_url =
             args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
@@ -1392,6 +1414,121 @@ export function createPortfolioMcpServer({
   );
 
   server.registerTool(
+    "delete_product_image",
+    {
+      title: "Delete product page image",
+      description: "Delete a linked product image from both the `portfolio-media` object storage bucket and `public.product_assets`.",
+      inputSchema: {
+        assetId: z.string().uuid().describe("ID of the product_assets record to delete."),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ assetId }) => {
+      try {
+        const result = await deleteProductAsset(getServiceClient(), assetId);
+        return jsonResult(result);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upload_product_file",
+    {
+      title: "Upload downloadable product file",
+      description: `Upload a downloadable file (APK, ZIP, PDF, installer, etc., up to 50 MiB) linked to an existing draft or published product in the public \`product-files\` bucket. Preserves the original filename and returns \`fileUrl\`, \`downloadUrl\` (with Content-Disposition attachment), and a ready-to-paste \`htmlTag\`. Provide \`productId\` or \`productSlug\` of a saved product (save a draft first!), and exactly one source: \`file\`, \`sourceUrl\`, \`base64Data\` (up to 10 MiB, requires \`filename\`)${local ? ", or `filePath`" : ""}.`,
+      inputSchema: z.object({
+        productId: z.string().uuid().optional().describe("ID of an existing draft or published product to link this file to."),
+        productSlug: z.string().max(120).optional().describe("Slug of an existing draft or published product to link this file to."),
+        filename: z.string().max(255).optional().describe("Original filename to preserve (required with base64Data)."),
+        contentType: z.string().max(120).optional().describe("Optional MIME type."),
+        file: mcpFileSchema.optional().describe("An attached file with its HTTPS download URL."),
+        sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS download URL (up to 50 MiB)."),
+        base64Data: z.string().max(Math.ceil(MAX_BASE64_PRODUCT_FILE_BYTES / 3) * 4 + 128).optional(),
+        ...(local ? { filePath: z.string().optional() } : {}),
+      }).strict(),
+      _meta: { "openai/fileParams": ["file"] },
+    },
+    async ({ productId, productSlug, filename, contentType, file, sourceUrl, base64Data, filePath }) => {
+      try {
+        if ([file, sourceUrl, base64Data, filePath].filter(Boolean).length !== 1) {
+          throw new Error(`Provide exactly one of file, sourceUrl, base64Data${local ? ", or filePath" : ""}.`);
+        }
+        const client = getServiceClient();
+        const product = await resolveLinkedProduct(client, { productId, slug: productSlug });
+
+        let buffer: Buffer;
+        let resolvedFilename: string;
+        let resolvedContentType = contentType || "application/octet-stream";
+
+        if (file) {
+          const fetched = await readProductFileFromUrl(file.download_url);
+          buffer = fetched.buffer;
+          resolvedFilename = filename?.trim() || file.file_name?.trim() || fetched.urlFilename || "download.bin";
+          resolvedContentType = contentType || file.mime_type || fetched.contentType;
+        } else if (sourceUrl) {
+          const fetched = await readProductFileFromUrl(sourceUrl, { local });
+          buffer = fetched.buffer;
+          resolvedFilename = filename?.trim() || fetched.urlFilename || "download.bin";
+          resolvedContentType = contentType || fetched.contentType;
+        } else if (local && typeof filePath === "string" && filePath.trim()) {
+          const handle = await fs.open(filePath.trim(), fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+          try {
+            const stat = await handle.stat();
+            if (!stat.isFile() || stat.size > MAX_PRODUCT_FILE_BYTES) {
+              throw new Error("Select a file 50 MiB or smaller.");
+            }
+            buffer = await handle.readFile();
+            resolvedFilename = filename?.trim() || path.basename(filePath.trim());
+          } finally {
+            await handle.close();
+          }
+        } else if (base64Data) {
+          if (!filename?.trim()) {
+            throw new Error("filename is required with base64Data.");
+          }
+          buffer = decodeBase64ProductFile(base64Data);
+          resolvedFilename = filename.trim();
+        } else {
+          throw new Error("Provide a file source.");
+        }
+
+        const uploaded = await uploadProductFile(client, {
+          buffer,
+          productId: product.id,
+          slug: product.slug,
+          filename: resolvedFilename,
+          contentType: resolvedContentType,
+        });
+        return jsonResult(uploaded);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_product_file",
+    {
+      title: "Delete downloadable product file",
+      description: "Delete a linked downloadable product file from both the `product-files` object storage bucket and `public.product_files`.",
+      inputSchema: {
+        fileId: z.string().uuid().describe("ID of the product_files record to delete."),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ fileId }) => {
+      try {
+        const result = await deleteProductFile(getServiceClient(), fileId);
+        return jsonResult(result);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "publish_product_html",
     {
       title: "Publish or save draft HTML product page",
@@ -1406,6 +1543,7 @@ export function createPortfolioMcpServer({
         name: z.string().min(1).optional().describe("Product name (required when creating)."),
         description: z.string().optional().describe("Short summary used for catalog cards and SEO metadata (defaults to name for drafts)."),
         html: z.string().optional().describe("Complete self-contained HTML5 document for the product page (required when publishing, optional when saving a draft)."),
+        showSiteChrome: z.boolean().optional().describe("When true, keeps the portfolio header and footer. When false, renders edge-to-edge without site header, footer, or grain overlay."),
         isDraft: z.boolean().optional().default(false).describe("When true, saves the product as a hidden draft without publishing."),
         price: z.string().optional(),
         category: z.string().optional(),
@@ -1456,6 +1594,7 @@ export function createPortfolioMcpServer({
             updated_at: new Date().toISOString(),
           };
           if (args.html !== undefined) updates.custom_html = html;
+          if (args.showSiteChrome !== undefined) updates.show_site_chrome = args.showSiteChrome;
           if (args.name !== undefined) updates.name = args.name.trim();
           if (args.description !== undefined) updates.description = args.description.trim();
           if (args.price !== undefined) updates.price = args.price.trim();
@@ -1475,6 +1614,9 @@ export function createPortfolioMcpServer({
             .eq("id", existing.id)
             .select("*")
             .single();
+          if (error?.code === "PGRST204" && String(error.message).includes("show_site_chrome")) {
+            throw new Error("Apply supabase/migrations/20270108_product_site_chrome.sql to Supabase first.");
+          }
           if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
             throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
           }
@@ -1486,6 +1628,7 @@ export function createPortfolioMcpServer({
             message: args.isDraft ? "Product HTML draft updated." : "Product HTML page published.",
             action: "updated",
             isDraft: Boolean(args.isDraft),
+            showSiteChrome: data.show_site_chrome !== false,
             url: `${getSiteUrl()}/marketplace/${data.slug}`,
             item: data,
           });
@@ -1525,10 +1668,14 @@ export function createPortfolioMcpServer({
             author_name: args.authorName?.trim() || "latitibabu",
             page_mode: "html",
             custom_html: html,
+            show_site_chrome: args.showSiteChrome ?? true,
             is_draft: Boolean(args.isDraft),
           })
           .select("*")
           .single();
+        if (error?.code === "PGRST204" && String(error.message).includes("show_site_chrome")) {
+          throw new Error("Apply supabase/migrations/20270108_product_site_chrome.sql to Supabase first.");
+        }
         if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
           throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
         }
@@ -1540,6 +1687,7 @@ export function createPortfolioMcpServer({
           message: args.isDraft ? "Product HTML draft saved." : "Product HTML page published.",
           action: "created",
           isDraft: Boolean(args.isDraft),
+          showSiteChrome: data.show_site_chrome !== false,
           url: `${getSiteUrl()}/marketplace/${data.slug}`,
           item: data,
         });
@@ -1571,7 +1719,10 @@ export function createPortfolioMcpServer({
         if (!found?.length) throw new Error("Marketplace item not found.");
 
         const targetId = found[0].id as string;
-        const deletedAssets = await deleteAllProductAssets(client, [targetId]);
+        const [deletedAssets, deletedFiles] = await Promise.all([
+          deleteAllProductAssets(client, [targetId]),
+          deleteAllProductFiles(client, [targetId]),
+        ]);
         const { error } = await client.from("marketplace_items").delete().eq("id", targetId);
         if (error) throw error;
         return jsonResult({
@@ -1579,6 +1730,7 @@ export function createPortfolioMcpServer({
           id: targetId,
           slug: found[0].slug ?? slug ?? null,
           deletedAssets,
+          deletedFiles,
         });
       } catch (err) {
         return errorResult(err);
@@ -2448,8 +2600,8 @@ ${PRODUCT_HTML_GUIDELINES}
 
 ## Workflow
 1. Save a draft product first by calling \`publish_product_html\` (with \`name\`, optional \`slug\`, and \`isDraft: true\`; \`html\` can be empty initially) — or \`create_marketplace_item\` with \`isDraft: true\`.
-2. Upload every image used in the product page via \`upload_product_image\` (single) or \`upload_product_images\` (batch, up to 20) — or \`POST /api/marketplace/images\` — passing the saved product's \`productId\` or \`productSlug\`. Images are linked to that product in \`product_assets\`.
-3. Embed those returned \`imageUrl\` values directly in your HTML (\`<img src="...">\` or CSS \`url(...)\`).
+2. Upload images via \`upload_product_image\` (single) or \`upload_product_images\` (batch, up to 20), and attach downloadable files (APKs, ZIPs, PDFs, up to 50 MiB) via \`upload_product_file\` — passing the saved product's \`productId\` or \`productSlug\`.
+3. Embed returned image \`imageUrl\` values in \`<img src="...">\` and file \`downloadUrl\` values in \`<a href="..." download>\`.
 4. Call \`publish_product_html\` with the complete HTML5 document and \`isDraft: false\` to publish.
 `,
         },

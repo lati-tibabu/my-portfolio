@@ -37,6 +37,7 @@ export type MarketplaceItem = {
   screenshots?: string[];
   pageMode?: "structured" | "html";
   customHtml?: string;
+  showSiteChrome?: boolean;
   isDraft?: boolean;
   authorName?: string;
   createdAt?: string;

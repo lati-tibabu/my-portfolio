@@ -81,6 +81,7 @@ export type MarketplaceRecord = {
   screenshots: string[] | null;
   page_mode?: "structured" | "html";
   custom_html?: string | null;
+  show_site_chrome?: boolean;
   is_draft?: boolean;
   author_name: string;
   created_at: string;
@@ -207,6 +208,7 @@ export type MarketplaceForm = {
   screenshotsText: string;
   pageMode: "structured" | "html";
   customHtml: string;
+  showSiteChrome: boolean;
   isDraft: boolean;
   isFeatured: boolean;
   featuredPosition: number;
