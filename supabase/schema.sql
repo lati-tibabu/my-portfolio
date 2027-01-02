@@ -75,11 +75,15 @@ create table if not exists public.product_assets (
   product_id uuid not null references public.marketplace_items(id) on delete cascade,
   image_url text not null,
   image_path text not null unique,
+  original_filename text,
   alt text not null default '',
   content_type text not null,
   size_bytes bigint not null default 0,
   created_at timestamptz not null default now()
 );
+
+alter table public.product_assets
+  add column if not exists original_filename text;
 
 create index if not exists product_assets_product_idx
   on public.product_assets (product_id, created_at desc);

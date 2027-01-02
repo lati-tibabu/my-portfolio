@@ -105,6 +105,7 @@ export async function readImageFromUrl(
 export type UploadedProductMedia = {
   id?: string;
   productId?: string;
+  filename: string;
   imageUrl: string;
   imagePath: string;
   alt: string;
@@ -113,6 +114,39 @@ export type UploadedProductMedia = {
   htmlTag: string;
   createdAt?: string | null;
 };
+
+export function sanitizeAssetFilename(
+  raw: string | null | undefined,
+  detectedExt: string,
+): { displayName: string; safeBase: string } {
+  const baseName = (raw ?? "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+    ?.trim() ?? "";
+
+  const withoutExt = baseName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim();
+
+  const safeBase =
+    withoutExt
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^[._-]+|[._-]+$/g, "")
+      .slice(0, 80) || "image";
+
+  const cleanDisplayBase = withoutExt.slice(0, 120) || "image";
+  const displayName = `${cleanDisplayBase}.${detectedExt}`;
+
+  return { displayName, safeBase };
+}
+
+function filenameFromPath(imagePath: string): string {
+  return imagePath.split("/").pop() || imagePath;
+}
 
 export type LinkedProduct = {
   id: string;
@@ -174,20 +208,23 @@ export async function uploadProductMedia(
     buffer,
     productId,
     slug,
+    filename,
     alt = "",
     folder = PRODUCT_MEDIA_FOLDER,
   }: {
     buffer: Buffer;
     productId?: string | null;
     slug?: string | null;
+    filename?: string | null;
     alt?: string;
     folder?: string;
   },
 ): Promise<UploadedProductMedia> {
   const [extension, contentType] = detectImageType(buffer);
+  const { displayName, safeBase } = sanitizeAssetFilename(filename, extension);
   const safeSlug = sanitizeProductFolderSlug(slug);
   const prefix = safeSlug ? `${folder}/${safeSlug}` : folder;
-  const imagePath = `${prefix}/${randomUUID()}.${extension}`;
+  const imagePath = `${prefix}/${safeBase}-${randomUUID().slice(0, 8)}.${extension}`;
 
   const storage = client.storage.from(STORAGE_BUCKET);
   const { error } = await storage.upload(imagePath, buffer, {
@@ -205,18 +242,41 @@ export async function uploadProductMedia(
   let assetId: string | undefined;
   let createdAt: string | null = null;
   if (productId) {
-    const { data: asset, error: assetError } = await client
+    let { data: asset, error: assetError } = await client
       .from("product_assets")
       .insert({
         product_id: productId,
         image_url: imageUrl,
         image_path: imagePath,
+        original_filename: displayName,
         alt: cleanAlt,
         content_type: contentType,
         size_bytes: buffer.length,
       })
       .select("id,created_at")
       .single();
+
+    // Fall back gracefully if the original_filename column migration has not been applied yet.
+    if (
+      assetError &&
+      (assetError.code === "PGRST204" || assetError.code === "42703") &&
+      String(assetError.message).includes("original_filename")
+    ) {
+      const retry = await client
+        .from("product_assets")
+        .insert({
+          product_id: productId,
+          image_url: imageUrl,
+          image_path: imagePath,
+          alt: cleanAlt,
+          content_type: contentType,
+          size_bytes: buffer.length,
+        })
+        .select("id,created_at")
+        .single();
+      asset = retry.data;
+      assetError = retry.error;
+    }
 
     if (assetError) {
       await storage.remove([imagePath]).catch(() => undefined);
@@ -231,13 +291,16 @@ export async function uploadProductMedia(
         502,
       );
     }
-    assetId = asset.id;
-    createdAt = asset.created_at ?? null;
+    if (asset) {
+      assetId = asset.id;
+      createdAt = asset.created_at ?? null;
+    }
   }
 
   return {
     ...(assetId ? { id: assetId } : {}),
     ...(productId ? { productId } : {}),
+    filename: displayName,
     imageUrl,
     imagePath,
     alt: cleanAlt,
@@ -252,11 +315,21 @@ export async function listProductAssets(
   client: SupabaseClient,
   productId: string,
 ): Promise<UploadedProductMedia[]> {
-  const { data, error } = await client
+  let { data, error } = await client
     .from("product_assets")
-    .select("id,product_id,image_url,image_path,alt,content_type,size_bytes,created_at")
+    .select("id,product_id,image_url,image_path,original_filename,alt,content_type,size_bytes,created_at")
     .eq("product_id", productId)
     .order("created_at", { ascending: false });
+
+  if (error && (error.code === "42703" || String(error.message).includes("original_filename"))) {
+    const fallback = await client
+      .from("product_assets")
+      .select("id,product_id,image_url,image_path,alt,content_type,size_bytes,created_at")
+      .eq("product_id", productId)
+      .order("created_at", { ascending: false });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error) {
     if (error.code === "42P01" || error.code === "PGRST205") {
@@ -265,40 +338,98 @@ export async function listProductAssets(
     throw new MediaUploadError(error.message || "Failed to list product images.", 502);
   }
 
-  return (data ?? []).map((row) => ({
-    id: row.id as string,
-    productId: row.product_id as string,
-    imageUrl: row.image_url as string,
-    imagePath: row.image_path as string,
-    alt: (row.alt as string | null) ?? "",
-    bytes: Number(row.size_bytes ?? 0),
-    contentType: row.content_type as string,
-    htmlTag: toHtmlTag(row.image_url as string, (row.alt as string | null) ?? ""),
-    createdAt: (row.created_at as string | null) ?? null,
-  }));
+  return (data ?? []).map((row) => {
+    const imagePath = row.image_path as string;
+    const originalFilename = (row.original_filename as string | null | undefined)?.trim();
+    const alt = (row.alt as string | null) ?? "";
+    const imageUrl = row.image_url as string;
+    return {
+      id: row.id as string,
+      productId: row.product_id as string,
+      filename: originalFilename || filenameFromPath(imagePath),
+      imageUrl,
+      imagePath,
+      alt,
+      bytes: Number(row.size_bytes ?? 0),
+      contentType: row.content_type as string,
+      htmlTag: toHtmlTag(imageUrl, alt),
+      createdAt: (row.created_at as string | null) ?? null,
+    };
+  });
 }
 
 export async function deleteProductAsset(
   client: SupabaseClient,
   assetId: string,
-): Promise<void> {
-  const { data, error } = await client
+): Promise<{ deleted: true; assetId: string; imagePath: string }> {
+  const { data: existing, error: findError } = await client
     .from("product_assets")
-    .delete()
+    .select("id,image_path")
     .eq("id", assetId)
-    .select("image_path")
     .maybeSingle();
 
-  if (error) {
-    throw new MediaUploadError(error.message || "Failed to delete product image.", 502);
+  if (findError) {
+    throw new MediaUploadError(findError.message || "Failed to look up product image.", 502);
   }
-  if (!data) {
+  if (!existing) {
     throw new MediaUploadError("Product image not found.", 404);
   }
-  await client.storage
+
+  const imagePath = existing.image_path as string;
+  const { error: storageError } = await client.storage
     .from(STORAGE_BUCKET)
-    .remove([data.image_path as string])
-    .catch(() => undefined);
+    .remove([imagePath]);
+  if (storageError) {
+    throw new MediaUploadError(
+      storageError.message || "Failed to delete image from object storage.",
+      502,
+    );
+  }
+
+  const { error: deleteError } = await client
+    .from("product_assets")
+    .delete()
+    .eq("id", assetId);
+  if (deleteError) {
+    throw new MediaUploadError(deleteError.message || "Failed to delete product image record.", 502);
+  }
+
+  return { deleted: true, assetId, imagePath };
+}
+
+export async function deleteAllProductAssets(
+  client: SupabaseClient,
+  productIds: string[],
+): Promise<number> {
+  if (productIds.length === 0) return 0;
+
+  const { data, error } = await client
+    .from("product_assets")
+    .select("image_path")
+    .in("product_id", productIds);
+
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return 0;
+    throw new MediaUploadError(error.message || "Failed to list product images for deletion.", 502);
+  }
+
+  const paths = (data ?? [])
+    .map((row) => row.image_path as string | null)
+    .filter((value): value is string => Boolean(value));
+
+  if (paths.length === 0) return 0;
+
+  const { error: storageError } = await client.storage
+    .from(STORAGE_BUCKET)
+    .remove(paths);
+  if (storageError) {
+    throw new MediaUploadError(
+      storageError.message || "Failed to delete product images from object storage.",
+      502,
+    );
+  }
+
+  return paths.length;
 }
 
 export async function listProductMedia(

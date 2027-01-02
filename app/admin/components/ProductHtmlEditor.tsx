@@ -9,6 +9,7 @@ import { Button, StatusPill } from "./ui";
 
 type UploadedAsset = {
   id?: string;
+  filename?: string;
   imageUrl: string;
   imagePath: string;
   htmlTag: string;
@@ -238,7 +239,7 @@ export function ProductHtmlImageSidebar({
       const uploaded = data?.images?.length
         ? data.images
         : data?.imageUrl && data.imagePath && data.htmlTag
-          ? [{ id: data.id, imageUrl: data.imageUrl, imagePath: data.imagePath, htmlTag: data.htmlTag }]
+          ? [{ id: data.id, filename: data.filename, imageUrl: data.imageUrl, imagePath: data.imagePath, htmlTag: data.htmlTag }]
           : [];
 
       if (!response.ok || uploaded.length === 0) {
@@ -369,16 +370,24 @@ export function ProductHtmlImageSidebar({
           {assets.length > 0 && (
             <ul className="divide-y divide-[var(--color-surface-border)]">
               {assets.map((asset) => (
-                <li key={asset.imagePath} className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-0">
-                  <Image
-                    src={asset.imageUrl}
-                    alt=""
-                    unoptimized
-                    width={40}
-                    height={30}
-                    className="h-8 w-10 shrink-0 rounded border border-[var(--color-surface-border)] object-cover"
-                  />
-                  <div className="min-w-0 flex-1 flex items-center gap-1">
+                <li key={asset.imagePath} className="space-y-1.5 py-2.5 first:pt-1 last:pb-0">
+                  <div className="flex items-center gap-2.5">
+                    <Image
+                      src={asset.imageUrl}
+                      alt={asset.filename || ""}
+                      unoptimized
+                      width={40}
+                      height={30}
+                      className="h-8 w-10 shrink-0 rounded border border-[var(--color-surface-border)] object-cover"
+                    />
+                    <span
+                      className="min-w-0 flex-1 truncate text-xs text-[var(--color-on-surface)]"
+                      title={asset.filename || asset.imagePath.split("/").pop()}
+                    >
+                      {asset.filename || asset.imagePath.split("/").pop()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
                     <Button
                       size="sm"
                       onClick={() => void copy(`url:${asset.imagePath}`, asset.imageUrl)}

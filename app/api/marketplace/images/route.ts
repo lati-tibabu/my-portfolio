@@ -30,6 +30,7 @@ const singleJsonUploadSchema = z.object({
     .max(Math.ceil(MAX_MEDIA_BYTES / 3) * 4 + 128)
     .optional(),
   sourceUrl: z.url().max(8192).optional(),
+  filename: z.string().max(255).optional(),
   productId: z.string().uuid().optional(),
   slug: z.string().max(120).optional(),
   productSlug: z.string().max(120).optional(),
@@ -45,6 +46,7 @@ const batchJsonUploadSchema = z.object({
           .max(Math.ceil(MAX_MEDIA_BYTES / 3) * 4 + 128)
           .optional(),
         sourceUrl: z.url().max(8192).optional(),
+        filename: z.string().max(255).optional(),
         alt: z.string().max(240).optional(),
       }),
     )
@@ -221,7 +223,7 @@ export async function POST(request: Request) {
     const client = getServiceRoleClient();
     let productId: string | undefined;
     let slug: string | undefined;
-    let items: Array<{ label: string; load: () => Promise<Buffer>; alt: string }> = [];
+    let items: Array<{ label: string; filename?: string; load: () => Promise<Buffer>; alt: string }> = [];
 
     if (/^multipart\/form-data\b/i.test(contentType)) {
       const formData = await request.formData();
@@ -249,6 +251,7 @@ export async function POST(request: Request) {
 
       items = files.map((uploaded, index) => ({
         label: uploaded.name || `image-${index + 1}`,
+        filename: uploaded.name || undefined,
         alt: alts[index] ?? (files.length === 1 ? alts[0] ?? "" : ""),
         load: async () => {
           if (uploaded.size <= 0) {
@@ -267,18 +270,31 @@ export async function POST(request: Request) {
       if (batchParsed.success) {
         productId = batchParsed.data.productId;
         slug = batchParsed.data.slug ?? batchParsed.data.productSlug;
-        items = batchParsed.data.images.map((entry, index) => ({
-          label: `image-${index + 1}`,
-          alt: entry.alt ?? "",
-          load: async () => {
-            if ([entry.base64Data, entry.sourceUrl].filter(Boolean).length !== 1) {
-              throw new MediaUploadError("Provide exactly one of base64Data or sourceUrl.", 400);
-            }
-            return entry.base64Data
-              ? decodeBase64Image(entry.base64Data)
-              : readImageFromUrl(entry.sourceUrl!);
-          },
-        }));
+        items = batchParsed.data.images.map((entry, index) => {
+          const urlName = entry.sourceUrl
+            ? (() => {
+                try {
+                  return decodeURIComponent(new URL(entry.sourceUrl).pathname.split("/").pop() || "");
+                } catch {
+                  return "";
+                }
+              })()
+            : "";
+          const filename = entry.filename || urlName || undefined;
+          return {
+            label: filename || `image-${index + 1}`,
+            filename,
+            alt: entry.alt ?? "",
+            load: async () => {
+              if ([entry.base64Data, entry.sourceUrl].filter(Boolean).length !== 1) {
+                throw new MediaUploadError("Provide exactly one of base64Data or sourceUrl.", 400);
+              }
+              return entry.base64Data
+                ? decodeBase64Image(entry.base64Data)
+                : readImageFromUrl(entry.sourceUrl!);
+            },
+          };
+        });
       } else {
         const parsed = singleJsonUploadSchema.safeParse(rawBody);
         if (!parsed.success) {
@@ -293,9 +309,20 @@ export async function POST(request: Request) {
         }
         productId = parsed.data.productId;
         slug = parsed.data.slug ?? parsed.data.productSlug;
+        const urlName = sourceUrl
+          ? (() => {
+              try {
+                return decodeURIComponent(new URL(sourceUrl).pathname.split("/").pop() || "");
+              } catch {
+                return "";
+              }
+            })()
+          : "";
+        const filename = parsed.data.filename || urlName || undefined;
         items = [
           {
-            label: "image-1",
+            label: filename || "image-1",
+            filename,
             alt: parsed.data.alt ?? "",
             load: async () =>
               base64Data
@@ -319,6 +346,7 @@ export async function POST(request: Request) {
         buffer,
         productId: linkedProduct.id,
         slug: linkedProduct.slug,
+        filename: items[0].filename,
         alt: items[0].alt,
       });
       return withHeaders(
@@ -337,6 +365,7 @@ export async function POST(request: Request) {
           buffer,
           productId: linkedProduct.id,
           slug: linkedProduct.slug,
+          filename: item.filename,
           alt: item.alt,
         });
       }),
@@ -412,8 +441,8 @@ export async function DELETE(request: Request) {
     if (!assetId || !z.string().uuid().safeParse(assetId).success) {
       throw new MediaUploadError("Provide a valid assetId UUID.", 400);
     }
-    await deleteProductAsset(getServiceRoleClient(), assetId);
-    return withHeaders(request, Response.json({ deleted: true, assetId }));
+    const result = await deleteProductAsset(getServiceRoleClient(), assetId);
+    return withHeaders(request, Response.json(result));
   } catch (error) {
     if (error instanceof MediaUploadError) {
       return withHeaders(

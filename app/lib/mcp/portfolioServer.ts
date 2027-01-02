@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -18,6 +19,7 @@ import { fetchPublicImage } from "./publicImageDownload";
 import { registerWorkspaceTools } from "./workspaceTools";
 import {
   decodeBase64Image,
+  deleteAllProductAssets,
   listProductAssets,
   MAX_MEDIA_BYTES as PRODUCT_MAX_MEDIA_BYTES,
   readImageFromUrl,
@@ -1249,14 +1251,42 @@ export function createPortfolioMcpServer({
     throw new Error("Provide an image source.");
   };
 
+  const inferProductImageFilename = ({
+    filename,
+    file,
+    sourceUrl,
+    filePath,
+  }: {
+    filename?: string;
+    file?: z.infer<typeof mcpFileSchema>;
+    sourceUrl?: string;
+    filePath?: unknown;
+  }): string | undefined => {
+    if (filename?.trim()) return filename.trim();
+    if (file?.file_name?.trim()) return file.file_name.trim();
+    if (sourceUrl) {
+      try {
+        const last = decodeURIComponent(new URL(sourceUrl).pathname.split("/").pop() || "").trim();
+        if (last) return last;
+      } catch {
+        // Ignore malformed URLs; URL loader handles validation.
+      }
+    }
+    if (typeof filePath === "string" && filePath.trim()) {
+      return path.basename(filePath.trim());
+    }
+    return undefined;
+  };
+
   server.registerTool(
     "upload_product_image",
     {
       title: "Upload product page image",
-      description: `Upload a PNG, JPEG, GIF, WebP, or AVIF image linked to an existing draft or published product (stored in portfolio-media under products/<slug>/ and recorded in product_assets). Provide productId or productSlug of a saved product (save a draft first!), and exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Use upload_product_images to upload multiple images in one call.`,
+      description: `Upload a PNG, JPEG, GIF, WebP, or AVIF image linked to an existing draft or published product (stored in portfolio-media under products/<slug>/<original-name>-<id>.<ext> and recorded in product_assets with original_filename). Provide productId or productSlug of a saved product (save a draft first!), and exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Use upload_product_images to upload multiple images in one call.`,
       inputSchema: z.object({
         productId: z.string().uuid().optional().describe("ID of an existing draft or published product to link this image to."),
         productSlug: z.string().max(120).optional().describe("Slug of an existing draft or published product to link this image to."),
+        filename: z.string().max(255).optional().describe("Original filename to preserve with the uploaded image."),
         alt: z.string().max(240).optional().describe("Optional alt text for the returned htmlTag."),
         file: mcpFileSchema.optional().describe("An attached image with its HTTPS download URL."),
         sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL."),
@@ -1265,7 +1295,7 @@ export function createPortfolioMcpServer({
       }).strict(),
       _meta: { "openai/fileParams": ["file"] },
     },
-    async ({ productId, productSlug, alt, file, sourceUrl, base64Data, filePath }) => {
+    async ({ productId, productSlug, filename, alt, file, sourceUrl, base64Data, filePath }) => {
       try {
         const client = getServiceClient();
         const product = await resolveLinkedProduct(client, { productId, slug: productSlug });
@@ -1274,6 +1304,7 @@ export function createPortfolioMcpServer({
           buffer,
           productId: product.id,
           slug: product.slug,
+          filename: inferProductImageFilename({ filename, file, sourceUrl, filePath }),
           alt,
           folder: PRODUCT_MEDIA_FOLDER,
         });
@@ -1288,13 +1319,14 @@ export function createPortfolioMcpServer({
     "upload_product_images",
     {
       title: "Upload multiple product page images",
-      description: `Upload up to 20 PNG, JPEG, GIF, WebP, or AVIF images in one batch linked to an existing draft or published product (stored in portfolio-media under products/<slug>/ and recorded in product_assets). Provide productId or productSlug of a saved product (save a draft first!), and for each entry in images provide exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Partial failures are reported in errors without discarding successful uploads.`,
+      description: `Upload up to 20 PNG, JPEG, GIF, WebP, or AVIF images in one batch linked to an existing draft or published product (stored in portfolio-media under products/<slug>/<original-name>-<id>.<ext> and recorded in product_assets with original_filename). Provide productId or productSlug of a saved product (save a draft first!), and for each entry in images provide exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Partial failures are reported in errors without discarding successful uploads.`,
       inputSchema: z.object({
         productId: z.string().uuid().optional().describe("ID of an existing draft or published product to link these images to."),
         productSlug: z.string().max(120).optional().describe("Slug of an existing draft or published product to link these images to."),
         images: z
           .array(
             z.object({
+              filename: z.string().max(255).optional().describe("Original filename to preserve with the uploaded image."),
               alt: z.string().max(240).optional().describe("Optional alt text for the returned htmlTag."),
               file: mcpFileSchema.optional().describe("An attached image with its HTTPS download URL."),
               sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL."),
@@ -1318,6 +1350,7 @@ export function createPortfolioMcpServer({
               buffer,
               productId: product.id,
               slug: product.slug,
+              filename: inferProductImageFilename(entry),
               alt: entry.alt,
               folder: PRODUCT_MEDIA_FOLDER,
             });
@@ -1531,11 +1564,22 @@ export function createPortfolioMcpServer({
       try {
         const client = getServiceClient();
         if (!id && !slug) throw new Error("Provide id or slug.");
-        let query = client.from("marketplace_items").delete();
-        query = id ? query.eq("id", id) : query.eq("slug", slug!);
-        const { error } = await query;
+        let findQuery = client.from("marketplace_items").select("id,slug").limit(1);
+        findQuery = id ? findQuery.eq("id", id) : findQuery.eq("slug", slug!);
+        const { data: found, error: findError } = await findQuery;
+        if (findError) throw findError;
+        if (!found?.length) throw new Error("Marketplace item not found.");
+
+        const targetId = found[0].id as string;
+        const deletedAssets = await deleteAllProductAssets(client, [targetId]);
+        const { error } = await client.from("marketplace_items").delete().eq("id", targetId);
         if (error) throw error;
-        return jsonResult({ deleted: true, id: id ?? null, slug: slug ?? null });
+        return jsonResult({
+          deleted: true,
+          id: targetId,
+          slug: found[0].slug ?? slug ?? null,
+          deletedAssets,
+        });
       } catch (err) {
         return errorResult(err);
       }

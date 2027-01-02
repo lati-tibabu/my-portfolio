@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { FiImage } from "react-icons/fi";
 import { supabaseBrowser } from "../../lib/supabase/browser";
-import { DEFAULT_PLACEHOLDER_IMAGE, inputClass } from "../lib/constants";
+import { DEFAULT_PLACEHOLDER_IMAGE, inputClass, STORAGE_BUCKET } from "../lib/constants";
 import { useConfirmDialog } from "../lib/useConfirmDialog";
 import { useListState } from "../lib/useListState";
 import {
@@ -330,12 +330,38 @@ export default function MarketplacePanel({
     if (!busy) void save({ asDraft: true });
   };
 
+  const removeStoredAssets = async (productIds: string[]) => {
+    if (productIds.length === 0) return;
+    const { data, error } = await supabaseBrowser
+      .from("product_assets")
+      .select("image_path")
+      .in("product_id", productIds);
+    if (error) {
+      if (error.code === "42P01" || error.code === "PGRST205") return;
+      throw new Error(error.message);
+    }
+    const paths = (data ?? [])
+      .map((row) => row.image_path as string | null)
+      .filter((value): value is string => Boolean(value));
+    if (paths.length === 0) return;
+    const { error: storageError } = await supabaseBrowser.storage
+      .from(STORAGE_BUCKET)
+      .remove(paths);
+    if (storageError) throw new Error(storageError.message);
+  };
+
   const remove = (item: MarketplaceRecord) => {
     confirm({
       title: "Delete product?",
-      message: `"${item.name}" will be removed from the marketplace.`,
+      message: `"${item.name}" and its uploaded images will be removed.`,
       confirmLabel: "Delete",
       onConfirm: async () => {
+        try {
+          await removeStoredAssets([item.id]);
+        } catch (err) {
+          setMessage(err instanceof Error ? err.message : "Could not delete product images from storage.");
+          return;
+        }
         const { error } = await supabaseBrowser
           .from("marketplace_items")
           .delete()
@@ -355,9 +381,15 @@ export default function MarketplacePanel({
     if (ids.length === 0) return;
     confirm({
       title: `Delete ${ids.length} product${ids.length === 1 ? "" : "s"}?`,
-      message: "The selected products will be removed from the marketplace.",
+      message: "The selected products and their uploaded images will be removed.",
       confirmLabel: "Delete selected",
       onConfirm: async () => {
+        try {
+          await removeStoredAssets(ids);
+        } catch (err) {
+          setMessage(err instanceof Error ? err.message : "Could not delete product images from storage.");
+          return;
+        }
         const { error } = await supabaseBrowser
           .from("marketplace_items")
           .delete()

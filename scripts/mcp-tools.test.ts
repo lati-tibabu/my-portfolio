@@ -205,6 +205,7 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   const createdPayloads: Record<string, unknown>[] = [];
   const updatedPayloads: Record<string, unknown>[] = [];
   const linkedAssets: Record<string, unknown>[] = [];
+  const removedStoragePaths: string[] = [];
   let existingRow: Record<string, unknown> | null = null;
 
   t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
@@ -212,6 +213,11 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
     if (url.pathname.includes("/storage/v1/object/portfolio-media/")) {
       uploadedPath = url.pathname.split("/portfolio-media/")[1];
       return Response.json({ Key: `portfolio-media/${uploadedPath}` });
+    }
+    if (url.pathname.endsWith("/storage/v1/object/portfolio-media") && init?.method === "DELETE") {
+      const body = JSON.parse(String(init.body)) as { prefixes?: string[] };
+      removedStoragePaths.push(...(body.prefixes ?? []));
+      return Response.json((body.prefixes ?? []).map((name) => ({ name })));
     }
     if (url.pathname.endsWith("/product_assets")) {
       if (init?.method === "POST") {
@@ -238,6 +244,10 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
         updatedPayloads.push(body);
         existingRow = { ...(existingRow ?? { id: productId, slug: "demo-app" }), ...body };
         return Response.json(existingRow);
+      }
+      if (init?.method === "DELETE") {
+        existingRow = null;
+        return new Response(null, { status: 204 });
       }
       if (url.searchParams.get("slug") === "eq.demo-app" || url.searchParams.get("id") === `eq.${productId}`) {
         return Response.json(existingRow ? [existingRow] : []);
@@ -284,20 +294,23 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   assert.equal(createdPayloads[0]?.page_mode, "html");
   assert.equal(createdPayloads[0]?.custom_html, "");
 
-  // Now upload an image linked to the draft.
+  // Now upload an image linked to the draft, preserving original filename.
   const uploadResult = await call("upload_product_image", {
     productSlug: "demo-app",
+    filename: "Hero Banner.PNG",
     alt: "Hero shot",
     base64Data: pngBase64,
   });
   assert.equal(uploadResult.isError, undefined);
-  const uploaded = JSON.parse(uploadResult.text) as { id: string; productId: string; imageUrl: string; imagePath: string; htmlTag: string; contentType: string };
+  const uploaded = JSON.parse(uploadResult.text) as { id: string; productId: string; filename: string; imageUrl: string; imagePath: string; htmlTag: string; contentType: string };
   assert.equal(uploaded.productId, productId);
-  assert.match(uploaded.imagePath, /^products\/demo-app\/.+\.png$/);
+  assert.equal(uploaded.filename, "Hero Banner.png");
+  assert.match(uploaded.imagePath, /^products\/demo-app\/hero-banner-[a-f0-9]{8}\.png$/);
   assert.equal(uploaded.contentType, "image/png");
   assert.equal(uploaded.htmlTag, `<img src="${uploaded.imageUrl}" alt="Hero shot" />`);
   assert.equal(linkedAssets.length, 1);
   assert.equal(linkedAssets[0]?.product_id, productId);
+  assert.equal(linkedAssets[0]?.original_filename, "Hero Banner.png");
 
   // Publish the HTML page with isDraft: false.
   const html = `<!DOCTYPE html><html><body><img src="${uploaded.imageUrl}" alt="Hero shot" /></body></html>`;
@@ -345,4 +358,13 @@ test("single-HTML product image upload and publishing over MCP", async (t) => {
   assert.equal(batch.errors[0].index, 1);
   assert.match(batch.errors[0].error, /PNG, JPEG, GIF, WebP, or AVIF/);
   assert.equal(linkedAssets.length, 3);
+
+  // Deleting the product must remove all linked objects from storage.
+  const deleteResult = await call("delete_marketplace_item", { slug: "demo-app" });
+  assert.equal(deleteResult.isError, undefined);
+  const deleted = JSON.parse(deleteResult.text) as { deleted: boolean; deletedAssets: number };
+  assert.equal(deleted.deleted, true);
+  assert.equal(deleted.deletedAssets, 3);
+  assert.equal(removedStoragePaths.length, 3);
+  assert.ok(removedStoragePaths.includes(uploaded.imagePath));
 });
