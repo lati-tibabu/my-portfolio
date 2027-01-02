@@ -79,6 +79,9 @@ export type MarketplaceRecord = {
   upgrade_url: string | null;
   highlights: string[] | null;
   screenshots: string[] | null;
+  page_mode?: "structured" | "html";
+  custom_html?: string | null;
+  is_draft?: boolean;
   author_name: string;
   created_at: string;
   is_featured?: boolean;
@@ -202,6 +205,9 @@ export type MarketplaceForm = {
   upgradeUrl: string;
   highlightsText: string;
   screenshotsText: string;
+  pageMode: "structured" | "html";
+  customHtml: string;
+  isDraft: boolean;
   isFeatured: boolean;
   featuredPosition: number;
 };

@@ -47,6 +47,9 @@ type MarketplaceRow = {
   upgrade_url: string | null;
   highlights: string[] | string | null;
   screenshots: string[] | string | null;
+  page_mode?: string | null;
+  custom_html?: string | null;
+  is_draft?: boolean | null;
   author_name: string;
   created_at: string;
   is_featured?: boolean;
@@ -230,10 +233,21 @@ export async function loadMarketplaceItems(): Promise<MarketplaceItem[]> {
     return [];
   }
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from("marketplace_items")
     .select("*")
+    .eq("is_draft", false)
     .order("published_at", { ascending: false });
+
+  // Fall back gracefully if the is_draft migration has not been applied yet.
+  if (error) {
+    const fallback = await client
+      .from("marketplace_items")
+      .select("*")
+      .order("published_at", { ascending: false });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
 
   if (error || !data?.length) {
     return [];
@@ -262,6 +276,9 @@ export async function loadMarketplaceItems(): Promise<MarketplaceItem[]> {
     upgradeUrl: row.upgrade_url ?? undefined,
     highlights: normalizeArray(row.highlights),
     screenshots: normalizeArray(row.screenshots),
+    pageMode: row.page_mode === "html" && row.custom_html?.trim() ? "html" : "structured",
+    customHtml: row.custom_html ?? undefined,
+    isDraft: Boolean(row.is_draft),
     authorName: row.author_name || "latitibabu",
     createdAt: row.created_at,
     isFeatured: Boolean(row.is_featured),

@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import RichHtml from "../../components/RichHtml";
+import ProductHtmlFrame from "../../components/ProductHtmlFrame";
 import { loadMarketplaceItems } from "../../lib/content";
 import "../../components/ClassicHomeSections.css";
 
@@ -84,6 +85,23 @@ export default async function MarketplaceDetailPage({ params }: PageProps) {
       availability: "https://schema.org/InStock",
     },
   };
+
+  if (item.pageMode === "html" && item.customHtml?.trim()) {
+    return (
+      <div className="product-html-shell w-full">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(productStructuredData).replace(
+              /</g,
+              "\\u003c",
+            ),
+          }}
+        />
+        <ProductHtmlFrame source={item.customHtml} title={item.name} />
+      </div>
+    );
+  }
 
   return (
     <div className="home-block mono-section pd min-h-screen">

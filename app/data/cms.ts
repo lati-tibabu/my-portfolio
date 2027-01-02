@@ -35,6 +35,9 @@ export type MarketplaceItem = {
   upgradeUrl?: string;
   highlights?: string[];
   screenshots?: string[];
+  pageMode?: "structured" | "html";
+  customHtml?: string;
+  isDraft?: boolean;
   authorName?: string;
   createdAt?: string;
   isFeatured?: boolean;

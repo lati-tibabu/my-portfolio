@@ -96,6 +96,9 @@ export const emptyMarketplaceForm = (): MarketplaceForm => ({
   upgradeUrl: "",
   highlightsText: "",
   screenshotsText: "",
+  pageMode: "structured",
+  customHtml: "",
+  isDraft: true,
   isFeatured: false,
   featuredPosition: 6,
 });

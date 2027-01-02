@@ -184,3 +184,165 @@ test("note folders can be listed, created, and assigned over MCP", async (t) => 
   foldersAvailable = false;
   assert.match((await call("list_note_folders")).text, /20261227_note_folders\.sql/);
 });
+
+test("single-HTML product image upload and publishing over MCP", async (t) => {
+  const env = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://fixture.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service-key",
+    NEXT_PUBLIC_SITE_URL: "https://portfolio.example",
+  };
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+
+  const productId = "00000000-0000-4000-8000-000000000099";
+  let uploadedPath = "";
+  const createdPayloads: Record<string, unknown>[] = [];
+  const updatedPayloads: Record<string, unknown>[] = [];
+  const linkedAssets: Record<string, unknown>[] = [];
+  let existingRow: Record<string, unknown> | null = null;
+
+  t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.pathname.includes("/storage/v1/object/portfolio-media/")) {
+      uploadedPath = url.pathname.split("/portfolio-media/")[1];
+      return Response.json({ Key: `portfolio-media/${uploadedPath}` });
+    }
+    if (url.pathname.endsWith("/product_assets")) {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        const asset = {
+          id: `00000000-0000-4000-8000-00000000010${linkedAssets.length + 1}`,
+          created_at: "2027-01-02T05:00:00Z",
+          ...body,
+        };
+        linkedAssets.push(asset);
+        return Response.json(asset);
+      }
+      return Response.json(linkedAssets);
+    }
+    if (url.pathname.endsWith("/marketplace_items")) {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        createdPayloads.push(body);
+        existingRow = { id: productId, ...body };
+        return Response.json(existingRow);
+      }
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        updatedPayloads.push(body);
+        existingRow = { ...(existingRow ?? { id: productId, slug: "demo-app" }), ...body };
+        return Response.json(existingRow);
+      }
+      if (url.searchParams.get("slug") === "eq.demo-app" || url.searchParams.get("id") === `eq.${productId}`) {
+        return Response.json(existingRow ? [existingRow] : []);
+      }
+      return Response.json(existingRow ? [existingRow] : []);
+    }
+    throw new Error(`Unexpected fetch to ${url.href}`);
+  });
+
+  const server = createPortfolioMcpServer({ transport: "http" });
+  const client = new Client({ name: "mcp-product-html-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  t.after(async () => { await client.close(); await server.close(); });
+
+  async function call(name: string, args: Record<string, unknown>) {
+    const result = await client.callTool({ name, arguments: args });
+    const content = result.content as { type: "text"; text: string }[];
+    return { isError: result.isError, text: content[0].text };
+  }
+
+  // 1x1 transparent PNG
+  const pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+  // Uploading before saving a draft must fail.
+  const preDraftUpload = await call("upload_product_image", {
+    base64Data: pngBase64,
+  });
+  assert.equal(preDraftUpload.isError, true);
+  assert.match(preDraftUpload.text, /Save the product as a draft first/);
+
+  // Save draft without HTML first.
+  const draftResult = await call("publish_product_html", {
+    name: "Demo App",
+    slug: "demo-app",
+    isDraft: true,
+  });
+  assert.equal(draftResult.isError, undefined);
+  const draft = JSON.parse(draftResult.text) as { action: string; isDraft: boolean; url: string };
+  assert.equal(draft.action, "created");
+  assert.equal(draft.isDraft, true);
+  assert.equal(createdPayloads[0]?.is_draft, true);
+  assert.equal(createdPayloads[0]?.page_mode, "html");
+  assert.equal(createdPayloads[0]?.custom_html, "");
+
+  // Now upload an image linked to the draft.
+  const uploadResult = await call("upload_product_image", {
+    productSlug: "demo-app",
+    alt: "Hero shot",
+    base64Data: pngBase64,
+  });
+  assert.equal(uploadResult.isError, undefined);
+  const uploaded = JSON.parse(uploadResult.text) as { id: string; productId: string; imageUrl: string; imagePath: string; htmlTag: string; contentType: string };
+  assert.equal(uploaded.productId, productId);
+  assert.match(uploaded.imagePath, /^products\/demo-app\/.+\.png$/);
+  assert.equal(uploaded.contentType, "image/png");
+  assert.equal(uploaded.htmlTag, `<img src="${uploaded.imageUrl}" alt="Hero shot" />`);
+  assert.equal(linkedAssets.length, 1);
+  assert.equal(linkedAssets[0]?.product_id, productId);
+
+  // Publish the HTML page with isDraft: false.
+  const html = `<!DOCTYPE html><html><body><img src="${uploaded.imageUrl}" alt="Hero shot" /></body></html>`;
+  const publishUpdate = await call("publish_product_html", {
+    slug: "demo-app",
+    description: "Standalone HTML product showcase.",
+    html,
+    isDraft: false,
+  });
+  assert.equal(publishUpdate.isError, undefined);
+  const published = JSON.parse(publishUpdate.text) as { action: string; isDraft: boolean; url: string };
+  assert.equal(published.action, "updated");
+  assert.equal(published.isDraft, false);
+  assert.equal(published.url, "https://portfolio.example/marketplace/demo-app");
+  assert.equal(updatedPayloads[0]?.page_mode, "html");
+  assert.equal(updatedPayloads[0]?.is_draft, false);
+  assert.equal(updatedPayloads[0]?.custom_html, html);
+
+  const badUpload = await call("upload_product_image", {
+    productId,
+    base64Data: Buffer.from("not-an-image").toString("base64"),
+  });
+  assert.equal(badUpload.isError, true);
+  assert.match(badUpload.text, /PNG, JPEG, GIF, WebP, or AVIF/);
+
+  const batchResult = await call("upload_product_images", {
+    productSlug: "demo-app",
+    images: [
+      { alt: "One", base64Data: pngBase64 },
+      { alt: "Two", base64Data: Buffer.from("not-an-image").toString("base64") },
+      { alt: "Three", base64Data: pngBase64 },
+    ],
+  });
+  assert.equal(batchResult.isError, undefined);
+  const batch = JSON.parse(batchResult.text) as {
+    count: number;
+    productId: string;
+    images: Array<{ id: string; productId: string; imageUrl: string; imagePath: string; htmlTag: string }>;
+    errors: Array<{ index: number; error: string }>;
+  };
+  assert.equal(batch.productId, productId);
+  assert.equal(batch.count, 2);
+  assert.equal(batch.images.length, 2);
+  assert.equal(batch.errors.length, 1);
+  assert.equal(batch.errors[0].index, 1);
+  assert.match(batch.errors[0].error, /PNG, JPEG, GIF, WebP, or AVIF/);
+  assert.equal(linkedAssets.length, 3);
+});

@@ -485,7 +485,8 @@ export default function McpPanel() {
             <p className="text-xs text-[var(--color-on-surface-variant)]">
               Resources: <code>portfolio://overview</code>,{" "}
               <code>portfolio://blog/index</code>,{" "}
-              <code>portfolio://guidelines/blog-markdown</code> · Prompts:{" "}
+              <code>portfolio://guidelines/blog-markdown</code>,{" "}
+              <code>portfolio://guidelines/product-html</code> · Prompts:{" "}
               <code>write_blog_post</code>, <code>project_to_case_study</code>,{" "}
               <code>audit_blog_post</code>
             </p>

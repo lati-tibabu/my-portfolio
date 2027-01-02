@@ -5,9 +5,10 @@ import ImageUploader from "./ImageUploader";
 import ListInput from "./ListInput";
 import ContentEditor from "./ContentEditor";
 import FeaturedProducts from "./FeaturedProducts";
+import ProductHtmlEditor, { ProductHtmlImageSidebar } from "./ProductHtmlEditor";
 import { featuredInOrder, MAX_FEATURED, saveFeatured, supportsFeatured } from "../lib/featured";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { FiImage } from "react-icons/fi";
 import { supabaseBrowser } from "../../lib/supabase/browser";
@@ -60,6 +61,8 @@ export default function MarketplacePanel({
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [failedThumbnails, setFailedThumbnails] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<"list" | "edit">("list");
+  const [titleError, setTitleError] = useState(false);
+  const saveDraftRef = useRef<() => void>(() => {});
   const { confirm, dialogProps } = useConfirmDialog();
 
   const list = useListState<MarketplaceRecord>({
@@ -73,6 +76,10 @@ export default function MarketplacePanel({
   });
 
   const canFeature = supportsFeatured(records);
+  const canUseCustomHtml =
+    records.length === 0 || records.some((item) => typeof item.page_mode === "string");
+  const canUseDrafts =
+    records.length === 0 || records.some((item) => typeof item.is_draft === "boolean");
   const featured = featuredInOrder(records);
   const featuredIds = featured.map((item) => item.id);
   // A product that is not yet featured can only take a slot if one is free.
@@ -99,8 +106,21 @@ export default function MarketplacePanel({
     setForm((current) => ({ ...current, slug: slugify(current.name) }));
   }, [form.name, slugManuallyEdited]);
 
+  useEffect(() => {
+    if (view !== "edit" || form.pageMode !== "html") return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveDraftRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, form.pageMode]);
+
   const resetForm = () => {
     setFile(null);
+    setTitleError(false);
     setForm(emptyMarketplaceForm());
     setSlugManuallyEdited(false);
     setView("list");
@@ -108,6 +128,7 @@ export default function MarketplacePanel({
 
   const startNew = () => {
     setFile(null);
+    setTitleError(false);
     setForm(emptyMarketplaceForm());
     setSlugManuallyEdited(false);
     list.clearSelection();
@@ -116,6 +137,7 @@ export default function MarketplacePanel({
 
   const editRecord = (item: MarketplaceRecord) => {
     setFile(null);
+    setTitleError(false);
     setForm({
       id: item.id,
       slug: item.slug,
@@ -140,6 +162,9 @@ export default function MarketplacePanel({
       upgradeUrl: textValue(item.upgrade_url),
       highlightsText: (item.highlights ?? []).join("\n"),
       screenshotsText: (item.screenshots ?? []).join("\n"),
+      pageMode: item.page_mode === "html" ? "html" : "structured",
+      customHtml: textValue(item.custom_html),
+      isDraft: Boolean(item.is_draft),
       isFeatured: Boolean(item.is_featured),
       featuredPosition: item.is_featured ? featuredIds.indexOf(item.id) + 1 : MAX_FEATURED,
     });
@@ -175,6 +200,9 @@ export default function MarketplacePanel({
       upgradeUrl: textValue(item.upgrade_url),
       highlightsText: (item.highlights ?? []).join("\n"),
       screenshotsText: (item.screenshots ?? []).join("\n"),
+      pageMode: item.page_mode === "html" ? "html" : "structured",
+      customHtml: textValue(item.custom_html),
+      isDraft: true,
       isFeatured: false,
       featuredPosition: MAX_FEATURED,
     });
@@ -183,10 +211,17 @@ export default function MarketplacePanel({
     setView("edit");
   };
 
-  const save = async () => {
-    const baseSlug = slugify(form.slug || form.name);
-    if (!baseSlug || !form.name) {
-      setMessage("Products need a name.");
+  const save = async ({ asDraft }: { asDraft: boolean }) => {
+    const trimmedName = form.name.trim();
+    const baseSlug = slugify(form.slug || trimmedName);
+    if (!trimmedName || !baseSlug) {
+      setTitleError(true);
+      setMessage("Product title is required.");
+      return;
+    }
+    setTitleError(false);
+    if (!asDraft && form.pageMode === "html" && !form.customHtml.trim()) {
+      setMessage("Single HTML products need HTML content before publishing.");
       return;
     }
     setBusy(true);
@@ -204,16 +239,17 @@ export default function MarketplacePanel({
         baseSlug,
         form.id ?? undefined,
       );
+      const isHtmlMode = form.pageMode === "html";
       const payload = {
         slug: uniqueSlug,
-        name: form.name,
-        description: form.description,
-        price: form.price,
-        category: form.category,
+        name: form.name.trim(),
+        description: form.description.trim() || (isHtmlMode ? form.name.trim() : ""),
+        price: form.price.trim() || (isHtmlMode ? "Free" : ""),
+        category: form.category.trim() || (isHtmlMode ? "Digital Product" : ""),
         cover_image_url:
           coverImageUrl.trim() || DEFAULT_PLACEHOLDER_IMAGE,
         published_at: form.publishedAt,
-        details_html: form.detailsHtml,
+        details_html: form.detailsHtml || (isHtmlMode ? `<p>${form.name.trim()}</p>` : ""),
         author_name: adminName.trim() || "latitibabu",
         version: form.version,
         license: form.license,
@@ -229,6 +265,13 @@ export default function MarketplacePanel({
         upgrade_url: form.upgradeUrl,
         highlights: form.highlightsText.split("\n").map((item) => item.trim()).filter(Boolean),
         screenshots: form.screenshotsText.split("\n").map((item) => item.trim()).filter(Boolean),
+        ...(canUseCustomHtml || form.pageMode === "html"
+          ? {
+              page_mode: form.pageMode,
+              custom_html: form.pageMode === "html" ? form.customHtml : form.customHtml || null,
+            }
+          : {}),
+        ...(canUseDrafts || asDraft ? { is_draft: asDraft } : {}),
       };
 
       const query = form.id
@@ -254,10 +297,23 @@ export default function MarketplacePanel({
         if (next.join() !== featuredIds.join()) await saveFeatured(featuredIds, next);
       }
 
+      if (asDraft) {
+        setForm((current) => ({
+          ...current,
+          id: saved.id,
+          slug: uniqueSlug,
+          isDraft: true,
+        }));
+        setSlugManuallyEdited(true);
+        setMessage(`Draft saved (${uniqueSlug}). You can now upload images linked to this product.`);
+        await reload();
+        return;
+      }
+
       setMessage(
         form.id
-          ? `Product updated (${uniqueSlug}).`
-          : `Product created (${uniqueSlug}).`,
+          ? `Product published (${uniqueSlug}).`
+          : `Product created and published (${uniqueSlug}).`,
       );
       resetForm();
       await reload();
@@ -268,6 +324,10 @@ export default function MarketplacePanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  saveDraftRef.current = () => {
+    if (!busy) void save({ asDraft: true });
   };
 
   const remove = (item: MarketplaceRecord) => {
@@ -386,7 +446,9 @@ export default function MarketplacePanel({
                     meta={`${item.price} · ${item.slug}`}
                     pills={
                       <>
+                        {item.is_draft && <StatusPill tone="warning">Draft</StatusPill>}
                         <StatusPill>{item.category}</StatusPill>
+                        {item.page_mode === "html" && <StatusPill>Single HTML</StatusPill>}
                         {item.is_featured && <StatusPill tone="success">Featured #{featuredIds.indexOf(item.id) + 1}</StatusPill>}
                       </>
                     }
@@ -459,10 +521,37 @@ export default function MarketplacePanel({
           </aside>
         </div>
       ) : (
-        <div className="studio-edit-view">
+        <div className="studio-blog studio-edit-view">
           <EditorHeader tab="marketplace" title={form.id ? "Edit product" : "New product"}>
-            <Button variant="primary" onClick={save} disabled={busy}>
-              {form.id ? "Save changes" : "Create product"}
+            <div
+              role="group"
+              aria-label="Product page mode"
+              className="inline-flex rounded-lg border border-[var(--color-surface-border)] bg-[var(--color-surface-container-low)] p-0.5"
+            >
+              {([
+                ["structured", "Classic"],
+                ["html", "Single HTML"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={form.pageMode === value}
+                  onClick={() => setForm({ ...form, pageMode: value })}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                    form.pageMode === value
+                      ? "bg-[var(--color-surface-container-lowest)] text-[var(--color-on-surface)] shadow-xs"
+                      : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => void save({ asDraft: true })} disabled={busy}>
+              Save draft
+            </Button>
+            <Button variant="primary" onClick={() => void save({ asDraft: false })} disabled={busy}>
+              {form.id && !form.isDraft ? "Save & publish" : "Publish"}
             </Button>
             <Button onClick={resetForm} disabled={busy}>Cancel</Button>
             {form.id && (
@@ -480,6 +569,49 @@ export default function MarketplacePanel({
               </RowMenu>
             )}
           </EditorHeader>
+
+          {form.pageMode === "html" ? (
+            <div className="space-y-4">
+              {!canUseCustomHtml && (
+                <p role="note" className="rounded-xl border border-[var(--color-surface-border)] p-3 text-xs">
+                  Run <code>supabase/migrations/20270104_product_custom_html.sql</code> in Supabase to save Single HTML products.
+                </p>
+              )}
+              {!canUseDrafts && (
+                <p role="note" className="rounded-xl border border-[var(--color-surface-border)] p-3 text-xs">
+                  Run <code>supabase/migrations/20270105_product_drafts_and_assets.sql</code> in Supabase to enable drafts and linked images.
+                </p>
+              )}
+
+              <div className="studio-blog-layout studio-editor-columns">
+                <ProductHtmlEditor
+                  title={form.name}
+                  slug={form.slug}
+                  titleError={titleError}
+                  isDraft={form.isDraft}
+                  isSaved={Boolean(form.id)}
+                  html={form.customHtml}
+                  disabled={busy}
+                  onTitleChange={(name) => {
+                    if (titleError && name.trim()) setTitleError(false);
+                    setForm({ ...form, name });
+                  }}
+                  onHtmlChange={(customHtml) => setForm({ ...form, customHtml })}
+                  onMessage={setMessage}
+                />
+                <aside className="studio-blog-details">
+                  <ProductHtmlImageSidebar
+                    productId={form.id}
+                    slug={form.slug}
+                    disabled={busy}
+                    savingDraft={busy}
+                    onSaveDraft={() => save({ asDraft: true })}
+                    onMessage={setMessage}
+                  />
+                </aside>
+              </div>
+            </div>
+          ) : (
           <div className="studio-split studio-editor-columns">
             <div className="space-y-4">
               <FormSection
@@ -744,6 +876,7 @@ export default function MarketplacePanel({
               )}
             </aside>
           </div>
+          )}
         </div>
       )}
 

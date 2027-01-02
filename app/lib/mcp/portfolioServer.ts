@@ -16,6 +16,19 @@ import { registerMovieTools } from "./movieTools";
 import { registerPlaylistTools } from "./playlistTools";
 import { fetchPublicImage } from "./publicImageDownload";
 import { registerWorkspaceTools } from "./workspaceTools";
+import {
+  decodeBase64Image,
+  listProductAssets,
+  MAX_MEDIA_BYTES as PRODUCT_MAX_MEDIA_BYTES,
+  readImageFromUrl,
+  resolveLinkedProduct,
+  uploadProductMedia,
+} from "../marketplace/media";
+import {
+  PRODUCT_HTML_GUIDELINES,
+  PRODUCT_MEDIA_FOLDER,
+  validateProductHtml,
+} from "../productHtml";
 
 const DEFAULT_COVER_IMAGE = "https://placehold.co/600x400@2x.png";
 const STORAGE_BUCKET = "portfolio-media";
@@ -873,11 +886,12 @@ export function createPortfolioMcpServer({
       inputSchema: {
         category: z.string().optional(),
         featuredOnly: z.boolean().optional().describe("Return explicitly featured products in homepage order."),
+        isDraft: z.boolean().optional().describe("Filter by draft state when supported."),
         limit: z.number().int().min(1).max(100).optional().default(30),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ category, featuredOnly, limit }) => {
+    async ({ category, featuredOnly, isDraft, limit }) => {
       try {
         const client = getServiceClient();
         let query = client
@@ -887,6 +901,7 @@ export function createPortfolioMcpServer({
           query = query.eq("is_featured", true).order("featured_order", { ascending: true, nullsFirst: false });
         }
         if (category) query = query.eq("category", category);
+        if (isDraft !== undefined) query = query.eq("is_draft", isDraft);
         const { data, error } = await query.order("published_at", { ascending: false }).limit(limit);
         if (error) throw error;
         const siteUrl = getSiteUrl();
@@ -905,13 +920,14 @@ export function createPortfolioMcpServer({
 
   server.registerTool("get_marketplace_item", {
     title: "Get marketplace product",
-    description: "Fetch a product by ID or slug, including its full listing and featured status when available.",
+    description: "Fetch a product by ID or slug, including its full listing, linked uploaded assets, and featured status when available.",
     inputSchema: catalogTarget,
     annotations: { readOnlyHint: true },
   }, async (target) => {
     try {
       const item = await resolveCatalogItem("marketplace_items", target);
-      return jsonResult({ item, url: `${getSiteUrl()}/marketplace/${item.slug}` });
+      const assets = await listProductAssets(getServiceClient(), item.id as string).catch(() => []);
+      return jsonResult({ item, assets, url: `${getSiteUrl()}/marketplace/${item.slug}` });
     } catch (err) {
       return errorResult(err);
     }
@@ -944,18 +960,25 @@ export function createPortfolioMcpServer({
     "create_marketplace_item",
     {
       title: "Create marketplace product",
-      description: "Create a new Odoo app, theme, or digital product listing.",
+      description: [
+        "Create a new Odoo app, theme, or digital product listing. Supports either structured listing fields or a contained single-HTML product page (`pageMode: 'html'` with `customHtml`).",
+        "Set `isDraft: true` to save a draft without publishing. Save a draft first before uploading linked images via `upload_product_image` / `upload_product_images` (or `POST /api/marketplace/images`).",
+        PRODUCT_HTML_GUIDELINES,
+      ].join("\n\n"),
       inputSchema: {
         name: z.string().min(1),
         description: z.string().min(1),
-        price: z.string().min(1),
-        category: z.string().min(1),
-        version: z.string().min(1),
-        license: z.string().min(1),
-        technicalName: z.string().min(1),
-        website: z.string().min(1),
-        link: z.string().min(1),
-        detailsHtml: z.string().min(1),
+        price: z.string().min(1).optional().default("Free"),
+        category: z.string().min(1).optional().default("Digital Product"),
+        version: z.string().optional().default("1.0.0"),
+        license: z.string().optional().default(""),
+        technicalName: z.string().optional().default(""),
+        website: z.string().optional().default(""),
+        link: z.string().optional().default(""),
+        detailsHtml: z.string().optional(),
+        pageMode: z.enum(["structured", "html"]).optional().default("structured"),
+        customHtml: z.string().optional(),
+        isDraft: z.boolean().optional().default(false),
         coverImageUrl: z.string().optional(),
         compatibility: z.string().optional(),
         warning: z.string().optional(),
@@ -977,41 +1000,60 @@ export function createPortfolioMcpServer({
     async (args) => {
       try {
         const client = getServiceClient();
+        const isHtmlMode = args.pageMode === "html";
+        if (isHtmlMode && !args.isDraft) {
+          validateProductHtml(args.customHtml ?? "");
+        } else if (isHtmlMode && args.customHtml?.trim()) {
+          validateProductHtml(args.customHtml);
+        } else if (!isHtmlMode && !args.detailsHtml?.trim() && !args.isDraft) {
+          throw new Error("Provide detailsHtml for structured listings, or set pageMode to 'html' with customHtml (or save as isDraft: true).");
+        }
         const uniqueSlug = await ensureUniqueSlug(
           client,
           "marketplace_items",
           args.slug || args.name,
         );
+        const payload: Record<string, unknown> = {
+          slug: uniqueSlug,
+          name: args.name.trim(),
+          description: args.description.trim(),
+          price: args.price.trim(),
+          category: args.category.trim(),
+          cover_image_url: args.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE,
+          published_at:
+            args.publishedAt || new Date().toISOString().slice(0, 10),
+          details_html: args.detailsHtml?.trim() || `<p>${args.description.trim()}</p>`,
+          version: args.version.trim(),
+          license: args.license.trim(),
+          technical_name: args.technicalName.trim(),
+          website: args.website.trim(),
+          compatibility: args.compatibility ?? null,
+          warning: args.warning ?? null,
+          live_preview: args.livePreview ?? null,
+          support_url: args.supportUrl ?? null,
+          contact_email: args.contactEmail ?? null,
+          link: args.link.trim(),
+          downloads: args.downloads ?? null,
+          upgrade_url: args.upgradeUrl ?? null,
+          highlights: args.highlights,
+          screenshots: args.screenshots,
+          author_name: args.authorName.trim() || "latitibabu",
+          ...(isHtmlMode || args.customHtml !== undefined
+            ? { page_mode: args.pageMode, custom_html: args.customHtml ?? null }
+            : {}),
+          ...(args.isDraft ? { is_draft: true } : {}),
+        };
         const { data, error } = await client
           .from("marketplace_items")
-          .insert({
-            slug: uniqueSlug,
-            name: args.name.trim(),
-            description: args.description.trim(),
-            price: args.price.trim(),
-            category: args.category.trim(),
-            cover_image_url: args.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE,
-            published_at:
-              args.publishedAt || new Date().toISOString().slice(0, 10),
-            details_html: args.detailsHtml,
-            version: args.version.trim(),
-            license: args.license.trim(),
-            technical_name: args.technicalName.trim(),
-            website: args.website.trim(),
-            compatibility: args.compatibility ?? null,
-            warning: args.warning ?? null,
-            live_preview: args.livePreview ?? null,
-            support_url: args.supportUrl ?? null,
-            contact_email: args.contactEmail ?? null,
-            link: args.link.trim(),
-            downloads: args.downloads ?? null,
-            upgrade_url: args.upgradeUrl ?? null,
-            highlights: args.highlights,
-            screenshots: args.screenshots,
-            author_name: args.authorName.trim() || "latitibabu",
-          })
+          .insert(payload)
           .select("*")
           .single();
+        if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
+          throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
+        }
+        if (error?.code === "PGRST204" && String(error.message).includes("page_mode")) {
+          throw new Error("Apply supabase/migrations/20270104_product_custom_html.sql to Supabase first.");
+        }
         if (error) throw error;
         return jsonResult({
           message: "Marketplace item created.",
@@ -1028,7 +1070,10 @@ export function createPortfolioMcpServer({
     "update_marketplace_item",
     {
       title: "Update marketplace product",
-      description: "Update an existing marketplace item by id or slug.",
+      description: [
+        "Update an existing marketplace item by id or slug, including switching between structured and contained single-HTML product pages, or toggling `isDraft`.",
+        PRODUCT_HTML_GUIDELINES,
+      ].join("\n\n"),
       inputSchema: {
         id: z.string().uuid().optional(),
         slug: z.string().optional(),
@@ -1042,6 +1087,9 @@ export function createPortfolioMcpServer({
         website: z.string().optional(),
         link: z.string().optional(),
         detailsHtml: z.string().optional(),
+        pageMode: z.enum(["structured", "html"]).optional(),
+        customHtml: z.string().nullable().optional(),
+        isDraft: z.boolean().optional(),
         coverImageUrl: z.string().optional(),
         compatibility: z.string().nullable().optional(),
         warning: z.string().nullable().optional(),
@@ -1058,9 +1106,43 @@ export function createPortfolioMcpServer({
       try {
         const client = getServiceClient();
         if (!args.id && !args.slug) throw new Error("Provide id or slug.");
-        let find = client.from("marketplace_items").select("id").limit(1);
+        let find = client.from("marketplace_items").select("id,custom_html").limit(1);
         find = args.id ? find.eq("id", args.id) : find.eq("slug", args.slug!);
         const { data: found, error: findErr } = await find;
+        if (findErr?.code === "42703") {
+          const fallback = await (args.id
+            ? client.from("marketplace_items").select("id").eq("id", args.id).limit(1)
+            : client.from("marketplace_items").select("id").eq("slug", args.slug!).limit(1));
+          if (fallback.error) throw fallback.error;
+          if (!fallback.data?.length) throw new Error("Marketplace item not found.");
+          if (args.pageMode !== undefined || args.customHtml !== undefined) {
+            throw new Error("Apply supabase/migrations/20270104_product_custom_html.sql to Supabase first.");
+          }
+          const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+          if (args.name !== undefined) updates.name = args.name.trim();
+          if (args.description !== undefined) updates.description = args.description.trim();
+          if (args.price !== undefined) updates.price = args.price.trim();
+          if (args.category !== undefined) updates.category = args.category.trim();
+          if (args.version !== undefined) updates.version = args.version.trim();
+          if (args.license !== undefined) updates.license = args.license.trim();
+          if (args.technicalName !== undefined) updates.technical_name = args.technicalName.trim();
+          if (args.website !== undefined) updates.website = args.website.trim();
+          if (args.link !== undefined) updates.link = args.link.trim();
+          if (args.detailsHtml !== undefined) updates.details_html = args.detailsHtml;
+          if (args.coverImageUrl !== undefined) updates.cover_image_url = args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
+          if (args.compatibility !== undefined) updates.compatibility = args.compatibility;
+          if (args.warning !== undefined) updates.warning = args.warning;
+          if (args.livePreview !== undefined) updates.live_preview = args.livePreview;
+          if (args.supportUrl !== undefined) updates.support_url = args.supportUrl;
+          if (args.contactEmail !== undefined) updates.contact_email = args.contactEmail;
+          if (args.downloads !== undefined) updates.downloads = args.downloads;
+          if (args.upgradeUrl !== undefined) updates.upgrade_url = args.upgradeUrl;
+          if (args.highlights !== undefined) updates.highlights = args.highlights;
+          if (args.screenshots !== undefined) updates.screenshots = args.screenshots;
+          const { data, error } = await client.from("marketplace_items").update(updates).eq("id", fallback.data[0].id).select("*").single();
+          if (error) throw error;
+          return jsonResult({ message: "Marketplace item updated.", url: `${getSiteUrl()}/marketplace/${data.slug}`, item: data });
+        }
         if (findErr) throw findErr;
         if (!found?.length) throw new Error("Marketplace item not found.");
 
@@ -1080,6 +1162,17 @@ export function createPortfolioMcpServer({
         if (args.link !== undefined) updates.link = args.link.trim();
         if (args.detailsHtml !== undefined)
           updates.details_html = args.detailsHtml;
+        if (args.customHtml !== undefined) {
+          updates.custom_html = args.customHtml === null ? null : validateProductHtml(args.customHtml);
+        }
+        if (args.pageMode !== undefined) {
+          if (args.pageMode === "html" && args.isDraft !== true) {
+            const candidate = (args.customHtml !== undefined ? args.customHtml : found[0].custom_html) ?? "";
+            validateProductHtml(String(candidate));
+          }
+          updates.page_mode = args.pageMode;
+        }
+        if (args.isDraft !== undefined) updates.is_draft = args.isDraft;
         if (args.coverImageUrl !== undefined)
           updates.cover_image_url =
             args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
@@ -1106,6 +1199,314 @@ export function createPortfolioMcpServer({
         if (error) throw error;
         return jsonResult({
           message: "Marketplace item updated.",
+          url: `${getSiteUrl()}/marketplace/${data.slug}`,
+          item: data,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  const loadProductImageBuffer = async (
+    {
+      file,
+      sourceUrl,
+      base64Data,
+      filePath,
+    }: {
+      file?: z.infer<typeof mcpFileSchema>;
+      sourceUrl?: string;
+      base64Data?: string;
+      filePath?: unknown;
+    },
+  ): Promise<Buffer> => {
+    if ([file, sourceUrl, base64Data, filePath].filter(Boolean).length !== 1) {
+      throw new Error(`Provide exactly one of file, sourceUrl, base64Data${local ? ", or filePath" : ""}.`);
+    }
+    if (file) {
+      return readImageFromUrl(file.download_url);
+    }
+    if (sourceUrl) {
+      return readImageFromUrl(sourceUrl, { local });
+    }
+    if (local && typeof filePath === "string" && filePath) {
+      const handle = await fs.open(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+      try {
+        const stat = await handle.stat();
+        if (!stat.isFile() || stat.size > PRODUCT_MAX_MEDIA_BYTES) {
+          throw new Error("Select an image file 3 MiB or smaller.");
+        }
+        const { buffer: data, bytesRead } = await handle.read({ buffer: Buffer.alloc(PRODUCT_MAX_MEDIA_BYTES + 1) });
+        return data.subarray(0, bytesRead);
+      } finally {
+        await handle.close();
+      }
+    }
+    if (base64Data) {
+      return decodeBase64Image(base64Data);
+    }
+    throw new Error("Provide an image source.");
+  };
+
+  server.registerTool(
+    "upload_product_image",
+    {
+      title: "Upload product page image",
+      description: `Upload a PNG, JPEG, GIF, WebP, or AVIF image linked to an existing draft or published product (stored in portfolio-media under products/<slug>/ and recorded in product_assets). Provide productId or productSlug of a saved product (save a draft first!), and exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Use upload_product_images to upload multiple images in one call.`,
+      inputSchema: z.object({
+        productId: z.string().uuid().optional().describe("ID of an existing draft or published product to link this image to."),
+        productSlug: z.string().max(120).optional().describe("Slug of an existing draft or published product to link this image to."),
+        alt: z.string().max(240).optional().describe("Optional alt text for the returned htmlTag."),
+        file: mcpFileSchema.optional().describe("An attached image with its HTTPS download URL."),
+        sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL."),
+        base64Data: z.string().max(Math.ceil(PRODUCT_MAX_MEDIA_BYTES / 3) * 4 + 128).optional(),
+        ...(local ? { filePath: z.string().optional() } : {}),
+      }).strict(),
+      _meta: { "openai/fileParams": ["file"] },
+    },
+    async ({ productId, productSlug, alt, file, sourceUrl, base64Data, filePath }) => {
+      try {
+        const client = getServiceClient();
+        const product = await resolveLinkedProduct(client, { productId, slug: productSlug });
+        const buffer = await loadProductImageBuffer({ file, sourceUrl, base64Data, filePath });
+        const uploaded = await uploadProductMedia(client, {
+          buffer,
+          productId: product.id,
+          slug: product.slug,
+          alt,
+          folder: PRODUCT_MEDIA_FOLDER,
+        });
+        return jsonResult(uploaded);
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upload_product_images",
+    {
+      title: "Upload multiple product page images",
+      description: `Upload up to 20 PNG, JPEG, GIF, WebP, or AVIF images in one batch linked to an existing draft or published product (stored in portfolio-media under products/<slug>/ and recorded in product_assets). Provide productId or productSlug of a saved product (save a draft first!), and for each entry in images provide exactly one source: file, sourceUrl, base64Data${local ? ", or filePath" : ""}. Partial failures are reported in errors without discarding successful uploads.`,
+      inputSchema: z.object({
+        productId: z.string().uuid().optional().describe("ID of an existing draft or published product to link these images to."),
+        productSlug: z.string().max(120).optional().describe("Slug of an existing draft or published product to link these images to."),
+        images: z
+          .array(
+            z.object({
+              alt: z.string().max(240).optional().describe("Optional alt text for the returned htmlTag."),
+              file: mcpFileSchema.optional().describe("An attached image with its HTTPS download URL."),
+              sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL."),
+              base64Data: z.string().max(Math.ceil(PRODUCT_MAX_MEDIA_BYTES / 3) * 4 + 128).optional(),
+              ...(local ? { filePath: z.string().optional() } : {}),
+            }).strict(),
+          )
+          .min(1)
+          .max(20)
+          .describe("Batch of 1 to 20 images to upload."),
+      }).strict(),
+    },
+    async ({ productId, productSlug, images }) => {
+      try {
+        const client = getServiceClient();
+        const product = await resolveLinkedProduct(client, { productId, slug: productSlug });
+        const settled = await Promise.allSettled(
+          images.map(async (entry) => {
+            const buffer = await loadProductImageBuffer(entry);
+            return uploadProductMedia(client, {
+              buffer,
+              productId: product.id,
+              slug: product.slug,
+              alt: entry.alt,
+              folder: PRODUCT_MEDIA_FOLDER,
+            });
+          }),
+        );
+
+        const uploaded = settled.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
+        );
+        const errors = settled.flatMap((result, index) =>
+          result.status === "rejected"
+            ? [
+                {
+                  index,
+                  error:
+                    result.reason instanceof Error
+                      ? result.reason.message
+                      : "Image upload failed.",
+                },
+              ]
+            : [],
+        );
+
+        if (uploaded.length === 0) {
+          throw new Error(errors[0]?.error || "All image uploads failed.");
+        }
+
+        return jsonResult({
+          productId: product.id,
+          slug: product.slug,
+          count: uploaded.length,
+          images: uploaded,
+          errors,
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "publish_product_html",
+    {
+      title: "Publish or save draft HTML product page",
+      description: [
+        "Create or update a marketplace product with a contained single-HTML page that fills the entire space between the site header and footer, keeps its own styling, and reacts live to the light/dark theme toggle.",
+        "Pass `isDraft: true` to save a draft without publishing (HTML may be empty when saving the initial draft so you can upload linked images first, then update HTML and set `isDraft: false` to publish).",
+        PRODUCT_HTML_GUIDELINES,
+      ].join("\n\n"),
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Existing product ID to update."),
+        slug: z.string().trim().min(1).optional().describe("Product slug. If it matches an existing product, that product is updated; otherwise a new product is created with this slug."),
+        name: z.string().min(1).optional().describe("Product name (required when creating)."),
+        description: z.string().optional().describe("Short summary used for catalog cards and SEO metadata (defaults to name for drafts)."),
+        html: z.string().optional().describe("Complete self-contained HTML5 document for the product page (required when publishing, optional when saving a draft)."),
+        isDraft: z.boolean().optional().default(false).describe("When true, saves the product as a hidden draft without publishing."),
+        price: z.string().optional(),
+        category: z.string().optional(),
+        coverImageUrl: z.string().optional(),
+        version: z.string().optional(),
+        license: z.string().optional(),
+        technicalName: z.string().optional(),
+        website: z.string().optional(),
+        link: z.string().optional(),
+        publishedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        authorName: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const html = args.html !== undefined && args.html.trim()
+          ? validateProductHtml(args.html)
+          : args.isDraft
+            ? ""
+            : validateProductHtml(args.html ?? "");
+        const client = getServiceClient();
+
+        let existing: { id: string; slug: string } | null = null;
+        if (args.id) {
+          const { data, error } = await client
+            .from("marketplace_items")
+            .select("id,slug")
+            .eq("id", args.id)
+            .maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error(`Product not found (${args.id}).`);
+          existing = data;
+        } else if (args.slug) {
+          const cleanSlug = slugify(args.slug);
+          const { data, error } = await client
+            .from("marketplace_items")
+            .select("id,slug")
+            .eq("slug", cleanSlug)
+            .maybeSingle();
+          if (error) throw error;
+          if (data) existing = data;
+        }
+
+        if (existing) {
+          const updates: Record<string, unknown> = {
+            page_mode: "html",
+            is_draft: Boolean(args.isDraft),
+            updated_at: new Date().toISOString(),
+          };
+          if (args.html !== undefined) updates.custom_html = html;
+          if (args.name !== undefined) updates.name = args.name.trim();
+          if (args.description !== undefined) updates.description = args.description.trim();
+          if (args.price !== undefined) updates.price = args.price.trim();
+          if (args.category !== undefined) updates.category = args.category.trim();
+          if (args.coverImageUrl !== undefined) updates.cover_image_url = args.coverImageUrl.trim() || DEFAULT_COVER_IMAGE;
+          if (args.version !== undefined) updates.version = args.version.trim();
+          if (args.license !== undefined) updates.license = args.license.trim();
+          if (args.technicalName !== undefined) updates.technical_name = args.technicalName.trim();
+          if (args.website !== undefined) updates.website = args.website.trim();
+          if (args.link !== undefined) updates.link = args.link.trim();
+          if (args.publishedAt !== undefined) updates.published_at = args.publishedAt;
+          if (args.authorName !== undefined) updates.author_name = args.authorName.trim() || "latitibabu";
+
+          const { data, error } = await client
+            .from("marketplace_items")
+            .update(updates)
+            .eq("id", existing.id)
+            .select("*")
+            .single();
+          if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
+            throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
+          }
+          if (error?.code === "PGRST204" || error?.code === "42703") {
+            throw new Error("Apply supabase/migrations/20270104_product_custom_html.sql to Supabase first.");
+          }
+          if (error) throw error;
+          return jsonResult({
+            message: args.isDraft ? "Product HTML draft updated." : "Product HTML page published.",
+            action: "updated",
+            isDraft: Boolean(args.isDraft),
+            url: `${getSiteUrl()}/marketplace/${data.slug}`,
+            item: data,
+          });
+        }
+
+        if (!args.name?.trim()) {
+          throw new Error("Provide name when creating a new HTML product page.");
+        }
+        const description = args.description?.trim() || (args.isDraft ? args.name.trim() : "");
+        if (!description) {
+          throw new Error("Provide description when publishing a new HTML product page.");
+        }
+
+        const uniqueSlug = await ensureUniqueSlug(
+          client,
+          "marketplace_items",
+          args.slug || args.name,
+        );
+        const { data, error } = await client
+          .from("marketplace_items")
+          .insert({
+            slug: uniqueSlug,
+            name: args.name.trim(),
+            description,
+            price: args.price?.trim() || "Free",
+            category: args.category?.trim() || "Digital Product",
+            cover_image_url: args.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE,
+            published_at: args.publishedAt || new Date().toISOString().slice(0, 10),
+            details_html: `<p>${description}</p>`,
+            version: args.version?.trim() || "1.0.0",
+            license: args.license?.trim() || "",
+            technical_name: args.technicalName?.trim() || uniqueSlug,
+            website: args.website?.trim() || "",
+            link: args.link?.trim() || "",
+            highlights: [],
+            screenshots: [],
+            author_name: args.authorName?.trim() || "latitibabu",
+            page_mode: "html",
+            custom_html: html,
+            is_draft: Boolean(args.isDraft),
+          })
+          .select("*")
+          .single();
+        if (error?.code === "PGRST204" && String(error.message).includes("is_draft")) {
+          throw new Error("Apply supabase/migrations/20270105_product_drafts_and_assets.sql to Supabase first.");
+        }
+        if (error?.code === "PGRST204" || error?.code === "42703") {
+          throw new Error("Apply supabase/migrations/20270104_product_custom_html.sql to Supabase first.");
+        }
+        if (error) throw error;
+        return jsonResult({
+          message: args.isDraft ? "Product HTML draft saved." : "Product HTML page published.",
+          action: "created",
+          isDraft: Boolean(args.isDraft),
           url: `${getSiteUrl()}/marketplace/${data.slug}`,
           item: data,
         });
@@ -1802,7 +2203,7 @@ export function createPortfolioMcpServer({
         sourceUrl: z.url().max(8192).optional().describe("A direct HTTPS image download URL, including a time-limited attachment link."),
         base64Data: z.string().max(Math.ceil(MAX_MEDIA_BYTES / 3) * 4 + 128).optional(),
         ...(local ? { filePath: z.string().optional() } : {}),
-        folder: z.enum(["blog", "graphics", "testimonials", "hero", "note-covers"]).default("blog"),
+        folder: z.enum(["blog", "graphics", "testimonials", "hero", "note-covers", "products"]).default("blog"),
       }).strict(),
       _meta: { "openai/fileParams": ["file"] },
     },
@@ -1977,6 +2378,35 @@ export function createPortfolioMcpServer({
   - \`> [!CAUTION]\`
 - **Images**: Prefer permanent URLs in \`portfolio-media\` (use \`upload_media\` with a file attachment, direct HTTPS URL, or base64 data; local stdio also supports a file path).
 - **Tags**: Keep to 2-5 concise topic tags for clean display on cards and PDF cover pills.
+`,
+        },
+      ],
+    }),
+  );
+
+  server.registerResource(
+    "product-html-guidelines",
+    "portfolio://guidelines/product-html",
+    {
+      title: "Product Single-HTML Authoring Guide",
+      description:
+        "How to author contained single-HTML product pages that fill the space between header and footer, react to theme changes, and embed uploaded images.",
+      mimeType: "text/markdown",
+    },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: "text/markdown",
+          text: `# Contained Single-HTML Product Page Guide
+
+${PRODUCT_HTML_GUIDELINES}
+
+## Workflow
+1. Save a draft product first by calling \`publish_product_html\` (with \`name\`, optional \`slug\`, and \`isDraft: true\`; \`html\` can be empty initially) — or \`create_marketplace_item\` with \`isDraft: true\`.
+2. Upload every image used in the product page via \`upload_product_image\` (single) or \`upload_product_images\` (batch, up to 20) — or \`POST /api/marketplace/images\` — passing the saved product's \`productId\` or \`productSlug\`. Images are linked to that product in \`product_assets\`.
+3. Embed those returned \`imageUrl\` values directly in your HTML (\`<img src="...">\` or CSS \`url(...)\`).
+4. Call \`publish_product_html\` with the complete HTML5 document and \`isDraft: false\` to publish.
 `,
         },
       ],
